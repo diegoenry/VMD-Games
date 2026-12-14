@@ -13,6 +13,7 @@ package require vmdkit::vmd
 package require foldpark::track 0.1
 package require foldpark::ride 0.1
 package require foldpark::scene 0.1
+package require foldpark::tour 0.1
 
 namespace eval ::foldpark::player {
     variable HOST FoldPark
@@ -290,18 +291,12 @@ proc ::foldpark::player::status {} {
         if {[dict get $meta isLift]} {
             set label "Scenic return"
         } else {
-            set label [Label [dict get $Track chain] [lindex [dict get $Track residues] $resIdx]]
+            set label [::foldpark::tour::residue_label [dict get $Track chain] [lindex [dict get $Track residues] $resIdx]]
         }
     }
     dict create state $State u $u v $v camera $Camera speed $Speed resIdx $resIdx label $label
 }
 
-# A residue's name for people: Ala 23 (a nucleotide as written: DA 5).
-proc ::foldpark::player::Label {chain residue} {
-    set name [dict get $residue resName]
-    if {![dict get $chain isNucleic]} { set name [string totitle $name] }
-    return "$name [dict get $residue resSeq][dict get $residue iCode]"
-}
 
 # --- the camera -------------------------------------------------------------------------------
 
