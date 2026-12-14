@@ -6,7 +6,7 @@
 
 **Architecture:** A pure maths package `foldpark::landscape` (the website's seeded random numbers, each setting's shapes in the track's world space, the park's fit, sky and fog values), checked against fixtures the website's own scenery code writes; a VMD package `foldpark::scenery` that draws a landscape into a molecule FoldPark owns and keeps and puts back everything else it changes (background, gradient, depth cueing, borrowed colours, a material); the cruise mode in `ride::step`; pillars in `scene`; then the command and the window.
 
-**Tech Stack:** Tcl 8.6/9, Tk, VMD 2.1a1, VMDKit 1.9.0 (vendored); Node 22 + three.js 0.187 and Python 3 + Pillow 9.4 for the reference tools only.
+**Tech Stack:** Tcl 8.6/9, Tk, VMD 2.1.0a3 built from branch `feature/background-images` (Metal on macOS), VMDKit 1.9.0 (vendored); Node 22 + three.js 0.187 and Python 3 + Pillow 9.4 for the reference tools only.
 
 **Spec:** `docs/superpowers/specs/2026-12-14-foldpark-scenery-design.md` (it extends `2026-12-14-foldpark-vmd-design.md`, whose Global Constraints still hold).
 
@@ -15,7 +15,7 @@
 - Plugin `P = /Users/deb0054/work/vmd-plugin-projects/FoldPark/VMD-FoldPark`, branch `foldpark-vmd`; the web app `W = /Users/deb0054/work/vmd-plugin-projects/FoldPark/Foldpark` is read, never changed.
 - New sub-packages `foldpark::landscape` (`P/lib/landscape.tcl`, no VMD, no Tk) and `foldpark::scenery` (`P/lib/scenery.tcl`), version `0.1.0`, each added to `P/pkgIndex.tcl` by the task that creates it.
 - The kit's rules as before: `vmdkit need FoldPark 1.9`, host `FoldPark`, no `update`, no `puts` in library code, errors `{FOLDPARK USAGE|VALUE|STATE}`, every VMD change kept and put back exactly. `tclsh8.6 vendor/vmdkit/tools/lint.tcl .` finds nothing.
-- Tests: `sh tests/run.sh` (tclsh 8.6 and 9.1, Tk 8.6 and 9.1) and `VMD=/Applications/VMD2.app/Contents/Resources/bin/vmd sh tests/run.sh` (VMD 2.1a1: t0, t1, t2) green after every task. Never `rm`: files to throw away are moved to the scratchpad.
+- Tests: `sh tests/run.sh` (tclsh 8.6 and 9.1, Tk 8.6 and 9.1) and `VMD=/Users/deb0054/gitlab/VMD-2.0.1/worktrees/background/vmd/install/bin/vmd sh tests/run.sh` (the VMD of branch `feature/background-images`, built by the VMD session in `/Users/deb0054/gitlab/VMD-2.0.1`: t0, t1, t2) green after every task. When that build is missing or being rebuilt, ask that session; never fall back to another VMD silently, and name the VMD that ran in every ledger line. Never `rm`: files to throw away are moved to the scratchpad.
 - JavaScript numbers: `Math.round` is `::foldpark::vec::jsround`; `seededRandom(seed)` is `seed = (seed * 1664525 + 1013904223) & 0xFFFFFFFF; return seed / 4294967296.0` (Tcl's integers are exact; `Math.imul(…) >>> 0` gives the same).
 - World space is the website's (track points are already in it); drawing in VMD converts with `::foldpark::track::to_angstrom $track $p` (÷ `WORLD_SCALE 1.65`, the `yShift` taken off). The park: `box` of the track's `points`; `center` its centre, `radius = 0.65 * max(box size)`; `size = max(1, radius / 60)`.
 - Setting names and labels, in menu order: `off Off`, `cellular "Cellular Drift"`, `eclipse "Solar Eclipse"`, `aurora "Aurora Fjord"`, `reef "Twilight Reef"`, `nebula "Nebula Observatory"`, `night "Bioluminescent Night"`, `black "Black studio"`, `day "Sunny Theme Park"`, `lab "Clean Lab"`. Default `off`.
@@ -133,5 +133,5 @@
 - Modify: `P/README.md` (Use: scenery, cruise, pillars, keys; "What differs from the website": gradient skies for pictures, borrowed colours), `P/docs/commands.md` (`scenery`, `cruise`, `pillars`, `status`), `P/CHANGELOG.md` (an "Unreleased" section)
 - Create: `P/docs/gallery/scenery-<reef|night>.png`
 
-- [ ] **Step 1:** Ride 1MBN in VMD 2.1a1 through the window with each of the nine settings (cockpit, a lap each, rendered from VMD's own loop as the earlier gallery); check: no background error, the frame time per tick under 30 ms with Reef (the largest), Off puts everything back (compare the kept values).
+- [ ] **Step 1:** Ride 1MBN in the `feature/background-images` VMD through the window with each of the nine settings (cockpit, a lap each, rendered from VMD's own loop as the earlier gallery); check: no background error, the frame time per tick under 30 ms with Reef (the largest), Off puts everything back (compare the kept values).
 - [ ] **Step 2:** Write the docs; commit `git add -A docs README.md CHANGELOG.md && git commit -m "Docs: scenery and ride controls"`.
