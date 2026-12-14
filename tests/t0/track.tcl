@@ -64,4 +64,3 @@ lassign [dict get [::fptest::fixture 1UBQ_A_s62_c] input center] cx cy cz
 testkit near to_angstrom_first [::fptest::maxdiff [list [${T}::to_angstrom $t [lindex [dict get $t rawPoints] 0]]] \
     [list [lmap k {x y z} {dict get [lindex [dict get [lindex [dict get [::fptest::fixture 1UBQ_A_s62_c] input chains] 0] residues] 0] $k}]]] 0 1e-9
 testkit done -min 134
-exit 0

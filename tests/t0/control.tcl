@@ -35,4 +35,3 @@ foreach c [::fptest::cases] {
     }
 }
 testkit done -min 66
-exit 0

@@ -75,4 +75,3 @@ testkit check chase_damped_behind {[::foldpark::vec::dist [dict get $damped eye]
 set cf [${R}::cart_frame $t 0.5]
 testkit near cart_frame_unit [::foldpark::vec::len [dict get $cf forward]] 1.0 1e-12
 testkit done -min 201
-exit 0

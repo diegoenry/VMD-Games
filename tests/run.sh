@@ -84,7 +84,6 @@ in_vmd() {  # suite file tag
     fi
 }
 
-# (a loop of T1 or T2 suites added later starts with its own tier check)
 for t in tests/t0/*.tcl; do
     tier t0 || break
     suite=$(basename "$t" .tcl)
@@ -92,6 +91,15 @@ for t in tests/t0/*.tcl; do
     in_tclsh "$suite" "$t" tcl86 "$TCLSH86"
     in_tclsh "$suite" "$t" tcl9 "$TCLSH9"
     in_vmd "$suite" "$t" vmd
+done
+
+# the suites that need VMD (tests/t1/*.tcl): only inside VMD
+for t in tests/t1/*.tcl; do
+    tier t1 || break
+    [ -f "$t" ] || continue
+    suite=$(basename "$t" .tcl)
+    wanted "$suite" || continue
+    in_vmd "$suite" "$t" t1
 done
 
 if [ "$ran" -eq 0 ]; then echo "RED: no suite ran"; exit 1; fi

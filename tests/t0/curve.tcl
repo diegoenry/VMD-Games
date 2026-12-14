@@ -73,4 +73,3 @@ testkit near rotate_axis_angle [::fptest::maxdiff [list [${V}::q_rotate [${V}::q
 testkit same smoothstep_low [${V}::smoothstep 0.1 0.15 0.55] 0
 testkit near smoothstep_mid [${V}::smoothstep 0.35 0.15 0.55] 0.5 1e-15
 testkit done -min 66
-exit 0

@@ -20,4 +20,3 @@ testkit check parsed_1ema_has_cro {"CRO" in [lmap r [dict get $ema residues] {di
 testkit same maxdiff_triples [::fptest::maxdiff {{0 0 0} {1 2 3}} {{0 0 0.5} {1 2 2}}] 1.0
 testkit err maxdiff_lengths {::fptest::maxdiff {1 2} {1}} *length*
 testkit done -min 29
-exit 0
