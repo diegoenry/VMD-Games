@@ -73,7 +73,11 @@ proc ::foldpark::gui::Make {} {
     grid remove $S(card)
     grid columnconfigure $main 0 -weight 1
     grid rowconfigure $main 3 -weight 1
-    bind $w <KeyPress-space> {::foldpark::gui::Key space}
+    # Space is the window's pause key whichever control has the keyboard (a
+    # click gives a button the keyboard, and its own Space would press it):
+    # a bind tag ahead of every widget's, ended with break
+    bind FoldParkKeys <KeyPress-space> {::foldpark::gui::Key space; break}
+    foreach widget [Descendants $w] { bindtags $widget [linsert [bindtags $widget] 0 FoldParkKeys] }
     bind $w <KeyPress-r> {::foldpark::gui::Key restart}
     bind $w <KeyPress-R> {::foldpark::gui::Key restart}
     bind $w <Escape> {::foldpark::gui::Key overview}
@@ -84,6 +88,13 @@ proc ::foldpark::gui::Make {} {
     DrawBar
     UpdateCard [::foldpark::guide::state]
     vmdkit window status $w "Choose a molecule and a chain, then Build."
+}
+
+# A window and every window inside it.
+proc ::foldpark::gui::Descendants {top} {
+    set out [list $top]
+    foreach child [winfo children $top] { lappend out {*}[Descendants $child] }
+    return $out
 }
 
 # Closed or destroyed: the ride left (the views as before it), the build
@@ -303,14 +314,10 @@ proc ::foldpark::gui::Speed {value} {
 }
 
 # Space, R, Esc. Space pauses, goes on (with a tour: rides to the next
-# stop) or boards; not while a button or a menu has the keyboard.
+# stop) or boards, whichever control has the keyboard.
 proc ::foldpark::gui::Key {what} {
     variable w
     if {$what eq "space"} {
-        set f [focus]
-        if {$f ne "" && $f ne $w && [winfo exists $f] && [winfo class $f] in {TButton TCheckbutton TCombobox}} {
-            if {$f ne [set ::foldpark::gui::S(pause)]} return
-        }
         switch -- [dict get [::foldpark::player::status] state] {
             riding { Do cmd_pause }
             paused {
@@ -413,7 +420,11 @@ proc ::foldpark::gui::MoveCart {u} {
 proc ::foldpark::gui::Heard {event status} {
     variable S
     variable w
+    variable CAMERAS
     if {![winfo exists $w] || ![info exists S(bar)]} return
+    # the camera menu as the ride is (the tour changes the camera too)
+    set label [dict get $CAMERAS [dict get $status camera]]
+    if {$S(v,camera) ne $label} { set S(v,camera) $label }
     switch -- $event {
         tick - seek {
             MoveCart [dict get $status u]

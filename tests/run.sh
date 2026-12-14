@@ -22,7 +22,13 @@ unset VMDKIT_ROOT VMDKIT_TEST VMDKIT_VERDICT VMDKIT_TESTLOG VMDKIT_OUT VMDKIT_HO
 unset TCL_LIBRARY TK_LIBRARY
 TIERS=${TIERS:-t0 t1 t2}
 TCLSH86=${TCLSH86:-tclsh8.6}
-TCLSH9=${TCLSH9:-tclsh9.0}
+# the first Tcl 9 there is (tclsh9.0, 9.1, …), unless TCLSH9 names one
+if [ -z "${TCLSH9:-}" ]; then
+    TCLSH9=tclsh9.0
+    for t in tclsh9.0 tclsh9.1 tclsh9.2 tclsh9.3 tclsh9; do
+        if command -v "$t" >/dev/null 2>&1; then TCLSH9=$t; break; fi
+    done
+fi
 OUT="$ROOT/tests/out"
 mkdir -p "$OUT"
 failed=0; ran=0; skipped=""

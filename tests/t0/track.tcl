@@ -63,4 +63,28 @@ set t [${T}::build [::fptest::structure 1UBQ_A_s62_c] A]
 lassign [dict get [::fptest::fixture 1UBQ_A_s62_c] input center] cx cy cz
 testkit near to_angstrom_first [::fptest::maxdiff [list [${T}::to_angstrom $t [lindex [dict get $t rawPoints] 0]]] \
     [list [lmap k {x y z} {dict get [lindex [dict get [lindex [dict get [::fptest::fixture 1UBQ_A_s62_c] input chains] 0] residues] 0] $k}]]] 0 1e-9
-testkit done -min 134
+# A long chain (3,060 residues: 20 copies of 1MBN side by side): the build
+# says how far it is often enough for a job to keep VMD's window alive
+# (the spec's anti-goal: never freeze VMD). The longest time between two
+# ticks, without the curve's sampling, which ticked before.
+set s [::fptest::structure 1MBN_A_s62_c]
+set c [lindex [dict get $s chains] 0]
+set big {}
+for {set k 0} {$k < 20} {incr k} {
+    foreach r [dict get $c residues] {
+        dict set r x [expr {[dict get $r x] + 40.0 * ($k % 5)}]
+        dict set r y [expr {[dict get $r y] + 40.0 * ($k / 5)}]
+        lappend big $r
+    }
+}
+dict set c residues $big
+set ::last [clock microseconds]
+set ::gap 0
+proc ticked {done total} {
+    set now [clock microseconds]
+    set ::gap [expr {max($::gap, $now - $::last)}]
+    set ::last $now
+}
+${T}::build [dict create center {0 0 0} chains [list $c]] A -progress ticked
+testkit check build_long_chain_ticks_often {$::gap < 250000}
+testkit done -min 135

@@ -121,7 +121,13 @@ proc ::foldpark::guide::travel {} {
     variable Index
     variable Partner
     variable Target
-    if {[llength $Stops] == 0 || $Target >= 0} return
+    if {[llength $Stops] == 0} return
+    # already on the way (paused since): go on toward the same stop, as the
+    # website's setPlaying(true) does
+    if {$Target >= 0} {
+        ::foldpark::player::resume
+        return ""
+    }
     if {$Partner} { ::foldpark::player::seek_to [dict get [lindex $Stops $Index] u] }
     set Target [expr {$Index + 1}]
     if {$Target >= [llength $Stops]} {

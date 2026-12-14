@@ -45,13 +45,13 @@ testkit near window_progress_click_seeks [::foldpark::gui::progress_u [expr {$wi
 testkit same window_progress_ends [list [::foldpark::gui::progress_u -50] [::foldpark::gui::progress_u [expr {$width + 50}]]] {0.0 1.0}
 
 if {!$::invmd} {
-    foreach name {window_build_disables_controls window_built window_bar_click_seeks window_camera_menu window_color_menu window_tour_card window_tour_next window_seek_moves_cart window_card_fits window_tour_finish window_space_pauses window_space_resumes window_close_midride_state window_close_midride_views window_close_midride_no_bgerror} {
+    foreach name {window_build_disables_controls window_built window_bar_click_seeks window_camera_menu window_color_menu window_tour_card window_tour_next window_seek_moves_cart window_card_fits window_tour_finish window_camera_menu_follows window_space_after_board_click window_space_after_pause_click window_space_pauses window_space_resumes window_close_midride_state window_close_midride_views window_close_midride_no_bgerror} {
         testkit skip $name "needs VMD: the ride sets VMD's views and display"
     }
     destroy $w
     settle
     testkit same window_destroyed [winfo exists $w] 0
-    testkit done -min 24
+    testkit done -min 27
     return
 }
 
@@ -96,6 +96,10 @@ testkit check window_card_fits {[winfo rooty $buttons] + [winfo height $buttons]
 [S card].buttons.finish invoke
 settle
 testkit same window_tour_finish [list [winfo ismapped [S card]] [dict get [foldpark status] tour active]] {0 0}
+# the tour changed the camera: the menu says which
+set labels {cockpit Cockpit chase Chase overview Overview}
+testkit same window_camera_menu_follows $::foldpark::gui::S(v,camera) [dict get $labels [dict get [foldpark status] camera]]
+foldpark camera cockpit
 foldpark overview
 settle
 
@@ -110,6 +114,32 @@ testkit same window_space_pauses [dict get [foldpark status] state] paused
 event generate $w <space>
 settle
 testkit same window_space_resumes [dict get [foldpark status] state] riding
+# Space after a click on a ride button (a click gives the button the keyboard)
+proc click {b} {
+    # (a real click gives its window the keyboard; synthetic events do not)
+    focus -force [winfo toplevel $b]
+    event generate $b <Enter>
+    event generate $b <ButtonPress-1> -x 5 -y 5
+    event generate $b <ButtonRelease-1> -x 5 -y 5
+    settle 200
+}
+proc space {} {
+    set f [focus -lastfor $::w]
+    if {$f eq ""} { set f $::w }
+    event generate $f <KeyPress-space>
+    event generate $f <KeyRelease-space>
+    settle 300
+}
+foldpark overview
+settle
+click [S board]
+space
+testkit same window_space_after_board_click [dict get [foldpark status] state] paused
+foldpark resume
+settle 200
+click [S pause]
+space
+testkit same window_space_after_pause_click [dict get [foldpark status] state] riding
 settle 300
 destroy $w
 settle 200
@@ -118,4 +148,4 @@ testkit same window_close_midride_views [::foldpark::scene::views] $views0
 testkit same window_close_midride_no_bgerror $::bgerrors ""
 foldpark clear
 mol delete $m
-testkit done -min 24
+testkit done -min 27

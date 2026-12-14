@@ -47,6 +47,11 @@ set ::calls {}
 ${G}::travel
 testkit same guide_travel_target [dict get [${G}::state] target] 1
 testkit check guide_travel_rides {"resume" in $::calls && [list camera chase] in $::calls}
+# paused on the way, Ride ▶ (or Space) goes on toward the same stop
+::foldpark::player::pause_ride
+set ::calls {}
+${G}::travel
+testkit same guide_travel_paused_resumes [list $::calls $::fake(state) [dict get [${G}::state] target]] {resume riding 1}
 set ::fake(prevU) [expr {[stop_u 1] - 0.01}]
 set ::fake(u) [expr {[stop_u 1] - 0.005}]
 testkit same guide_advance_not_yet [${G}::advance $::fake(prevU)] 0
@@ -90,4 +95,4 @@ testkit check guide_end_clears_pair {[list pair "" ""] in $::calls}
 testkit same guide_end_inactive [dict get [${G}::state] active] 0
 testkit same guide_end_unlistens $::listener ""
 testkit err guide_needs_track {proc ::foldpark::player::track {} {return ""}; ${G}::start} * {FOLDPARK STATE*}
-testkit done -min 24
+testkit done -min 25

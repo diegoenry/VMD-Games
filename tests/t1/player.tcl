@@ -108,6 +108,11 @@ ${P}::speed 3.5
 for {set k 0} {$k < 5000 && [dict get [${P}::status] state] eq "riding"} {incr k} { ${P}::tick 0.1 }
 set st [${P}::status]
 testkit same player_open_track_stops_at_end [list [dict get $st state] [dict get $st u]] {paused 1.0}
+# resumed at its end, it rides again from the start (the website's rewind)
+${P}::resume
+set st [${P}::status]
+testkit check player_open_resume_at_end_rewinds {[dict get $st state] eq "riding" && [dict get $st u] < 0.01}
+${P}::pause_ride
 ${P}::overview
 testkit same player_open_overview_views [views_all] $views0
 
@@ -121,7 +126,23 @@ set heard {}
 ${P}::load_track $track $m
 testkit same player_load_told [lindex $heard end] load
 testkit same player_load_resets_prevu [dict get [${P}::status] prevU] 0.0
+set heard {}
+${P}::camera chase
+testkit same player_camera_told [lindex $heard end] camera
+${P}::camera cockpit
 ${P}::off $tok
+
+# boarding in the overview camera: the user's own view and display, not the ride's
+${P}::camera overview
+${P}::board
+set during [display_state]
+set viewDuring [dict get [views_all] $m]
+${P}::overview
+${P}::camera cockpit
+testkit same player_board_overview_display $during $disp0
+testkit same player_board_overview_view $viewDuring [dict get $views0 $m]
+# (the cart it drew: gone, as after the chase section)
+mol delete [vmdkit vmd owned foldpark/cart -host FoldPark]
 
 # the track rebuilt mid-ride: the ride stops, overview gives the view from before it
 ${P}::load_track $track $m
@@ -162,4 +183,4 @@ testkit same player_delete_midride_no_bgerror $::bgerrors ""
 ${P}::tick 0.1
 testkit same player_tick_after_unload [dict get [${P}::status] state] idle
 mol delete $m
-testkit done -min 39
+testkit done -min 43

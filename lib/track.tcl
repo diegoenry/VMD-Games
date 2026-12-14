@@ -116,7 +116,7 @@ proc ::foldpark::track::Knot {resFloat} {
 # four residues or more a corkscrew around its axis
 # (buildProteinControlPointsWithHelixLoops, then roundTrackCorners):
 # {controlPoints {…} ctrlMeta {…}}.
-proc ::foldpark::track::control_points {residues rawPoints smoothing helixLoopScale} {
+proc ::foldpark::track::control_points {residues rawPoints smoothing helixLoopScale {progress ""}} {
     variable PI
     set n [llength $residues]
     set base [smooth $rawPoints $smoothing]
@@ -161,6 +161,7 @@ proc ::foldpark::track::control_points {residues rawPoints smoothing helixLoopSc
     set metas {}
     set i 0
     while {$i < $n} {
+        vmdkit tick $progress 0 10
         if {![dict exists $runs $i]} {
             lappend cps [lindex $guide $i]
             lappend metas [Knot $i]
@@ -258,17 +259,18 @@ proc ::foldpark::track::control_points {residues rawPoints smoothing helixLoopSc
         }
         set i [expr {$end + 1}]
     }
-    round_corners $cps $metas $smoothing
+    round_corners $cps $metas $smoothing 10 5 $progress
 }
 
 # Tight turns spread over their three points, the ends, helix loops and the
 # fold itself held (widenTightBends).
-proc ::foldpark::track::widen {anchors meta radius budget} {
+proc ::foldpark::track::widen {anchors meta radius budget {progress ""}} {
     set points $anchors
     set count [llength $points]
     set inward [lmap m $meta { expr {[dict get $m inwardDir] ne ""} }]
     for {set pass 0} {$pass < 10} {incr pass} {
         for {set j 1} {$j < $count - 1} {incr j} {
+            if {$j % 64 == 0} { vmdkit tick $progress 0 10 }
             if {$pass % 2} { set k [expr {$count - 1 - $j}] } else { set k $j }
             if {[lindex $inward $k]} continue
             set aDir [sub [lindex $points $k] [lindex $points [expr {$k - 1}]]]
@@ -311,16 +313,17 @@ proc ::foldpark::track::widen {anchors meta radius budget} {
 
 # Each bend trimmed and replaced by a circular fillet, a rational quadratic
 # Bézier tangent to both straight spans (roundTrackCorners).
-proc ::foldpark::track::round_corners {anchors meta smoothing {radius 10} {maxShift 5}} {
+proc ::foldpark::track::round_corners {anchors meta smoothing {radius 10} {maxShift 5} {progress ""}} {
     set strength [smoothstep $smoothing 0.15 0.55]
     if {$strength == 0} { return [dict create controlPoints $anchors ctrlMeta $meta] }
-    set points [widen $anchors $meta [expr {$radius * $smoothing}] [expr {$maxShift * $smoothing * $strength}]]
+    set points [widen $anchors $meta [expr {$radius * $smoothing}] [expr {$maxShift * $smoothing * $strength}] $progress]
     set count [llength $points]
     set original ""
     if {$strength < 1} { set original [::foldpark::curve::catmull $anchors 0] }
     set cps [list [lindex $points 0]]
     set metas [list [lindex $meta 0]]
     for {set i 1} {$i < $count - 1} {incr i} {
+        if {$i % 64 == 0} { vmdkit tick $progress 0 10 }
         set prev [lindex $points [expr {$i - 1}]]
         set corner [lindex $points $i]
         set next [lindex $points [expr {$i + 1}]]
@@ -454,6 +457,11 @@ proc ::foldpark::track::bend_speeds {curvatures ds closed smoothing} {
     return $limits
 }
 
+# A step's progress (a curve's table, say) told as its stage of the build's ten.
+proc ::foldpark::track::Within {progress stage done total} {
+    vmdkit tick $progress $stage 10
+}
+
 # The whole track of a chain (buildCoasterTrack): options -smoothing 0.62,
 # -loops 1.45 (the helix loops' scale), -closed 1 (the return lift),
 # -banking 1.15, -progress "" (a kit progress command).
@@ -482,7 +490,7 @@ proc ::foldpark::track::build {structure chainId args} {
     set yShift [dict get $w yShift]
     vmdkit tick $progress 0 10
 
-    set cm [control_points $residues $rawPoints $smoothing $helixLoopScale]
+    set cm [control_points $residues $rawPoints $smoothing $helixLoopScale $progress]
     set cps [dict get $cm controlPoints]
     set metas [dict get $cm ctrlMeta]
     # every corkscrew clears the ground by 2.8 m without flattening it
@@ -505,7 +513,9 @@ proc ::foldpark::track::build {structure chainId args} {
     vmdkit tick $progress 1 10
 
     set ctrlCount [llength $cps]
-    set curve [::foldpark::curve::catmull $cps $closeLoop [expr {max(3200, $ctrlCount * 14)}]]
+    set within ""
+    if {$progress ne ""} { set within [list ::foldpark::track::Within $progress 1] }
+    set curve [::foldpark::curve::catmull $cps $closeLoop [expr {max(3200, $ctrlCount * 14)}] $within]
     set totalLength [::foldpark::curve::length $curve]
     set numSamples [expr {entier([clamp [jsround [expr {$totalLength * 3.2}]] 600 5600])}]
     set points {}
@@ -619,6 +629,7 @@ proc ::foldpark::track::build {structure chainId args} {
     # the roll: upright and banked into bends, head toward the axis in a loop
     set targetPsi {}; set targetWeight {}; set maxRate {}; set loopW {}
     for {set i 0} {$i < $M} {incr i} {
+        if {$i % 512 == 0} { vmdkit tick $progress 7 10 }
         set m [lindex $sampleMeta $i]
         set ti [lindex $tangents $i]
         set upright [addscaled {0 1 0} [lindex $curvatures $i] [expr {$banking * 12.0}]]
@@ -653,6 +664,7 @@ proc ::foldpark::track::build {structure chainId args} {
     }
     set theta [list $thetaCur]
     for {set i 1} {$i < $M} {incr i} {
+        if {$i % 512 == 0} { vmdkit tick $progress 8 10 }
         set thetaCur [RollStep $thetaCur $i $targetPsi $targetWeight $maxRate $loopW $baseGain]
         lappend theta $thetaCur
     }
@@ -666,6 +678,7 @@ proc ::foldpark::track::build {structure chainId args} {
         }
     }
     for {set pass 0} {$pass < 14} {incr pass} {
+        vmdkit tick $progress 8 10
         set next {}
         for {set i 0} {$i < $M} {incr i} {
             if {$closeLoop} {

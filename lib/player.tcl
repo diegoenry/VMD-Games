@@ -4,7 +4,7 @@
 # projection, the clips) put back exactly on leaving it.
 #
 # States: idle (no track), built (a track, not boarded), riding, paused.
-# Listeners (on) are called with an event, tick, seek, state, load or stop, and the
+# Listeners (on) are called with an event, tick, seek, state, camera, load or stop, and the
 # status.
 
 package require Tcl 8.6-
@@ -134,7 +134,9 @@ proc ::foldpark::player::board {} {
         set Saved [dict create views [::foldpark::scene::views] projection [display get projection] \
             nearclip [display get nearclip] farclip [display get farclip]]
     }
-    RideDisplay
+    # (in the overview camera the user's own view and display stay)
+    variable Camera
+    if {$Camera ne "overview"} { RideDisplay }
     SetState riding
     Apply 0
     Start
@@ -151,7 +153,16 @@ proc ::foldpark::player::pause_ride {} {
 
 proc ::foldpark::player::resume {} {
     variable State
+    variable Track
+    variable Phys
+    variable Chase
     if {$State eq "paused"} {
+        # at the end of an open track: from the start again (the website's rewind)
+        if {![dict get $Track closeLoop] && [dict get $Phys u] >= 0.998} {
+            set Phys {u 0}
+            set Chase ""
+            Apply 0
+        }
         SetState riding
         Start
     } elseif {$State eq "built"} {
@@ -250,6 +261,7 @@ proc ::foldpark::player::camera {mode} {
         if {$mode eq "overview"} { SavedDisplay } else { RideDisplay }
         Apply 0
     }
+    Tell camera
     return ""
 }
 
@@ -419,7 +431,7 @@ proc ::foldpark::player::Beat {} {
 
 # --- listeners --------------------------------------------------------------------------------
 
-# Call cmd with an event (tick, seek, state, load, stop) and the status; returns a token.
+# Call cmd with an event (tick, seek, state, camera, load, stop) and the status; returns a token.
 proc ::foldpark::player::on {cmd} {
     variable Listeners
     variable NextListener

@@ -13,10 +13,10 @@ namespace eval ::foldpark::curve {}
 
 # A centripetal Catmull–Rom curve through points (three's tension 0.5 is
 # unused by the centripetal kind).
-proc ::foldpark::curve::catmull {points closed {divisions 200}} {
+proc ::foldpark::curve::catmull {points closed {divisions 200} {progress ""}} {
     set P [lmap p $points { lmap x $p {expr {double($x)}} }]
     set c [dict create kind catmull points $P closed [expr {$closed ? 1 : 0}] divisions $divisions]
-    dict set c lengths [Lengths $c]
+    dict set c lengths [Lengths $c $progress]
     return $c
 }
 
@@ -28,7 +28,7 @@ proc ::foldpark::curve::bezier {p0 p1 p2 p3 {divisions 200}} {
 }
 
 # three's Curve.getLengths: the cumulative chord lengths at divisions + 1 places.
-proc ::foldpark::curve::Lengths {c} {
+proc ::foldpark::curve::Lengths {c {progress ""}} {
     set n [dict get $c divisions]
     set last [point $c 0.0]
     lassign $last lx ly lz
@@ -40,6 +40,7 @@ proc ::foldpark::curve::Lengths {c} {
         set sum [expr {$sum + sqrt($dx * $dx + $dy * $dy + $dz * $dz)}]
         lappend cache $sum
         set lx $x; set ly $y; set lz $z
+        if {$progress ne "" && $p % 256 == 0} { {*}$progress $p $n }
     }
     return $cache
 }
