@@ -55,6 +55,20 @@ foreach c [::fptest::cases] {
         testkit same ${c}_end_$speed $end [dict get $run reachedEnd]
     }
 
+    # the website's constant-speed ride ("Cruise")
+    set run [dict get $ref cruise]
+    set state {u 0}
+    set trace {}
+    for {set k 1} {$k <= [dict get $run steps]} {incr k} {
+        set r [${R}::step $t $state [dict get $run dt] [dict get $run speed] constant]
+        set state [dict get $r state]
+        if {$k % 30 == 0} { lappend trace [list [dict get $state u] [dict get $state v]] }
+        if {[dict get $r reachedEnd]} break
+    }
+    testkit near ${c}_cruise_u [dict get $state u] [dict get $run u] [expr {1e-9 * abs([dict get $run u])}]
+    testkit near ${c}_cruise_v [dict get $state v] [dict get $run v] [expr {1e-9 * abs([dict get $run v])}]
+    testkit near ${c}_cruise_trace [::fptest::maxdiff $trace [dict get $run trace]] 0 1e-6
+
     set worstC 0.0; set worstH 0.0
     foreach p [dict get $ref poses] {
         set worstC [expr {max($worstC, [posediff [${R}::cockpit_pose $t $frames [dict get $p u]] [dict get $p cockpit]])}]
@@ -74,4 +88,5 @@ testkit check chase_damped_moves {$moved > 0}
 testkit check chase_damped_behind {[::foldpark::vec::dist [dict get $damped eye] [dict get $cold eye]] < [::foldpark::vec::dist [dict get $prev eye] [dict get $cold eye]]}
 set cf [${R}::cart_frame $t 0.5]
 testkit near cart_frame_unit [::foldpark::vec::len [dict get $cf forward]] 1.0 1e-12
-testkit done -min 201
+testkit err ride_cruise_bad_mode {${R}::step $t {u 0} 0.016 1.0 sideways} *sideways* {FOLDPARK VALUE*}
+testkit done -min 238

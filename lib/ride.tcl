@@ -70,10 +70,16 @@ proc ::foldpark::ride::seat_at {track frames progress {lookAhead 0.55}} {
     q_slerp [lindex $frames $i] [lindex $frames $next] [expr {$f - $i}]
 }
 
-# One step of the cart (stepCoasterPhysics, the "physics" mode): state is
+# One step of the cart (stepCoasterPhysics): state is
 # {u … v … appliedMultiplier … gForce … isOnLift …}, a new one {u 0};
-# speed is the rider's multiplier. Returns {state S reachedEnd 0|1}.
-proc ::foldpark::ride::step {track state dt speed} {
+# speed is the rider's multiplier; mode is "physics" (gravity, lifts, drag
+# and the bends' limits) or "constant" (the website's Cruise: the cruise
+# speed throughout). Returns {state S reachedEnd 0|1}.
+proc ::foldpark::ride::step {track state dt speed {mode physics}} {
+    if {$mode ni {physics constant}} {
+        return -code error -errorcode {FOLDPARK VALUE} \
+            "ride mode \"$mode\": must be physics or constant"
+    }
     set target [expr {double($speed)}]
     if {[dict exists $state appliedMultiplier]} {
         set previousMultiplier [dict get $state appliedMultiplier]
@@ -96,6 +102,38 @@ proc ::foldpark::ride::step {track state dt speed} {
         set previousSpeed $base
     }
     set speed $previousSpeed
+    set inLoop [expr {[dict get $meta loopWeight] > 0.25}]
+    set isLift [dict get $meta isLift]
+    set closed [dict get $track closeLoop]
+    if {$mode eq "constant"} {
+        set speed $base
+    } else {
+        set speed [PhysicsSpeed $track $sample $speed $previousSpeed $base $mult $dt]
+    }
+
+    set nextU [expr {[dict get $state u] + ($speed * $dt) / max(1, [dict get $track totalLength])}]
+    set reachedEnd 0
+    if {$closed} {
+        set nextU [expr {fmod(fmod($nextU, 1) + 1, 1)}]
+    } elseif {$nextU >= 1} {
+        set nextU 1.0
+        set reachedEnd 1
+    }
+    set up [addscaled [mul [dict get $sample curvature] [expr {$speed * $speed}]] {0 1 0} 9.81]
+    set gForce [clamp [expr {[dot $up [dict get $sample normal]] / 9.81}] -1.5 5.5]
+    if {[dict exists $state gForce]} { set gPrev [dict get $state gForce] } else { set gPrev 1.0 }
+    dict set state u $nextU
+    dict set state v $speed
+    dict set state gForce [flerp $gPrev $gForce [expr {min(1, $dt * 10)}]]
+    dict set state isOnLift [expr {$isLift || ($mode eq "physics" && !$inLoop && $tangentY > 0.25 && $speed <= $base * 0.72)}]
+    dict create state $state reachedEnd $reachedEnd
+}
+
+# The physics mode's new speed (stepCoasterPhysics's gravity, lift, drag,
+# limits and bends): speed is the speed carried over, base the cruise speed.
+proc ::foldpark::ride::PhysicsSpeed {track sample speed previousSpeed base mult dt} {
+    set meta [dict get $sample meta]
+    set tangentY [lindex [dict get $sample tangent] 1]
     set g [expr {9.81 * 1.35}]
     set inLoop [expr {[dict get $meta loopWeight] > 0.25}]
     set isLift [dict get $meta isLift]
@@ -128,24 +166,7 @@ proc ::foldpark::ride::step {track state dt speed} {
     set bends [dict get $track bendSpeeds]
     set bendSpeed [expr {[flerp [lindex $bends $i] [lindex $bends $next] [expr {$distance - $i}]] * $mult}]
     set stepScale [expr {$dt * $mult * $mult}]
-    set speed [expr {min($speed, max($bendSpeed, $previousSpeed - 6 * $stepScale), $previousSpeed + 9 * $stepScale)}]
-
-    set nextU [expr {[dict get $state u] + ($speed * $dt) / max(1, [dict get $track totalLength])}]
-    set reachedEnd 0
-    if {$closed} {
-        set nextU [expr {fmod(fmod($nextU, 1) + 1, 1)}]
-    } elseif {$nextU >= 1} {
-        set nextU 1.0
-        set reachedEnd 1
-    }
-    set up [addscaled [mul [dict get $sample curvature] [expr {$speed * $speed}]] {0 1 0} 9.81]
-    set gForce [clamp [expr {[dot $up [dict get $sample normal]] / 9.81}] -1.5 5.5]
-    if {[dict exists $state gForce]} { set gPrev [dict get $state gForce] } else { set gPrev 1.0 }
-    dict set state u $nextU
-    dict set state v $speed
-    dict set state gForce [flerp $gPrev $gForce [expr {min(1, $dt * 10)}]]
-    dict set state isOnLift [expr {$isLift || (!$inLoop && $tangentY > 0.25 && $speed <= $base * 0.72)}]
-    dict create state $state reachedEnd $reachedEnd
+    expr {min($speed, max($bendSpeed, $previousSpeed - 6 * $stepScale), $previousSpeed + 9 * $stepScale)}
 }
 
 proc ::foldpark::ride::Pose {track pos quat} {

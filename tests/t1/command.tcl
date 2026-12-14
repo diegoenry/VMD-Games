@@ -53,5 +53,12 @@ testkit same build_piece_by_label $ss DNA
 testkit err build_piece_unknown {foldpark build -mol $a -piece "chain Z"} {*chain Z*} {FOLDPARK VALUE*}
 foldpark clear
 mol delete $a
+
+# cruise: on, asked, off; anything else refused
+testkit same command_cruise_on [foldpark cruise on] on
+testkit same command_cruise_query [foldpark cruise] on
+testkit same command_cruise_status [dict get [foldpark status] cruise] 1
+testkit err command_cruise_refused {foldpark cruise maybe} *maybe* {FOLDPARK USAGE*}
+testkit same command_cruise_off [foldpark cruise off] off
 mol delete $m
-testkit done -min 13
+testkit done -min 18

@@ -33,6 +33,7 @@ namespace eval ::foldpark::player {
     variable Phys {u 0}
     variable Camera cockpit
     variable Speed 0.65
+    variable Cruise 0
     # what boarding changed, to put back: {views … projection … nearclip … farclip …}
     variable Saved ""
     variable Chase ""
@@ -245,6 +246,20 @@ proc ::foldpark::player::speed {x} {
     return ""
 }
 
+# The website's Cruise: the cart at its cruise speed throughout, without
+# gravity, lifts or the bends' limits (on: 1, off: 0). With no value, the
+# current one. Tells "cruise" to the listeners when it is set.
+proc ::foldpark::player::cruise {{on ""}} {
+    variable Cruise
+    if {$on eq ""} { return $Cruise }
+    if {![string is boolean -strict $on]} {
+        return -code error -errorcode {FOLDPARK VALUE} "cruise \"$on\": must be 1 or 0"
+    }
+    set Cruise [expr {$on ? 1 : 0}]
+    Tell cruise
+    return $Cruise
+}
+
 # The camera: cockpit (the rider's seat), chase (behind the cart) or
 # overview (the view before boarding, the cart drawn).
 proc ::foldpark::player::camera {mode} {
@@ -272,6 +287,7 @@ proc ::foldpark::player::tick {dt} {
     variable Track
     variable Phys
     variable Speed
+    variable Cruise
     if {$Track eq ""} { return [status] }
     if {[Gone]} {
         Clear
@@ -281,7 +297,7 @@ proc ::foldpark::player::tick {dt} {
     variable PrevU [dict get $Phys u]
     set dt [expr {min(0.1, max(0.0, double($dt)))}]
     if {$dt > 0} {
-        set r [::foldpark::ride::step $Track $Phys $dt $Speed]
+        set r [::foldpark::ride::step $Track $Phys $dt $Speed [expr {$Cruise ? "constant" : "physics"}]]
         set Phys [dict get $r state]
         if {[dict get $r reachedEnd]} {
             Stop
@@ -300,6 +316,7 @@ proc ::foldpark::player::status {} {
     variable Phys
     variable Camera
     variable Speed
+    variable Cruise
     set u [dict get $Phys u]
     set v 0.0
     if {[dict exists $Phys v]} { set v [dict get $Phys v] }
@@ -315,7 +332,7 @@ proc ::foldpark::player::status {} {
         }
     }
     variable PrevU
-    dict create state $State u $u prevU $PrevU v $v camera $Camera speed $Speed resIdx $resIdx label $label
+    dict create state $State u $u prevU $PrevU v $v camera $Camera speed $Speed cruise $Cruise resIdx $resIdx label $label
 }
 
 # The track being ridden, "" when none.

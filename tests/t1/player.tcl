@@ -182,5 +182,33 @@ testkit same player_delete_midride_display [display_state] $disp0
 testkit same player_delete_midride_no_bgerror $::bgerrors ""
 ${P}::tick 0.1
 testkit same player_tick_after_unload [dict get [${P}::status] state] idle
+
+# cruise: told, in the status, and the speed held at the website's cruise speed
+set viewBeforeCruise [dict get [views_all] $m]
+::foldpark::scene::draw_track $track
+${P}::load_track $track $m
+set heard {}
+set tok [${P}::on [list apply {{event status} { lappend ::heard $event }}]]
+testkit same player_cruise_returns [${P}::cruise 1] 1
+testkit same player_cruise_told [lindex $heard end] cruise
+testkit same player_cruise_status [dict get [${P}::status] cruise] 1
+testkit same player_cruise_query [${P}::cruise] 1
+${P}::off $tok
+${P}::speed 0.65
+${P}::board
+set worst 0.0
+for {set k 1} {$k <= 120} {incr k} {
+    ${P}::tick [expr {1.0 / 60}]
+    if {$k > 60} { set worst [expr {max($worst, abs([dict get [${P}::status] v] - 17.5 * 0.65))}] }
+}
+${P}::overview
+testkit near player_cruise_steady $worst 0 1e-9
+testkit same player_cruise_off [${P}::cruise 0] 0
+testkit same player_cruise_off_status [dict get [${P}::status] cruise] 0
+testkit err player_cruise_refused {${P}::cruise maybe} *maybe* {FOLDPARK VALUE*}
+${P}::unload_track
+::foldpark::scene::clear
+testkit same player_cruise_views_back [dict get [views_all] $m] $viewBeforeCruise
+testkit same player_cruise_display_back [display_state] $disp0
 mol delete $m
-testkit done -min 43
+testkit done -min 54

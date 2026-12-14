@@ -21,7 +21,7 @@ namespace eval ::foldpark {
     variable version 0.1.0
     # (subcommands go to cmd_<name>: pause and seek would be named like
     # VMD's and Tcl's commands, T-NS2)
-    variable SUBCOMMANDS {build pieces ride pause resume restart overview seek speed camera color tour
+    variable SUBCOMMANDS {build pieces ride pause resume restart overview seek speed cruise camera color tour
         contacts clear status gui version}
     variable BUILD [vmdkit spec parse {
         name build
@@ -146,6 +146,18 @@ proc ::foldpark::cmd_seek {u} {
 
 proc ::foldpark::cmd_speed {x} { ::foldpark::player::speed $x }
 proc ::foldpark::cmd_camera {mode} { ::foldpark::player::camera $mode }
+
+# The website's Cruise, on or off: the cart at its cruise speed throughout.
+# With no value, whether it is on.
+proc ::foldpark::cmd_cruise {{on ""}} {
+    if {$on ne ""} {
+        if {![string is boolean -strict $on]} {
+            return -code error -errorcode {FOLDPARK USAGE} "foldpark cruise \"$on\": must be on or off"
+        }
+        ::foldpark::player::cruise $on
+    }
+    expr {[::foldpark::player::cruise] ? "on" : "off"}
+}
 
 # The track drawn in another colour mode.
 proc ::foldpark::cmd_color {mode} {
