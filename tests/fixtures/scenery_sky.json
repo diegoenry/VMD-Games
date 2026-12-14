@@ -1,0 +1,20 @@
+{
+ "aurora": {
+  "horizon": "#2b4355",
+  "picture": "scenery/aurora-panorama.jpg adb97fc51a7b8a37d130533aa059f8d17c6f9d6a8eba3c6d40c5a3d564de0097",
+  "source": "public/scenery/aurora-panorama.webp 20419f7bb5606f9f2563a3e25c47defaef7cb22087bfada415f065a505f79327",
+  "top": "#244559"
+ },
+ "nebula": {
+  "horizon": "#222a4b",
+  "picture": "scenery/nebula-panorama.jpg a70498c3568399d7ea6fb418a68cc84c062258fc1bca7121ed339de48de8bf58",
+  "source": "public/scenery/nebula-panorama.webp 7d99effba86f645a5cc090414f6aea6961db9789f4461a4fab949fb5a7f13dc9",
+  "top": "#121a35"
+ },
+ "reef": {
+  "horizon": "#184153",
+  "picture": "scenery/reef-panorama.jpg cc6f9e60fa57d4b79506ba957b57c21fccb8caf0607eadaab83f773968134ea5",
+  "source": "public/scenery/reef-panorama.webp 46eca95746ea43edaba6b0ca58d6216b57bee7bf2c97e8510a9e9f5d3661b9bc",
+  "top": "#276e83"
+ }
+}

@@ -71,3 +71,28 @@ proc ::fptest::structure {name} {
     }
     return [dict create center [lmap v [dict get $in center] {expr {double($v)}}] chains $chains]
 }
+
+# The width and height of a JPEG file, from its first start-of-frame marker
+# (baseline or progressive): {width height}, or an error when it has none.
+proc ::fptest::jpeg_size {file} {
+    set f [open $file rb]
+    try {
+        set data [read $f]
+    } finally {
+        close $f
+    }
+    if {[string range $data 0 1] ne "\xff\xd8"} { error "jpeg_size: $file is not a JPEG" }
+    set i 2
+    set n [string length $data]
+    while {$i + 9 < $n} {
+        binary scan $data @${i}cucu ff marker
+        if {$ff != 0xff} { error "jpeg_size: $file: no marker at $i" }
+        binary scan $data @[expr {$i + 2}]Su len
+        if {$marker >= 0xc0 && $marker <= 0xc2} {
+            binary scan $data @[expr {$i + 5}]SuSu h w
+            return [list $w $h]
+        }
+        incr i [expr {2 + $len}]
+    }
+    error "jpeg_size: $file: no start of frame"
+}

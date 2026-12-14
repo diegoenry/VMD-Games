@@ -129,6 +129,20 @@ for (const [id, chainId, smoothing, closeLoop] of cases) {
     physics.push({ speed, dt: 1 / 60, steps, taken, u: state.u, v: state.speed, reachedEnd, trace });
   }
 
+  // The website's constant-speed ride ("Cruise").
+  const cruise = (() => {
+    const state = { u: 0 };
+    const trace = [];
+    let reachedEnd = false, taken = 0;
+    for (let k = 1; k <= 600; k++) {
+      const r = stepCoasterPhysics(track, state, 1 / 60, { speedMultiplier: 1.0, physicsMode: 'constant' });
+      taken = k;
+      if (k % 30 === 0) trace.push([state.u, state.speed]);
+      if (r.reachedEnd) { reachedEnd = true; break; }
+    }
+    return { speed: 1.0, dt: 1 / 60, steps: 600, taken, u: state.u, v: state.speed, reachedEnd, trace };
+  })();
+
   const poses = [0.05, 0.3, 0.55, 0.8, 0.97].map(u => {
     const lead = sampleTrackAtU(track, u);
     const seat = sampleSeatFrame(track, frames, u, new THREE.Quaternion());
@@ -176,6 +190,7 @@ for (const [id, chainId, smoothing, closeLoop] of cases) {
     },
     poses,
     physics,
+    cruise,
     colors: {
       rainbow: idx.map(i => track.sampleMeta[i].isLift ? null : track.sampleMeta[i].resFloat / Math.max(1, nRes - 1)),
       hydro: idx.map(i => track.sampleMeta[i].isLift ? null : getHydrophobicityNormalized(track.sampleMeta[i].residue.resName)),
