@@ -5,7 +5,7 @@
 
 package require Tcl 8.6-
 
-namespace eval ::foldpark::vec {}
+namespace eval ::foldpark::vec { namespace export {[a-z]*} }
 
 proc ::foldpark::vec::add {a b} {
     lassign $a ax ay az; lassign $b bx by bz
