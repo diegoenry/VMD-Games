@@ -136,7 +136,11 @@ proc ::foldpark::landscape::Spherical {phi theta} {
 proc ::foldpark::landscape::Linear {hex} {
     lmap k {1 3 5} {
         set c [expr {[scan [string range $hex $k [expr {$k + 1}]] %x] / 255.0}]
-        expr {$c < 0.04045 ? $c * 0.0773993808 : pow($c * 0.9478672986 + 0.0521327014, 2.4)}
+        if {$c < 0.04045} {
+            expr {$c * 0.0773993808}
+        } else {
+            expr {pow($c * 0.9478672986 + 0.0521327014, 2.4)}
+        }
     }
 }
 
@@ -544,7 +548,7 @@ proc ::foldpark::landscape::Grid {size divisions centre colour y} {
     set out {}
     set k -$half
     for {set i 0} {$i <= $divisions} {incr i} {
-        set c [expr {$i == $mid ? $centre : $colour}]
+        if {$i == $mid} { set c $centre } else { set c $colour }
         lappend out [list line $c [list -$half $y $k] [list $half $y $k]]
         lappend out [list line $c [list $k $y -$half] [list $k $y $half]]
         set k [expr {$k + $step}]
