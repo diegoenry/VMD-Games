@@ -74,8 +74,8 @@ ${P}::tick 0.05
 testkit same player_paused_still [dict get [${P}::status] u] $u
 ${P}::resume
 testkit same player_resumed [dict get [${P}::status] state] riding
-${P}::off $tok
 testkit check player_events {"tick" in $heard && "state" in $heard}
+${P}::off $tok
 
 # seeking pauses, the camera at the place sought
 ${P}::seek_to 0.5
@@ -110,6 +110,18 @@ set st [${P}::status]
 testkit same player_open_track_stops_at_end [list [dict get $st state] [dict get $st u]] {paused 1.0}
 ${P}::overview
 testkit same player_open_overview_views [views_all] $views0
+
+# what a seek and a load tell: the cart moved, a track loaded (prevU back to 0)
+set heard {}
+set tok [${P}::on [list apply {{event status} { lappend ::heard $event }}]]
+${P}::load_track $track $m
+${P}::seek_to 0.4
+testkit same player_seek_told [lindex $heard end] seek
+set heard {}
+${P}::load_track $track $m
+testkit same player_load_told [lindex $heard end] load
+testkit same player_load_resets_prevu [dict get [${P}::status] prevU] 0.0
+${P}::off $tok
 
 # the track rebuilt mid-ride: the ride stops, overview gives the view from before it
 ${P}::load_track $track $m
@@ -150,4 +162,4 @@ testkit same player_delete_midride_no_bgerror $::bgerrors ""
 ${P}::tick 0.1
 testkit same player_tick_after_unload [dict get [${P}::status] state] idle
 mol delete $m
-testkit done -min 36
+testkit done -min 39

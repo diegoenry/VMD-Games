@@ -73,11 +73,24 @@ in_tclsh() {  # suite file tag shell
     fi
 }
 
+in_tk() {  # suite file tag shell: a window suite in tclsh with Tk
+    if command -v "$4" >/dev/null 2>&1; then
+        fresh "$1.$3"
+        # (the report goes to a log of its own: once Tk is loaded on macOS,
+        # what tclsh writes to a stdout that is not a terminal is lost)
+        PLUGIN_ROOT="$ROOT" PLUGIN_TEST="$ROOT/$2" VMDKIT_VERDICT="$OUT/$1.$3.verdict" VMDKIT_TESTLOG="$OUT/$1.$3.log" \
+            "$4" tests/in_tk.tcl > "$OUT/$1.$3.vmdout" 2>&1
+        verdict "$1.$3"
+    else
+        skipped="$skipped $1.$3(no $4)"
+    fi
+}
+
 in_vmd() {  # suite file tag
     if [ -n "${VMD:-}" ]; then
         fresh "$1.$3"
         # (-startup /dev/null: not the user's ~/.vmdrc, which may load this plugin, or another with its copy of the kit, first)
-        PLUGIN_ROOT="$ROOT" PLUGIN_TEST="$ROOT/$2" VMDKIT_VERDICT="$OUT/$1.$3.verdict" VMDKIT_TESTLOG="$OUT/$1.$3.log" "$VMD" -dispdev text -startup /dev/null -e tests/in_vmd.tcl < /dev/null > "$OUT/$1.$3.vmdout" 2>&1
+        PLUGIN_ROOT="$ROOT" PLUGIN_TEST="$ROOT/$2" VMDKIT_VERDICT="$OUT/$1.$3.verdict" VMDKIT_TESTLOG="$OUT/$1.$3.log" "$VMD" -dispdev "${4:-text}" -startup /dev/null -e tests/in_vmd.tcl < /dev/null > "$OUT/$1.$3.vmdout" 2>&1
         verdict "$1.$3"
     else
         skipped="$skipped $1.$3(no VMD)"
@@ -100,6 +113,18 @@ for t in tests/t1/*.tcl; do
     suite=$(basename "$t" .tcl)
     wanted "$suite" || continue
     in_vmd "$suite" "$t" t1
+done
+
+# the window suites (tests/t2/*.tcl): in tclsh with Tk, and in VMD with a
+# window (windows open and close on the screen while they run)
+for t in tests/t2/*.tcl; do
+    tier t2 || break
+    [ -f "$t" ] || continue
+    suite=$(basename "$t" .tcl)
+    wanted "$suite" || continue
+    in_tk "$suite" "$t" tk86 "$TCLSH86"
+    in_tk "$suite" "$t" tk9 "$TCLSH9"
+    in_vmd "$suite" "$t" t2 win
 done
 
 if [ "$ran" -eq 0 ]; then echo "RED: no suite ran"; exit 1; fi

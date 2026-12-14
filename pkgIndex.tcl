@@ -16,6 +16,7 @@ package ifneeded foldpark::player     0.1.0 [list source -encoding utf-8 [file j
 package ifneeded foldpark::contacts   0.1.0 [list source -encoding utf-8 [file join $dir lib contacts.tcl]]
 package ifneeded foldpark::tour       0.1.0 [list source -encoding utf-8 [file join $dir lib tour.tcl]]
 package ifneeded foldpark::guide      0.1.0 [list source -encoding utf-8 [file join $dir lib guide.tcl]]
+package ifneeded foldpark::gui        0.1.0 [list source -encoding utf-8 [file join $dir lib gui.tcl]]
 
 # >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]

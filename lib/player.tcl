@@ -4,7 +4,7 @@
 # projection, the clips) put back exactly on leaving it.
 #
 # States: idle (no track), built (a track, not boarded), riding, paused.
-# Listeners (on) are called with an event, tick, state or stop, and the
+# Listeners (on) are called with an event, tick, seek, state, load or stop, and the
 # status.
 
 package require Tcl 8.6-
@@ -58,6 +58,7 @@ proc ::foldpark::player::load_track {track srcMol} {
     variable Phys
     variable Chase
     variable Listening
+    variable PrevU
     overview
     set Track $track
     set Frames [::foldpark::ride::seat_frames $track]
@@ -68,6 +69,7 @@ proc ::foldpark::player::load_track {track srcMol} {
     set Chase ""
     if {$Listening eq ""} { set Listening [vmdkit vmd listen ::foldpark::player::Heard] }
     SetState built
+    Tell load
     return ""
 }
 
@@ -218,6 +220,7 @@ proc ::foldpark::player::seek_to {u} {
         SetState paused
     }
     Apply 0
+    Tell seek
     return ""
 }
 
@@ -416,7 +419,7 @@ proc ::foldpark::player::Beat {} {
 
 # --- listeners --------------------------------------------------------------------------------
 
-# Call cmd with an event (tick, state, stop) and the status; returns a token.
+# Call cmd with an event (tick, seek, state, load, stop) and the status; returns a token.
 proc ::foldpark::player::on {cmd} {
     variable Listeners
     variable NextListener

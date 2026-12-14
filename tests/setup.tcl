@@ -21,3 +21,10 @@ namespace eval ::plugintest {
 }
 package require vmdkit::testkit
 interp alias {} testkit {} ::vmdkit::testkit
+
+# Time given to the event loop, never update (VMDKit's trap T-TK4).
+proc ::plugintest::settle {{ms 40}} {
+    if {[info commands ::tk] ne ""} { update idletasks }
+    after $ms [list set ::plugintest::settled 1]
+    vwait ::plugintest::settled
+}

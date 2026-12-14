@@ -199,8 +199,14 @@ proc ::foldpark::cmd_status {} {
 
 # The window.
 proc ::foldpark::cmd_gui {} {
-    package require foldpark::window
-    ::foldpark::window::show
+    package require foldpark::gui
+    ::foldpark::gui::show
 }
 
 package provide foldpark 0.1.0
+
+# VMD's Extensions menu: Visualization/FoldPark, when VMD has a window
+# (after the package is provided: VMD requires it again).
+if {[info commands ::vmd_install_extension] ne "" && [info commands ::tk] ne ""} {
+    catch {::vmd_install_extension foldpark ::foldpark::cmd_gui "Visualization/FoldPark"}
+}
