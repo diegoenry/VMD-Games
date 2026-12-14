@@ -11,6 +11,7 @@
 package require Tcl 8.6-
 package require foldpark::vec 0.1
 package require foldpark::curve 0.1
+package require vmdkit
 
 namespace eval ::foldpark::track {
     variable WORLD_SCALE 1.65
@@ -435,6 +436,333 @@ proc ::foldpark::track::return_waypoints {points} {
         lappend out $pt
     }
     return $out
+}
+
+# The speed a bend allows, braking before it rather than at its apex
+# (bendSpeedLimits).
+proc ::foldpark::track::bend_speeds {curvatures ds closed smoothing} {
+    set count [llength $curvatures]
+    set lateral [expr {60 / max(0.001, $smoothing)}]
+    set limits [lmap k $curvatures { expr {sqrt($lateral / max(0.001, [len $k]))} }]
+    if {$closed} { set j [expr {2 * $count - 1}] } else { set j [expr {$count - 2}] }
+    for {} {$j >= 0} {incr j -1} {
+        set i [expr {$j % $count}]
+        set next [expr {($i + 1) % $count}]
+        set ln [lindex $limits $next]
+        lset limits $i [expr {min([lindex $limits $i], sqrt($ln * $ln + 2 * 5 * $ds))}]
+    }
+    return $limits
+}
+
+# The whole track of a chain (buildCoasterTrack): options -smoothing 0.62,
+# -loops 1.45 (the helix loops' scale), -closed 1 (the return lift),
+# -banking 1.15, -progress "" (a kit progress command).
+proc ::foldpark::track::build {structure chainId args} {
+    variable PI
+    set o [vmdkit opts FOLDPARK "foldpark track build" \
+        {-smoothing 0.62 -loops 1.45 -closed 1 -banking 1.15 -progress ""} $args]
+    set smoothing [expr {double([dict get $o -smoothing])}]
+    set helixLoopScale [expr {double([dict get $o -loops])}]
+    set closeLoop [expr {[dict get $o -closed] ? 1 : 0}]
+    set banking [expr {double([dict get $o -banking])}]
+    set progress [dict get $o -progress]
+
+    set w [world $structure $chainId $helixLoopScale]
+    set chain [dict get $w chain]
+    # The website branches here for chromosomes (coasterMath.js:
+    # buildChromosomeControlPoints, the genomic knots, the chromosome sample
+    # counts): not ported yet.
+    if {[dict get $chain isChromosome]} {
+        return -code error -errorcode {FOLDPARK VALUE} \
+            "[dict get $chain label]: chromosome rides are planned for a later version"
+    }
+    set residues [dict get $chain residues]
+    set nRes [llength $residues]
+    set rawPoints [dict get $w rawPoints]
+    set yShift [dict get $w yShift]
+    vmdkit tick $progress 0 10
+
+    set cm [control_points $residues $rawPoints $smoothing $helixLoopScale]
+    set cps [dict get $cm controlPoints]
+    set metas [dict get $cm ctrlMeta]
+    # every corkscrew clears the ground by 2.8 m without flattening it
+    set minCtrlY Inf
+    foreach p $cps { set minCtrlY [expr {min($minCtrlY, [lindex $p 1])}] }
+    set liftUp 0
+    if {$minCtrlY < 2.8} {
+        set liftUp [expr {2.8 - $minCtrlY}]
+        set cps [lmap p $cps { lset p 1 [expr {[lindex $p 1] + $liftUp}]; set p }]
+        set rawPoints [lmap p $rawPoints { lset p 1 [expr {[lindex $p 1] + $liftUp}]; set p }]
+    }
+    set totalYShift [expr {$yShift + $liftUp}]
+    set nProteinCtrl [llength $cps]
+    if {$closeLoop} {
+        foreach wp [return_waypoints $cps] {
+            lappend cps $wp
+            lappend metas [dict create resFloat [expr {$nRes - 1}] isLift 1 loopWeight 0 inwardDir ""]
+        }
+    }
+    vmdkit tick $progress 1 10
+
+    set ctrlCount [llength $cps]
+    set curve [::foldpark::curve::catmull $cps $closeLoop [expr {max(3200, $ctrlCount * 14)}]]
+    set totalLength [::foldpark::curve::length $curve]
+    set numSamples [expr {entier([clamp [jsround [expr {$totalLength * 3.2}]] 600 5600])}]
+    set points {}
+    for {set d 0} {$d <= $numSamples} {incr d} {
+        lappend points [::foldpark::curve::point_at $curve [expr {double($d) / $numSamples}]]
+        if {$d % 200 == 0} { vmdkit tick $progress [expr {1 + 3.0 * $d / $numSamples}] 10 }
+    }
+    if {$closeLoop && [llength $points] > 1} { set points [lrange $points 0 end-1] }
+    set M [llength $points]
+    if {$closeLoop} { set uDiv $M } else { set uDiv [expr {max(1, $M - 1)}] }
+    set ds [expr {$totalLength / $uDiv}]
+    if {$closeLoop} { set totalSegs $ctrlCount } else { set totalSegs [expr {$ctrlCount - 1}] }
+
+    # what each sample is: residue, helix loop, lift
+    set sampleMeta {}
+    set maxTrackY -Inf
+    set minTrackY Inf
+    for {set i 0} {$i < $M} {incr i} {
+        set u [expr {double($i) / $uDiv}]
+        set t [::foldpark::curve::u_to_t $curve $u]
+        set segFloat [expr {$t * $totalSegs}]
+        set k0 [expr {min($ctrlCount - 1, entier(floor($segFloat)))}]
+        if {$closeLoop} {
+            set k1 [expr {($k0 + 1) % $ctrlCount}]
+        } else {
+            set k1 [expr {min($ctrlCount - 1, $k0 + 1)}]
+        }
+        set frac [expr {$segFloat - floor($segFloat)}]
+        set cm0 [lindex $metas $k0]
+        set cm1 [lindex $metas $k1]
+        set isLift [expr {$closeLoop && $segFloat >= $nProteinCtrl - 0.5}]
+        if {$isLift} {
+            set resFloat [expr {$nRes - 1}]
+        } elseif {$k1 >= $nProteinCtrl} {
+            set resFloat [dict get $cm0 resFloat]
+        } else {
+            set resFloat [flerp [dict get $cm0 resFloat] [dict get $cm1 resFloat] $frac]
+        }
+        set resFloat [clamp $resFloat 0 [expr {$nRes - 1}]]
+        set resIdx [expr {entier([jsround $resFloat])}]
+        if {$isLift} {
+            set loopWeight 0
+        } else {
+            set loopWeight [flerp [dict get $cm0 loopWeight] [dict get $cm1 loopWeight] $frac]
+        }
+        set inwardDir ""
+        if {$loopWeight > 0.01} {
+            set d0 [dict get $cm0 inwardDir]
+            set d1 [dict get $cm1 inwardDir]
+            if {$d0 ne "" && $d1 ne ""} {
+                set inwardDir [norm [lerp $d0 $d1 $frac]]
+            } elseif {$d0 ne ""} {
+                set inwardDir $d0
+            } else {
+                set inwardDir $d1
+            }
+        }
+        set y [lindex $points $i 1]
+        if {$y > $maxTrackY} { set maxTrackY $y }
+        if {$y < $minTrackY} { set minTrackY $y }
+        if {$isLift} { set ss LIFT } else { set ss [dict get [lindex $residues $resIdx] ss] }
+        lappend sampleMeta [dict create u $u t $t segFloat $segFloat resFloat $resFloat resIdx $resIdx \
+            isLift $isLift loopWeight $loopWeight inwardDir $inwardDir ss $ss]
+        if {$i % 200 == 0} { vmdkit tick $progress [expr {4 + 3.0 * $i / $M}] 10 }
+    }
+
+    # tangents and curvatures
+    set tangents {}
+    for {set i 0} {$i < $M} {incr i} {
+        lassign [Neighbours $i $M $closeLoop] prev next
+        set tg [norm [sub [lindex $points $next] [lindex $points $prev]]]
+        if {[dot $tg $tg] < 0.5} { set tg {0 0 1} }
+        lappend tangents $tg
+    }
+    set curvatures {}
+    for {set i 0} {$i < $M} {incr i} {
+        lassign [Neighbours $i $M $closeLoop] prev next
+        if {$next != $prev} {
+            if {$closeLoop || ($i > 0 && $i < $M - 1)} { set span [expr {2 * $ds}] } else { set span $ds }
+        } else {
+            set span $ds
+        }
+        lappend curvatures [mul [sub [lindex $tangents $next] [lindex $tangents $prev]] [expr {1.0 / max(0.05, $span)}]]
+    }
+    vmdkit tick $progress 7 10
+
+    # a parallel-transport (Bishop) frame, its twist spread over a circuit
+    set t0 [lindex $tangents 0]
+    if {abs([lindex $t0 1]) < 0.9} { set initUp {0 1 0} } else { set initUp {1 0 0} }
+    set e1 [list [norm [addscaled $initUp $t0 [expr {-[dot $initUp $t0]}]]]]
+    set e2 [list [norm [cross $t0 [lindex $e1 0]]]]
+    for {set i 1} {$i < $M} {incr i} {
+        set ti [lindex $tangents $i]
+        set a [norm [transport [lindex $e1 end] [lindex $tangents [expr {$i - 1}]] $ti]]
+        lappend e1 $a
+        lappend e2 [norm [cross $ti $a]]
+    }
+    if {$closeLoop && $M > 2} {
+        set end0 [norm [transport [lindex $e1 end] [lindex $tangents end] $t0]]
+        set holonomy [expr {atan2([dot $end0 [lindex $e2 0]], [dot $end0 [lindex $e1 0]])}]
+        for {set i 0} {$i < $M} {incr i} {
+            set twist [expr {-(double($i) / $M) * $holonomy}]
+            set c [expr {cos($twist)}]
+            set s [expr {sin($twist)}]
+            set ne1 [norm [addscaled [mul [lindex $e1 $i] $c] [lindex $e2 $i] $s]]
+            lset e1 $i $ne1
+            lset e2 $i [norm [cross [lindex $tangents $i] $ne1]]
+        }
+    }
+
+    # the roll: upright and banked into bends, head toward the axis in a loop
+    set targetPsi {}; set targetWeight {}; set maxRate {}; set loopW {}
+    for {set i 0} {$i < $M} {incr i} {
+        set m [lindex $sampleMeta $i]
+        set ti [lindex $tangents $i]
+        set upright [addscaled {0 1 0} [lindex $curvatures $i] [expr {$banking * 12.0}]]
+        set upright [addscaled $upright $ti [expr {-[dot $upright $ti]}]]
+        set desired $upright
+        set lw [dict get $m loopWeight]
+        set inward [dict get $m inwardDir]
+        if {$lw > 0.02 && $inward ne ""} {
+            set perp [addscaled $inward $ti [expr {-[dot $inward $ti]}]]
+            if {[dot $perp $perp] > 1e-4} {
+                set loopUp [mul [norm $perp] 2.4]
+                set desired [addscaled [mul $upright [expr {1 - $lw}]] $loopUp $lw]
+            }
+        }
+        set mag [len $desired]
+        if {$mag > 1e-4} {
+            lappend targetPsi [expr {atan2([dot $desired [lindex $e2 $i]], [dot $desired [lindex $e1 $i]])}]
+        } else {
+            lappend targetPsi 0.0
+        }
+        set x [clamp [expr {($mag - 0.22) / 0.48}] 0 1]
+        lappend targetWeight [expr {max($lw, $x * $x * (3 - 2 * $x))}]
+        lappend maxRate [expr {[flerp 0.08 0.65 $lw] * $ds}]
+        lappend loopW $lw
+    }
+    set baseGain [expr {min(0.35, 0.14 * $ds + 0.04)}]
+    set thetaCur [lindex $targetPsi 0]
+    if {$closeLoop} {
+        for {set i 0} {$i < $M} {incr i} {
+            set thetaCur [RollStep $thetaCur $i $targetPsi $targetWeight $maxRate $loopW $baseGain]
+        }
+    }
+    set theta [list $thetaCur]
+    for {set i 1} {$i < $M} {incr i} {
+        set thetaCur [RollStep $thetaCur $i $targetPsi $targetWeight $maxRate $loopW $baseGain]
+        lappend theta $thetaCur
+    }
+    set totalShift 0.0
+    if {$closeLoop && $M > 2} {
+        set endPred [RollStep [lindex $theta end] 0 $targetPsi $targetWeight $maxRate $loopW $baseGain]
+        set seamErr [wrappi [expr {[lindex $theta 0] - $endPred}]]
+        set totalShift [expr {[jsround [expr {($endPred + $seamErr - [lindex $theta 0]) / (2 * $PI)}]] * 2 * $PI}]
+        for {set i 0} {$i < $M} {incr i} {
+            lset theta $i [expr {[lindex $theta $i] + (double($i) / $M) * $seamErr}]
+        }
+    }
+    for {set pass 0} {$pass < 14} {incr pass} {
+        set next {}
+        for {set i 0} {$i < $M} {incr i} {
+            if {$closeLoop} {
+                if {$i == 0} {
+                    set pv [expr {[lindex $theta end] - $totalShift}]
+                } else {
+                    set pv [lindex $theta [expr {$i - 1}]]
+                }
+                if {$i == $M - 1} {
+                    set nv [expr {[lindex $theta 0] + $totalShift}]
+                } else {
+                    set nv [lindex $theta [expr {$i + 1}]]
+                }
+            } else {
+                set pv [lindex $theta [expr {max(0, $i - 1)}]]
+                set nv [lindex $theta [expr {min($M - 1, $i + 1)}]]
+            }
+            lappend next [expr {0.5 * [lindex $theta $i] + 0.25 * $pv + 0.25 * $nv}]
+        }
+        set theta $next
+    }
+    set normals {}
+    set binormals {}
+    for {set i 0} {$i < $M} {incr i} {
+        set th [lindex $theta $i]
+        set n [norm [addscaled [mul [lindex $e1 $i] [expr {cos($th)}]] [lindex $e2 $i] [expr {sin($th)}]]]
+        lappend normals $n
+        lappend binormals [norm [cross [lindex $tangents $i] $n]]
+    }
+    vmdkit tick $progress 9 10
+    set bendSpeeds [bend_speeds $curvatures $ds $closeLoop $smoothing]
+    vmdkit tick $progress 10 10
+
+    dict create chain $chain residues $residues nRes $nRes closeLoop $closeLoop smoothing $smoothing \
+        helixLoopScale $helixLoopScale yShift $totalYShift center [dict get $structure center] \
+        rawPoints $rawPoints controlPoints $cps ctrlMeta $metas nProteinCtrl $nProteinCtrl curve $curve \
+        totalLength $totalLength ds $ds M $M points $points tangents $tangents normals $normals \
+        binormals $binormals curvatures $curvatures bendSpeeds $bendSpeeds sampleMeta $sampleMeta \
+        minTrackY $minTrackY maxTrackY $maxTrackY
+}
+
+proc ::foldpark::track::Neighbours {i M closed} {
+    if {$closed} {
+        return [list [expr {($i - 1 + $M) % $M}] [expr {($i + 1) % $M}]]
+    }
+    list [expr {max(0, $i - 1)}] [expr {min($M - 1, $i + 1)}]
+}
+
+# One step of the roll toward its target, its rate bounded.
+proc ::foldpark::track::RollStep {theta i targetPsi targetWeight maxRate loopW baseGain} {
+    set gain [flerp $baseGain 0.72 [lindex $loopW $i]]
+    set diff [wrappi [expr {[lindex $targetPsi $i] - $theta}]]
+    set r [lindex $maxRate $i]
+    expr {$theta + [clamp [expr {$diff * $gain * [lindex $targetWeight $i]}] -$r $r]}
+}
+
+# The track at the share u of its length (sampleTrackAtU, protein branch):
+# {u position tangent normal binormal curvature meta resFloat}.
+proc ::foldpark::track::sample {track u} {
+    set M [dict get $track M]
+    set closed [dict get $track closeLoop]
+    if {$closed} {
+        set u [expr {fmod(fmod($u, 1) + 1, 1)}]
+        set f [expr {$u * $M}]
+    } else {
+        set u [clamp $u 0 1]
+        set f [expr {$u * ($M - 1)}]
+    }
+    set i0 [expr {entier(floor($f)) % $M}]
+    if {$closed} { set i1 [expr {($i0 + 1) % $M}] } else { set i1 [expr {min($M - 1, $i0 + 1)}] }
+    set alpha [expr {$f - floor($f)}]
+    set sm [dict get $track sampleMeta]
+    set m0 [lindex $sm $i0]
+    set m1 [lindex $sm $i1]
+    if {$alpha < 0.5} { set meta $m0 } else { set meta $m1 }
+    if {[dict get $m0 isLift] || [dict get $m1 isLift]} {
+        set resFloat [dict get $meta resFloat]
+    } else {
+        set resFloat [flerp [dict get $m0 resFloat] [dict get $m1 resFloat] $alpha]
+    }
+    set position [lerp [lindex [dict get $track points] $i0] [lindex [dict get $track points] $i1] $alpha]
+    set tangent [norm [lerp [lindex [dict get $track tangents] $i0] [lindex [dict get $track tangents] $i1] $alpha]]
+    set normal [lerp [lindex [dict get $track normals] $i0] [lindex [dict get $track normals] $i1] $alpha]
+    set normal [norm [addscaled $normal $tangent [expr {-[dot $normal $tangent]}]]]
+    set binormal [norm [cross $tangent $normal]]
+    set curvature [lerp [lindex [dict get $track curvatures] $i0] [lindex [dict get $track curvatures] $i1] $alpha]
+    dict create u $u position $position tangent $tangent normal $normal binormal $binormal \
+        curvature $curvature meta $meta resFloat $resFloat
+}
+
+# A point of the track's world space in the structure's Ångström space.
+proc ::foldpark::track::to_angstrom {track p} {
+    variable WORLD_SCALE
+    lassign [dict get $track center] cx cy cz
+    lassign $p x y z
+    list [expr {$x / $WORLD_SCALE + $cx}] [expr {($y - [dict get $track yShift]) / $WORLD_SCALE + $cy}] \
+        [expr {$z / $WORLD_SCALE + $cz}]
 }
 
 package provide foldpark::track 0.1.0
