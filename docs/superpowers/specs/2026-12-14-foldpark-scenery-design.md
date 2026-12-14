@@ -3,6 +3,9 @@
 Date: 2026-12-14. Approved by the owner ("proceed") as proposed in the
 conversation; this writes that proposal down. It extends
 `2026-12-14-foldpark-vmd-design.md`, where scenery was a non-goal.
+Revised the same day at the owner's request: "add the real panoramas to the
+scenery plan, with the two-colour skies as a fallback", once VMD's branch
+`feature/background-images` could show a picture behind the scene.
 
 ## Intent
 
@@ -24,15 +27,27 @@ mouse) are not part of this.
    the setting shown.
 2. Each setting draws, from the website's code (scenery.js,
    solarEclipse.js, cellularDrift.js, coasterScene.js `_buildEnvironment`):
-   - **Sky:** VMD's background. Flat, or a gradient (`display
-     backgroundgradient`) where the website has a sky that is not flat:
-     Aurora, Reef and Nebula take their two colours from their panorama
-     pictures (the average of the top band and of the horizon band, measured
-     once by the fixture tool from `public/scenery/*-panorama.webp` and
-     written down with where they came from); Day from `#7dd3fc` to its fog
-     `#bae6fd`; Eclipse from `#0a0921` to its fog `#231526`; Cellular from
-     `#080d27` to its fog `#191642`. Night (`#050816`), Lab (`#0f172a`) and
-     Black (`#000000`) are flat.
+   - **Sky:** VMD's background.
+     - **Aurora, Reef and Nebula show the website's own panorama pictures**
+       (`public/scenery/<name>-panorama.webp`) behind the scene, where the
+       VMD running has background pictures (`display backgroundmode
+       panorama`, from VMD's branch `feature/background-images`): the sky
+       turns with the view as the website's does, stays at infinity (the
+       cart never gets closer to it), and is not faded by the fog. The
+       picture faces the way it does on the website: both map a direction
+       `d` to `u = atan2(d.z, d.x)/2π + .5`, `v = asin(d.y)/π + .5` in the
+       same axes, so no turn is added (yaw 0, rotation following the view).
+     - **Fallback, a two-colour gradient** (`display backgroundgradient`),
+       wherever the VMD has no background pictures, or a picture cannot be
+       loaded (a missing or unreadable file): Aurora, Reef and Nebula take
+       their two colours from their panorama pictures (the average of the
+       top band and of the horizon band, measured once by the fixture tool
+       and written down with where they came from). Falling back is silent
+       apart from `foldpark status`, which says which sky is shown.
+     - The other settings are as the website's plain skies: gradients for
+       Day from `#7dd3fc` to its fog `#bae6fd`, Eclipse from `#0a0921` to
+       its fog `#231526`, Cellular from `#080d27` to its fog `#191642`; flat
+       Night (`#050816`), Lab (`#0f172a`) and Black (`#000000`).
    - **Fog:** VMD's depth cueing, Exp2, which fades to VMD's background
      colour: that colour is the website's fog colour (the horizon), and the
      density is the website's `FogExp2` density divided by the park's size
@@ -66,8 +81,10 @@ mouse) are not part of this.
    Building another track refits the scenery.
 4. **Put back exactly.** The scenery lives in a molecule FoldPark owns
    ("FoldPark scenery"). Everything else it changes — the background
-   colour, the gradient switch and its two colours, depth cueing (on/off,
-   mode, density), the colours it borrows — is kept when a setting is first
+   colour, the gradient switch and its two colours, the background picture
+   settings where the VMD has them (mode, picture, rotation, yaw), depth
+   cueing (on/off, mode, density), the colours it borrows — is kept when a
+   setting is first
    chosen and put back exactly by *Off*, by `foldpark clear`, and when the
    scenery's molecule is deleted.
 5. **Controls** in the window, each also a console command:
@@ -90,9 +107,10 @@ mouse) are not part of this.
 
 - The five cart models (a later step), audio, VR, look-around by phone
   motion, share links.
-- The panorama pictures themselves, and the animated sky shaders. VMD has
-  no way to show a picture behind the scene; a proposal to VMD's developers
-  for that is a separate document.
+- The animated sky shaders. Panoramas in pictures rendered to files
+  (Tachyon and the other renderers): VMD's phase 1 gives them the picture's
+  average colour, and FoldPark does nothing about it. Panoramas in VMDs
+  without background pictures.
 - Physical controllers.
 
 ## Anti-goals
@@ -116,6 +134,16 @@ mouse) are not part of this.
   changed). Cost, accepted: while scenery is on, the user's representations
   coloured by a method that cycles through those ids (Chain, ResID,
   Segname…) show the scenery's shades for them.
+- VMD reads PNG, JPEG, TGA, BMP and PNM pictures, not WebP: the plugin
+  ships JPEG copies of the three panoramas (2560 × 1280, about 1.4 MB in
+  all), made from the website's files by the fixture tool and written down
+  with both files' SHA-256. The website's files are not changed.
+- Background pictures come from a VMD branch that is not released or
+  reviewed yet, so its command names may change. FoldPark finds the feature
+  by asking (`display get backgroundmode` succeeds and `panorama` is one of
+  the modes), wraps loading a picture so that an error falls back to the
+  gradient, and keeps every use of those commands in one place in the
+  scenery code, so a rename is one change.
 - VMD fades everything in the scene with depth cueing, so nothing can sit
   "at infinity" outside the fog: the website's sky things (Eclipse's stars
   and sun, Cellular's cells) are placed on a sphere at the horizon's distance
@@ -125,19 +153,24 @@ mouse) are not part of this.
 - Tests: t0 for the geometry (positions against values the fixture tool
   writes from the website's code), t1 for what is drawn and put back in VMD,
   t2 for the window's menu, switches and keys; every suite green in VMD
-  2.1a1, Tcl 8.6 and 9.1, the lint clean.
+  2.1a1, Tcl 8.6 and 9.1, the lint clean. The panorama path is tested in
+  the `feature/background-images` VMD and skipped, with the reason, in a VMD
+  without it; the fallback is tested in every VMD.
 
 ## Approaches
 
-- **A. Shapes, gradient and fog drawn in VMD** — chosen. Everything the
-  website builds from shapes VMD can draw; the pictures become two-colour
-  gradients.
+- **A. Shapes, gradient and fog drawn in VMD** — chosen for everything the
+  website builds from shapes, for the plain skies, and as the fallback for
+  the three pictured skies (two-colour gradients).
 - **B. A coarse coloured dome showing each panorama** (a sphere of
   triangles whose corners take the picture's colours) — declined: VMD's fog
   would fade a dome at that distance to the background colour, and it would
   borrow dozens of VMD's colours.
-- **C. A picture behind the scene in VMD itself** — needs a change to VMD;
-  written up separately as a proposal for VMD's developers.
+- **C. A picture behind the scene in VMD itself** — chosen for Aurora,
+  Reef and Nebula where the VMD has it. It needed a change to VMD, proposed
+  to VMD's developers and built on the branch `feature/background-images`
+  (phase 1: VMD's OpenGL and Metal windows), which shows the website's real
+  pictures, turning with the view and not fogged.
 
 ## Left to the builder
 
