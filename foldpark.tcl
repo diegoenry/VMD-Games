@@ -16,13 +16,14 @@ package require foldpark::player 0.1
 package require foldpark::contacts 0.1
 package require foldpark::tour 0.1
 package require foldpark::guide 0.1
+package require foldpark::scenery 0.1
 
 namespace eval ::foldpark {
     variable version 0.1.0
     # (subcommands go to cmd_<name>: pause and seek would be named like
     # VMD's and Tcl's commands, T-NS2)
-    variable SUBCOMMANDS {build pieces ride pause resume restart overview seek speed cruise camera color tour
-        contacts clear status gui version}
+    variable SUBCOMMANDS {build pieces ride pause resume restart overview seek speed cruise camera color scenery
+        tour contacts clear status gui version}
     variable BUILD [vmdkit spec parse {
         name build
         title "Build a ride"
@@ -159,6 +160,13 @@ proc ::foldpark::cmd_cruise {{on ""}} {
     expr {[::foldpark::player::cruise] ? "on" : "off"}
 }
 
+# The scenery around the ride: one of the website's settings, or off;
+# remembered, and drawn when a track is built. With no name, the one chosen.
+proc ::foldpark::cmd_scenery {{name ""}} {
+    if {$name eq ""} { return [::foldpark::scenery::shown] }
+    ::foldpark::scenery::show $name
+}
+
 # The track drawn in another colour mode.
 proc ::foldpark::cmd_color {mode} {
     if {$mode ni [::foldpark::colors::modes]} {
@@ -199,6 +207,8 @@ proc ::foldpark::cmd_clear {} {
     ::foldpark::guide::end
     ::foldpark::player::unload_track
     ::foldpark::scene::clear
+    ::foldpark::scenery::show off
+    return ""
 }
 
 # Where the ride is, and the tour.

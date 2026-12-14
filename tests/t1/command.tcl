@@ -60,5 +60,13 @@ testkit same command_cruise_query [foldpark cruise] on
 testkit same command_cruise_status [dict get [foldpark status] cruise] 1
 testkit err command_cruise_refused {foldpark cruise maybe} *maybe* {FOLDPARK USAGE*}
 testkit same command_cruise_off [foldpark cruise off] off
+
+# scenery: off at first; chosen, asked; an unknown one refused; clear sets it off
+testkit same command_scenery_default [foldpark scenery] off
+testkit same command_scenery_day [foldpark scenery day] day
+testkit same command_scenery_query [foldpark scenery] day
+testkit err command_scenery_refused {foldpark scenery mars} *mars* {FOLDPARK VALUE*}
+foldpark clear
+testkit same command_scenery_cleared [foldpark scenery] off
 mol delete $m
-testkit done -min 18
+testkit done -min 23

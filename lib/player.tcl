@@ -34,6 +34,8 @@ namespace eval ::foldpark::player {
     variable Camera cockpit
     variable Speed 0.65
     variable Cruise 0
+    # how far the scenery reaches from the park's centre (Å): the ride's far clip reaches it
+    variable Reach 0.0
     # what boarding changed, to put back: {views … projection … nearclip … farclip …}
     variable Saved ""
     variable Chase ""
@@ -338,15 +340,41 @@ proc ::foldpark::player::status {} {
 # The track being ridden, "" when none.
 proc ::foldpark::player::track {} { variable Track; return $Track }
 
+# The molecule whose chain is ridden, "" when none.
+proc ::foldpark::player::source_mol {} { variable Src; return $Src }
+
+# How far the scenery reaches from the park's centre, in Å (0: none): the
+# ride's far clip reaches it, at once when riding. With no value, the
+# current one.
+proc ::foldpark::player::reach {{r ""}} {
+    variable Reach
+    variable Saved
+    variable Camera
+    if {$r eq ""} { return $Reach }
+    if {![string is double -strict $r] || $r < 0} {
+        return -code error -errorcode {FOLDPARK VALUE} "reach \"$r\": must be a number of Å, 0 or more"
+    }
+    set Reach [expr {double($r)}]
+    if {$Saved ne "" && $Camera ne "overview"} { display farclip set [FarClip] }
+    return $Reach
+}
+
+# The ride's far clip: FARCLIP, or 1.1 × the scenery's reach as the rider sees it.
+proc ::foldpark::player::FarClip {} {
+    variable FARCLIP
+    variable SCALE
+    variable Reach
+    expr {max($FARCLIP, 1.1 * $SCALE * $Reach)}
+}
+
 
 # --- the camera -------------------------------------------------------------------------------
 
 proc ::foldpark::player::RideDisplay {} {
     variable NEARCLIP
-    variable FARCLIP
     display projection Perspective
     display nearclip set $NEARCLIP
-    display farclip set $FARCLIP
+    display farclip set [FarClip]
 }
 
 proc ::foldpark::player::SavedDisplay {} {

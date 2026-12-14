@@ -99,6 +99,22 @@ The track drawn again in `ss` (secondary structure), `rainbow` (N to C),
 `hydro` (hydrophobicity) or `bfactor` (B-factor, pLDDT for a predicted
 model), without building it again. The value modes use VMD's colour scale.
 
+## `foldpark scenery ?name?`
+
+The scenery around the ride, as on the website: `off` (at first),
+`cellular` (Cellular Drift), `eclipse` (Solar Eclipse), `aurora` (Aurora
+Fjord), `reef` (Twilight Reef), `nebula` (Nebula Observatory), `night`
+(Bioluminescent Night), `black` (Black studio), `day` (Sunny Theme Park) or
+`lab` (Clean Lab). Remembered, and drawn when a track is built, fitted to
+its park, in a molecule named `FoldPark scenery`, with the setting's sky
+and fog (VMD's depth cueing). Aurora, Reef and Nebula show the website's
+panorama behind the scene where the VMD shows background pictures (the
+branch `feature/background-images`), else its two colours. The scenery
+lends VMD's named colours 17–26 and 28–32 and adds the material
+`FoldParkFloor`; `off`, `foldpark clear`, or the scenery's molecule
+deleted put back the colours, the background, the depth cueing and the
+material as they were. With no name, the one chosen.
+
 ## `foldpark tour what ?stop? ?partner?`
 
 The guided tour, as on the website: `start ?stop? ?partner?` (from stop 1,
@@ -114,7 +130,8 @@ more apart along the chain have guide atoms within 8 Å.
 
 ## `foldpark clear`
 
-Leave the ride, forget the track and remove the molecules FoldPark drew.
+Leave the ride, forget the track and remove the molecules FoldPark drew;
+the scenery is set to `off`.
 
 ## `foldpark status`
 
