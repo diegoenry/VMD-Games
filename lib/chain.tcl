@@ -226,7 +226,10 @@ proc ::foldpark::chain::structure_of {m args} {
 }
 
 # STRIDE's codes at a frame, residue → code; the molecule's frame shown and
-# every atom's structure put back as they were, also after an error.
+# every atom's structure put back as they were, also after an error. A
+# failed STRIDE says nothing (mol ssrecalc keeps the old assignment and
+# raises no error, measured, VMD 2.1a1): see Recalc. It is tried twice (a
+# run was seen to lose its output file), then an error.
 proc ::foldpark::chain::Stride {m frame} {
     variable GUIDE
     set shown [molinfo $m get frame]
@@ -240,16 +243,38 @@ proc ::foldpark::chain::Stride {m frame} {
         set kept [$all get structure]
         try {
             if {$f != $shown} { molinfo $m set frame $f }
-            mol ssrecalc $m
-            set pairs [[vmdkit vmd sel $m $GUIDE] get {residue structure}]
+            set guide [vmdkit vmd sel $m $GUIDE]
+            set pairs ""
+            for {set attempt 0} {$attempt < 2 && $pairs eq ""} {incr attempt} {
+                set pairs [Recalc $m $all $guide]
+            }
         } finally {
             if {$f != $shown} { molinfo $m set frame $shown }
             $all set structure $kept
         }
     }
+    if {$pairs eq ""} {
+        return -code error -errorcode {FOLDPARK STATE} "STRIDE gave no secondary structure"
+    }
     set codes [dict create]
     foreach pair $pairs { dict set codes {*}$pair }
     return $codes
+}
+
+# One STRIDE run: the guide atoms' {residue code} pairs, or "" when it
+# failed. Every residue is set to C (coil) first, so that one STRIDE does
+# not assign reads as a loop; when only C comes back, a run from H tells a
+# coil from a failure (a failed run gives back H).
+proc ::foldpark::chain::Recalc {m all guide} {
+    $all set structure C
+    mol ssrecalc $m
+    set pairs [$guide get {residue structure}]
+    if {[lsort -unique [lmap p $pairs {lindex $p 1}]] ne "C"} { return $pairs }
+    $all set structure H
+    mol ssrecalc $m
+    set again [$guide get {residue structure}]
+    if {[lsort -unique [lmap p $again {lindex $p 1}]] eq "H"} { return "" }
+    return $pairs
 }
 
 # The residues with all three backbone atoms N, C and O: residue → 1.

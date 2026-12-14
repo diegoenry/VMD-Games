@@ -1,0 +1,153 @@
+# T1 · the ride player in VMD 2.1a1, its ticks driven by hand (the timer
+# off): boarding sets every molecule's view to the rider's, overview puts
+# back the views, the projection and the clips exactly; an open track stops
+# at its end; seeking pauses; the source deleted mid-ride, or the track
+# rebuilt mid-ride, leaves VMD as it was before boarding.
+
+source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
+package require vmdkit::sandbox
+package require foldpark::chain
+package require foldpark::track
+package require foldpark::ride
+package require foldpark::scene
+package require foldpark::player
+interp alias {} sandbox {} ::vmdkit::sandbox
+testkit begin player
+set P ::foldpark::player
+set ${P}::Timer 0
+set data [file join $::plugintest::root tests data]
+set ::bgerrors {}
+interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
+
+proc display_state {} { list [display get projection] [display get nearclip] [display get farclip] }
+proc views_all {} { vmdkit vmd views [molinfo list] }
+proc wait_idle {} { after 150 {set ::waited 1}; vwait ::waited }
+# The rotation's first three rows, their first three numbers.
+proc rows {m} { lmap r [lrange [lindex [molinfo $m get rotate_matrix] 0] 0 2] { lrange $r 0 2 } }
+proc pose_rows {pose} { list [dict get $pose right] [dict get $pose up] [dict get $pose back] }
+
+set m [mol new [file join $data 1UBQ.pdb] waitfor all]
+set track [::foldpark::track::build [::foldpark::chain::structure_of $m] A]
+set frames [::foldpark::ride::seat_frames $track]
+set tmol [::foldpark::scene::draw_track $track]
+mol top $m
+display projection Orthographic
+display nearclip set 0.5
+display farclip set 10
+rotate y by 30
+set views0 [views_all]
+set disp0 [display_state]
+
+testkit err player_board_needs_track {${P}::board} * {FOLDPARK STATE*}
+${P}::load_track $track $m
+testkit same player_loaded [dict get [${P}::status] state] built
+testkit err player_speed_refused {${P}::speed 9} *3.5* {FOLDPARK VALUE*}
+testkit err player_camera_refused {${P}::camera sideways} *sideways* {FOLDPARK VALUE*}
+
+set rot ""; set want ""; set during ""
+sandbox check player_board_then_overview_leaves_vmd_as_found {
+    ${P}::board
+    ${P}::tick 0.1
+    set st [${P}::status]
+    set rot [rows $m]
+    set want [pose_rows [::foldpark::ride::cockpit_pose $track $frames [dict get $st u]]]
+    set during [display_state]
+    ${P}::overview
+}
+testkit same player_board_riding [dict get $st state] riding
+testkit near player_board_sets_view [::foldpark::vec::dist [join $rot] [join $want]] 0 1e-4
+testkit same player_board_display [lindex $during 0] Perspective
+testkit near player_board_clips [expr {abs([lindex $during 1] - 0.035) + abs([lindex $during 2] - 60)}] 0 1e-6
+testkit same player_overview_puts_back_views [views_all] $views0
+testkit same player_overview_puts_back_display [display_state] $disp0
+testkit same player_overview_state [dict get [${P}::status] state] built
+
+# events heard
+set heard {}
+set tok [${P}::on [list apply {{event status} { lappend ::heard $event }}]]
+${P}::board
+${P}::tick 0.05
+${P}::pause_ride
+testkit same player_paused [dict get [${P}::status] state] paused
+set u [dict get [${P}::status] u]
+${P}::tick 0.05
+testkit same player_paused_still [dict get [${P}::status] u] $u
+${P}::resume
+testkit same player_resumed [dict get [${P}::status] state] riding
+${P}::off $tok
+testkit check player_events {"tick" in $heard && "state" in $heard}
+
+# seeking pauses, the camera at the place sought
+${P}::seek_to 0.5
+set st [${P}::status]
+testkit same player_seek_pauses [dict get $st state] paused
+testkit near player_seek_u [dict get $st u] 0.5 1e-12
+testkit near player_seek_view [::foldpark::vec::dist [join [rows $m]] [join [pose_rows [::foldpark::ride::cockpit_pose $track $frames 0.5]]]] 0 1e-4
+testkit check player_seek_label {[dict get $st label] ne "" && [string is integer -strict [dict get $st resIdx]]}
+
+# the chase camera draws the cart; overview erases it
+${P}::camera chase
+${P}::resume
+foreach k {1 2 3} { ${P}::tick 0.05 }
+set cart [vmdkit vmd owned foldpark/cart -host FoldPark]
+testkit check player_chase_draws_cart {$cart ne "" && [llength [graphics $cart list]] > 0}
+${P}::speed 2.0
+testkit same player_speed_set [dict get [${P}::status] speed] 2.0
+${P}::overview
+testkit same player_chase_overview_erases_cart [graphics $cart list] ""
+testkit same player_chase_overview_views [views_all] [dict merge $views0 [dict create $cart [dict get [views_all] $cart]]]
+${P}::camera cockpit
+${P}::speed 0.65
+mol delete $cart
+
+# an open track stops at its end
+set open [::foldpark::track::build [::foldpark::chain::structure_of $m] A -closed 0]
+${P}::load_track $open $m
+${P}::board
+${P}::speed 3.5
+for {set k 0} {$k < 5000 && [dict get [${P}::status] state] eq "riding"} {incr k} { ${P}::tick 0.1 }
+set st [${P}::status]
+testkit same player_open_track_stops_at_end [list [dict get $st state] [dict get $st u]] {paused 1.0}
+${P}::overview
+testkit same player_open_overview_views [views_all] $views0
+
+# the track rebuilt mid-ride: the ride stops, overview gives the view from before it
+${P}::load_track $track $m
+${P}::speed 0.65
+set stateAfterLoad ""
+sandbox check player_rebuild_while_riding_graphics_only {
+    ${P}::board
+    foreach k {1 2 3} { ${P}::tick 0.1 }
+    set again [::foldpark::track::build [::foldpark::chain::structure_of $m] A -smoothing 0.3]
+    ::foldpark::scene::draw_track $again
+    ${P}::load_track $again $m
+    set stateAfterLoad [dict get [${P}::status] state]
+    ${P}::overview
+} -changes {graphics}
+testkit same player_rebuild_while_riding_state $stateAfterLoad built
+testkit same player_rebuild_while_riding [views_all] $views0
+testkit same player_rebuild_while_riding_display [display_state] $disp0
+
+# the source deleted mid-ride
+${P}::unload_track
+set m2 [mol new [file join $data 1UBQ.pdb] waitfor all]
+mol top $m
+set t2 [::foldpark::track::build [::foldpark::chain::structure_of $m2] A]
+::foldpark::scene::draw_track $t2
+set before [views_all]
+sandbox check player_delete_midride_only_molecules {
+    ${P}::load_track $t2 $m2
+    ${P}::board
+    ${P}::tick 0.1
+    mol delete $m2
+    wait_idle
+} -changes {molecules}
+testkit same player_delete_midride_idle [dict get [${P}::status] state] idle
+testkit same player_delete_midride_nothing_owned [vmdkit vmd owned_all -host FoldPark] ""
+testkit same player_delete_midride_views [views_all] [dict remove $before $m2 $tmol]
+testkit same player_delete_midride_display [display_state] $disp0
+testkit same player_delete_midride_no_bgerror $::bgerrors ""
+${P}::tick 0.1
+testkit same player_tick_after_unload [dict get [${P}::status] state] idle
+mol delete $m
+testkit done -min 36

@@ -98,4 +98,20 @@ testkit same chain_frame_and_ss_untouched_frame [molinfo $m get frame] $frameBef
 testkit check chain_frame_stride_used {"HELIX" in [lmap r [dict get [lindex [dict get $read chains] 0] residues] {dict get $r ss}]}
 $all delete
 mol delete $m
-testkit done -min 40
+
+# STRIDE failing says nothing (mol ssrecalc keeps the old assignment, no
+# error): the geometric rule is used, the user's assignment kept
+set m [mol new [file join $data 1UBQ.pdb] waitfor all]
+set all [atomselect $m all]
+$all set structure C
+set had [info exists ::env(STRIDE_BIN)]
+if {$had} { set was $::env(STRIDE_BIN) }
+set ::env(STRIDE_BIN) /nonexistent/stride
+set read [${C}::structure_of $m]
+if {$had} { set ::env(STRIDE_BIN) $was } else { unset ::env(STRIDE_BIN) }
+set residues [dict get [lindex [dict get $read chains] 0] residues]
+testkit same chain_stride_fails_geometric [lmap r $residues {dict get $r ss}] [${C}::geometric_ss $residues 0]
+testkit same chain_stride_fails_structure_kept [lsort -unique [$all get structure]] C
+$all delete
+mol delete $m
+testkit done -min 42

@@ -1,0 +1,449 @@
+# foldpark::player — the ride: the cart's physics stepped on a timer, the
+# camera of every loaded molecule set from the rider's pose as the website's
+# VMD exporter sets it, and everything set for the ride (the views, the
+# projection, the clips) put back exactly on leaving it.
+#
+# States: idle (no track), built (a track, not boarded), riding, paused.
+# Listeners (on) are called with an event, tick, state or stop, and the
+# status.
+
+package require Tcl 8.6-
+package require vmdkit
+package require vmdkit::vmd
+package require foldpark::track 0.1
+package require foldpark::ride 0.1
+package require foldpark::scene 0.1
+
+namespace eval ::foldpark::player {
+    variable HOST FoldPark
+    # 0: no timer, ticks driven by hand (the tests)
+    variable Timer 1
+    variable PERIOD 30
+    variable SCALE 0.18
+    variable NEARCLIP 0.035
+    variable FARCLIP 60
+    variable CAMERAS {cockpit chase overview}
+
+    variable Track ""
+    variable Frames ""
+    variable Src ""
+    variable TrackMol ""
+    variable State idle
+    variable Phys {u 0}
+    variable Camera cockpit
+    variable Speed 0.65
+    # what boarding changed, to put back: {views … projection … nearclip … farclip …}
+    variable Saved ""
+    variable Chase ""
+    variable After ""
+    variable Last ""
+    variable Listeners [dict create]
+    variable NextListener 0
+    variable Listening ""
+}
+
+# --- the track --------------------------------------------------------------------------------
+
+# Take a track to ride, of molecule srcMol. A ride going on is left first
+# (overview), so the view saved before it is the one put back.
+proc ::foldpark::player::load_track {track srcMol} {
+    variable HOST
+    variable Track
+    variable Frames
+    variable Src
+    variable TrackMol
+    variable Phys
+    variable Chase
+    variable Listening
+    overview
+    set Track $track
+    set Frames [::foldpark::ride::seat_frames $track]
+    set Src $srcMol
+    set TrackMol [vmdkit vmd owned foldpark/track -host $HOST]
+    set Phys {u 0}
+    set Chase ""
+    if {$Listening eq ""} { set Listening [vmdkit vmd listen ::foldpark::player::Heard] }
+    SetState built
+    return ""
+}
+
+# Leave the ride and forget the track.
+proc ::foldpark::player::unload_track {} {
+    variable Track
+    variable Frames
+    variable Src
+    variable TrackMol
+    variable Listening
+    overview
+    set Track ""
+    set Frames ""
+    set Src ""
+    set TrackMol ""
+    if {$Listening ne ""} {
+        vmdkit vmd unlisten $Listening
+        set Listening ""
+    }
+    SetState idle
+    Tell stop
+    return ""
+}
+
+# VMD's molecules changed: the source or a FoldPark molecule gone ends it all.
+proc ::foldpark::player::Heard {what} {
+    if {[Gone]} { Clear }
+}
+
+proc ::foldpark::player::Gone {} {
+    variable HOST
+    variable Track
+    variable Src
+    variable TrackMol
+    if {$Track eq ""} { return 0 }
+    set loaded [molinfo list]
+    if {$Src ni $loaded} { return 1 }
+    if {$TrackMol ne "" && $TrackMol ni $loaded} { return 1 }
+    return 0
+}
+
+proc ::foldpark::player::Clear {} {
+    unload_track
+    ::foldpark::scene::clear
+}
+
+# --- the ride ---------------------------------------------------------------------------------
+
+proc ::foldpark::player::NeedTrack {call} {
+    variable Track
+    if {$Track eq ""} {
+        return -code error -errorcode {FOLDPARK STATE} "$call: no track is loaded: build one first"
+    }
+}
+
+# Board: keep the views and the display as they are, set the ride's, ride.
+proc ::foldpark::player::board {} {
+    variable State
+    variable Saved
+    NeedTrack board
+    if {$Saved eq ""} {
+        set Saved [dict create views [::foldpark::scene::views] projection [display get projection] \
+            nearclip [display get nearclip] farclip [display get farclip]]
+    }
+    RideDisplay
+    SetState riding
+    Apply 0
+    Start
+    return ""
+}
+
+proc ::foldpark::player::pause_ride {} {
+    variable State
+    if {$State ne "riding"} return
+    Stop
+    SetState paused
+    return ""
+}
+
+proc ::foldpark::player::resume {} {
+    variable State
+    if {$State eq "paused"} {
+        SetState riding
+        Start
+    } elseif {$State eq "built"} {
+        board
+    }
+    return ""
+}
+
+# Back to the start of the track, riding.
+proc ::foldpark::player::restart {} {
+    variable State
+    variable Phys
+    variable Chase
+    NeedTrack restart
+    set Phys {u 0}
+    set Chase ""
+    if {$State eq "built"} {
+        board
+    } else {
+        SetState riding
+        Apply 0
+        Start
+    }
+    return ""
+}
+
+# Leave the ride: the timer off, the cart erased, the views, the projection
+# and the clips as they were before boarding.
+proc ::foldpark::player::overview {} {
+    variable State
+    variable Saved
+    variable Chase
+    Stop
+    if {$Saved ne ""} {
+        ::foldpark::scene::cart ""
+        SavedDisplay
+        set Saved ""
+        set Chase ""
+        display update
+    }
+    if {$State in {riding paused}} { SetState built }
+    return ""
+}
+
+# The cart moved to u (a share of the track), paused there.
+proc ::foldpark::player::seek_to {u} {
+    variable State
+    variable Phys
+    variable Chase
+    variable Track
+    NeedTrack seek
+    if {![string is double -strict $u]} {
+        return -code error -errorcode {FOLDPARK VALUE} "seek \"$u\": must be a number from 0 to 1"
+    }
+    set u [expr {double($u)}]
+    if {[dict get $Track closeLoop]} {
+        set u [expr {fmod(fmod($u, 1) + 1, 1)}]
+    } else {
+        set u [expr {min(1.0, max(0.0, $u))}]
+    }
+    set Phys [dict create u $u]
+    set Chase ""
+    if {$State eq "riding"} {
+        Stop
+        SetState paused
+    }
+    Apply 0
+    return ""
+}
+
+# The rider's speed multiplier, 0.2 to 3.5 (the website's slider).
+proc ::foldpark::player::speed {x} {
+    variable Speed
+    if {![string is double -strict $x] || $x < 0.2 || $x > 3.5} {
+        return -code error -errorcode {FOLDPARK VALUE} "speed \"$x\": must be a number from 0.2 to 3.5"
+    }
+    set Speed [expr {double($x)}]
+    return ""
+}
+
+# The camera: cockpit (the rider's seat), chase (behind the cart) or
+# overview (the view before boarding, the cart drawn).
+proc ::foldpark::player::camera {mode} {
+    variable CAMERAS
+    variable Camera
+    variable Saved
+    variable Chase
+    if {$mode ni $CAMERAS} {
+        return -code error -errorcode {FOLDPARK VALUE} "camera \"$mode\": must be one of [join $CAMERAS {, }]"
+    }
+    set Camera $mode
+    set Chase ""
+    if {$Saved ne ""} {
+        if {$mode eq "overview"} { SavedDisplay } else { RideDisplay }
+        Apply 0
+    }
+    return ""
+}
+
+# One step of the ride, dt seconds: the cart's physics when riding, then
+# the camera and the cart.
+proc ::foldpark::player::tick {dt} {
+    variable State
+    variable Track
+    variable Phys
+    variable Speed
+    if {$Track eq ""} { return [status] }
+    if {[Gone]} {
+        Clear
+        return [status]
+    }
+    if {$State ne "riding"} { return [status] }
+    set dt [expr {min(0.1, max(0.0, double($dt)))}]
+    if {$dt > 0} {
+        set r [::foldpark::ride::step $Track $Phys $dt $Speed]
+        set Phys [dict get $r state]
+        if {[dict get $r reachedEnd]} {
+            Stop
+            SetState paused
+        }
+    }
+    Apply $dt
+    Tell tick
+    return [status]
+}
+
+# Where the ride is: {state u v camera speed resIdx label}.
+proc ::foldpark::player::status {} {
+    variable State
+    variable Track
+    variable Phys
+    variable Camera
+    variable Speed
+    set u [dict get $Phys u]
+    set v 0.0
+    if {[dict exists $Phys v]} { set v [dict get $Phys v] }
+    set resIdx ""
+    set label ""
+    if {$Track ne ""} {
+        set meta [dict get [::foldpark::track::sample $Track $u] meta]
+        set resIdx [dict get $meta resIdx]
+        if {[dict get $meta isLift]} {
+            set label "Scenic return"
+        } else {
+            set label [Label [dict get $Track chain] [lindex [dict get $Track residues] $resIdx]]
+        }
+    }
+    dict create state $State u $u v $v camera $Camera speed $Speed resIdx $resIdx label $label
+}
+
+# A residue's name for people: Ala 23 (a nucleotide as written: DA 5).
+proc ::foldpark::player::Label {chain residue} {
+    set name [dict get $residue resName]
+    if {![dict get $chain isNucleic]} { set name [string totitle $name] }
+    return "$name [dict get $residue resSeq][dict get $residue iCode]"
+}
+
+# --- the camera -------------------------------------------------------------------------------
+
+proc ::foldpark::player::RideDisplay {} {
+    variable NEARCLIP
+    variable FARCLIP
+    display projection Perspective
+    display nearclip set $NEARCLIP
+    display farclip set $FARCLIP
+}
+
+proc ::foldpark::player::SavedDisplay {} {
+    variable Saved
+    variable Src
+    set views [dict get $Saved views]
+    # a molecule loaded during the ride is given the source's view
+    if {[dict exists $views $Src]} {
+        foreach m [molinfo list] {
+            if {![dict exists $views $m]} { dict set views $m [dict get $views $Src] }
+        }
+    }
+    ::foldpark::scene::set_views $views
+    display projection [dict get $Saved projection]
+    display nearclip set [dict get $Saved nearclip]
+    display farclip set [dict get $Saved farclip]
+}
+
+# Every loaded molecule seen from a pose: the exporter's matrices.
+proc ::foldpark::player::View {pose} {
+    variable SCALE
+    lassign [dict get $pose eye] x y z
+    set center [list [list 1 0 0 [expr {-$x}]] [list 0 1 0 [expr {-$y}]] [list 0 0 1 [expr {-$z}]] {0 0 0 1}]
+    set rotate [list [concat [dict get $pose right] 0] [concat [dict get $pose up] 0] \
+        [concat [dict get $pose back] 0] {0 0 0 1}]
+    set scale [list [list $SCALE 0 0 0] [list 0 $SCALE 0 0] [list 0 0 $SCALE 0] {0 0 0 1}]
+    set global {{1 0 0 0} {0 1 0 0} {0 0 1 2} {0 0 0 1}}
+    set views [dict create]
+    foreach m [molinfo list] { dict set views $m [list $center $rotate $scale $global] }
+    ::foldpark::scene::set_views $views
+}
+
+# The camera and the cart where the ride is.
+proc ::foldpark::player::Apply {dt} {
+    variable Track
+    variable Frames
+    variable Phys
+    variable Camera
+    variable Chase
+    variable Saved
+    if {$Saved eq ""} return
+    set u [dict get $Phys u]
+    switch -- $Camera {
+        cockpit {
+            ::foldpark::scene::cart ""
+            View [::foldpark::ride::cockpit_pose $Track $Frames $u]
+        }
+        chase {
+            set Chase [::foldpark::ride::chase_pose $Track $Frames $u $Chase $dt]
+            ::foldpark::scene::cart [::foldpark::ride::cart_frame $Track $u]
+            View $Chase
+        }
+        overview {
+            ::foldpark::scene::cart [::foldpark::ride::cart_frame $Track $u]
+        }
+    }
+    display update
+}
+
+# --- the timer --------------------------------------------------------------------------------
+
+proc ::foldpark::player::Start {} {
+    variable Timer
+    variable After
+    variable Last
+    variable PERIOD
+    if {!$Timer || $After ne ""} return
+    set Last [clock milliseconds]
+    set After [after $PERIOD ::foldpark::player::Beat]
+}
+
+proc ::foldpark::player::Stop {} {
+    variable After
+    if {$After ne ""} {
+        after cancel $After
+        set After ""
+    }
+}
+
+proc ::foldpark::player::Beat {} {
+    variable After
+    variable Last
+    variable PERIOD
+    variable State
+    set After ""
+    set now [clock milliseconds]
+    set dt [expr {min(0.1, max(0.0, ($now - $Last) / 1000.0))}]
+    set Last $now
+    if {[catch {tick $dt} err]} {
+        vmdkit log error "FoldPark: the ride stopped: $err"
+        Stop
+        catch {overview}
+        return
+    }
+    if {$State eq "riding" && $After eq ""} {
+        set After [after $PERIOD ::foldpark::player::Beat]
+    }
+}
+
+# --- listeners --------------------------------------------------------------------------------
+
+# Call cmd with an event (tick, state, stop) and the status; returns a token.
+proc ::foldpark::player::on {cmd} {
+    variable Listeners
+    variable NextListener
+    set token fpl[incr NextListener]
+    dict set Listeners $token $cmd
+    return $token
+}
+
+proc ::foldpark::player::off {token} {
+    variable Listeners
+    set was [dict exists $Listeners $token]
+    dict unset Listeners $token
+    return $was
+}
+
+proc ::foldpark::player::Tell {event} {
+    variable Listeners
+    if {[dict size $Listeners] == 0} return
+    set st [status]
+    dict for {token cmd} $Listeners {
+        if {[catch {{*}$cmd $event $st} err]} {
+            vmdkit log error "FoldPark: a ride listener failed: $err"
+        }
+    }
+}
+
+proc ::foldpark::player::SetState {state} {
+    variable State
+    if {$state eq $State} return
+    set State $state
+    Tell state
+}
+
+package provide foldpark::player 0.1.0
