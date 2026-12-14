@@ -117,10 +117,11 @@ mouse) are not part of this.
   coloured by a method that cycles through those ids (Chain, ResID,
   Segname…) show the scenery's shades for them.
 - VMD fades everything in the scene with depth cueing, so nothing can sit
-  "at infinity" outside the fog: stars and cells are placed on a sphere just
-  inside the ride's far clip and are dimmed by the fog as the website's are
-  not. In the Overview camera the user's own clipping planes stay, and may
-  cut distant scenery.
+  "at infinity" outside the fog: the website's sky things (Eclipse's stars
+  and sun, Cellular's cells) are placed on a sphere at the horizon's distance
+  (600 × size) and are dimmed by the fog as the website's are not. The
+  ride's far clip grows to reach the scenery. In the Overview camera the
+  user's own clipping planes stay, and may cut distant scenery.
 - Tests: t0 for the geometry (positions against values the fixture tool
   writes from the website's code), t1 for what is drawn and put back in VMD,
   t2 for the window's menu, switches and keys; every suite green in VMD
@@ -143,4 +144,5 @@ mouse) are not part of this.
 The number of points drawn for Cellular's particles, the glow of the
 Eclipse sun, the translucent material of the floors (a material FoldPark
 adds and deletes), the conversion of fog density to VMD's units, and the
-pillar's radius and colour (from coasterScene.js).
+pillar's radius (from coasterScene.js). The pillars use VMD's own `gray`
+and `black`, not the website's slate, so that they borrow no colours.
