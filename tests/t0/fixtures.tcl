@@ -8,7 +8,7 @@ testkit begin fixtures
 
 testkit same fixtures_cases [llength [::fptest::cases]] 12
 foreach c [::fptest::cases] {
-    set d [::fptest::case $c]
+    set d [::fptest::fixture $c]
     testkit check ${c}_has_track {[dict get $d track M] >= 600}
     testkit check ${c}_has_stops {[llength [dict get $d stops]] >= 2}
 }

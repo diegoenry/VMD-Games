@@ -30,7 +30,7 @@ proc ::fptest::cases {} {
     return [lsort $names]
 }
 
-proc ::fptest::case {name} { return [json case_$name.json] }
+proc ::fptest::fixture {name} { return [json case_$name.json] }
 
 # The largest absolute difference between two lists of numbers, or of
 # lists of numbers (vectors), of the same shape.
@@ -54,7 +54,7 @@ proc ::fptest::maxdiff {a b} {
 # The structure dict the track builder takes, from a case's input: the
 # website parser's chains, as foldpark::chain::read makes them in VMD.
 proc ::fptest::structure {name} {
-    set in [dict get [case $name] input]
+    set in [dict get [fixture $name] input]
     set chains {}
     foreach c [dict get $in chains] {
         set residues {}

@@ -56,7 +56,7 @@
 - Create: `P/tools/reference_tracks.mjs`, `P/tests/fixtures/*.json`, `P/tests/data/{1MBN,1UBQ,1EMA,1AOI,1CLL}.pdb` (copied from `W/public/pdbs`), `P/tests/data/1UBQ_CA.pdb` (written by the tool: the CA atoms of 1UBQ only), `P/tests/fixtures.tcl`, `P/tests/t0/fixtures.tcl`
 
 **Interfaces:**
-- Produces: `node tools/reference_tracks.mjs --web <W>` (run after `cd W && npm ci`), writing one JSON file per case plus `curves.json`, `parsed.json`, `geometric_ss.json`; Tcl helpers in `tests/fixtures.tcl`: `::fptest::case name` → dict, `::fptest::cases` → names, `::fptest::json file` → dict, `::fptest::maxdiff a b` → largest absolute difference of two equal-length lists of numbers or of `{x y z}` triples (error when lengths differ), `::fptest::structure case` → the structure dict Task 5 takes (see Task 5).
+- Produces: `node tools/reference_tracks.mjs --web <W>` (run after `cd W && npm ci`), writing one JSON file per case plus `curves.json`, `parsed.json`, `geometric_ss.json`; Tcl helpers in `tests/fixtures.tcl`: `::fptest::fixture name` → dict (the first draft said `case`, which the lint refuses: Tcl has `case`), `::fptest::cases` → names, `::fptest::json file` → dict, `::fptest::maxdiff a b` → largest absolute difference of two equal-length lists of numbers or of `{x y z}` triples (error when lengths differ), `::fptest::structure case` → the structure dict Task 5 takes (see Task 5).
 
 The tool imports `W/src/pdbParser.js` (`parseStructureText`, `getHydrophobicityNormalized`), `coasterMath.js` (`buildCoasterTrack`, `sampleTrackAtU`, `stepCoasterPhysics`), `rideCamera.js` (`buildSeatFrames`, `sampleSeatFrame`), `tourStops.js` (`buildTourStops`), `contactMapMath.js` (`sourceCoordinates`, `buildContactMap`, `contactPartners`), and three's `CatmullRomCurve3`, `CubicBezierCurve3`, `Quaternion`. It imports nothing with CSS or DOM. For the B-factor colour it computes `bMin`, `bSpan = max(1e-3, bMax − bMin)` over the chain's residues as `coasterScene.js` lines 518–523 do.
 
@@ -91,7 +91,7 @@ Per-case JSON (`stride` = `ceil(M/400)`, every list sampled at `0, stride, 2·st
 testkit begin fixtures
 testkit same fixtures_cases [llength [::fptest::cases]] 12
 foreach c [::fptest::cases] {
-    set d [::fptest::case $c]
+    set d [::fptest::fixture $c]
     testkit check ${c}_has_track {[dict get $d track M] >= 600}
     testkit check ${c}_has_stops {[llength [dict get $d stops]] >= 2}
 }
