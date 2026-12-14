@@ -5,6 +5,8 @@
 if {![package vsatisfies [package provide Tcl] 8.6-]} { return }
 
 package ifneeded foldpark 0.1.0 [list source -encoding utf-8 [file join $dir foldpark.tcl]]
+package ifneeded foldpark::vec        0.1.0 [list source -encoding utf-8 [file join $dir lib vec.tcl]]
+package ifneeded foldpark::curve      0.1.0 [list source -encoding utf-8 [file join $dir lib curve.tcl]]
 
 # >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]
