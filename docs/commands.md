@@ -82,6 +82,12 @@ paused there. A tour going on ends.
 The rider's speed, a multiplier from 0.2 to 3.5 (the website's slider;
 0.65 at first). Changed while riding, it eases to the new speed.
 
+## `foldpark cruise ?on|off?`
+
+The website's Cruise: the cart keeps its cruise speed (17.5 m/s times the
+rider's speed) all the way round, without gravity, lifts or slowing for
+bends. Off at first. With no value, `on` or `off`.
+
 ## `foldpark camera mode`
 
 `cockpit` (the rider's seat), `chase` (behind and above the cart, drawn) or
@@ -113,7 +119,7 @@ Leave the ride, forget the track and remove the molecules FoldPark drew.
 ## `foldpark status`
 
 Where the ride is: `{state idle|built|riding|paused u … prevU … v …
-camera … speed … resIdx … label … color … tour {active index count partner
+camera … speed … cruise 0|1 resIdx … label … color … tour {active index count partner
 target stop}}`.
 
 ## `foldpark gui`
