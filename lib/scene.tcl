@@ -1,0 +1,216 @@
+# foldpark::scene — the track drawn in VMD: two rails and cross-ties as the
+# website's VMD exporter draws them (exporters.js, generateVMDScript), in a
+# graphics molecule FoldPark owns, over the user's structure; the cart in a
+# second one; the line between two residues in contact. The user's top
+# molecule and views are left as they were.
+
+package require Tcl 8.6-
+package require vmdkit
+package require vmdkit::vmd
+package require foldpark::vec 0.1
+package require foldpark::track 0.1
+package require foldpark::colors 0.1
+
+namespace eval ::foldpark::scene {
+    namespace import ::foldpark::vec::*
+    variable HOST FoldPark
+    # the track drawn last and its colour mode, for recolor
+    variable Track ""
+    variable Mode ss
+    # one rail segment every max(1, M / SEGMENTS) samples
+    variable SEGMENTS 600
+    variable HALF_GAUGE 0.52
+}
+
+# Every loaded molecule's view: a dict molid → its four matrices.
+proc ::foldpark::scene::views {} { vmdkit vmd views [molinfo list] }
+
+# Views set back; molecules gone are passed over.
+proc ::foldpark::scene::set_views {views} {
+    vmdkit vmd set_views $views
+    return ""
+}
+
+# The molecule FoldPark owns under key, made empty when there is none (the
+# user's top molecule and every view put back), named name.
+proc ::foldpark::scene::Molecule {key name} {
+    variable HOST
+    set t [vmdkit vmd owned $key -host $HOST]
+    if {$t eq ""} {
+        set top [molinfo top]
+        set kept [views]
+        set t [mol new]
+        if {$top >= 0} { mol top $top }
+        set_views $kept
+        vmdkit vmd own $key $t -host $HOST
+    }
+    # (molinfo gives the name as a list element)
+    if {[lindex [molinfo $t get name] 0] ne $name} { mol rename $t $name }
+    return $t
+}
+
+# Molecule t seen as molecule src is, so that Ångström coordinates line up.
+proc ::foldpark::scene::SameView {t src} {
+    if {$src eq "" || $src ni [molinfo list]} return
+    set_views [dict create $t [dict get [vmdkit vmd views [list $src]] $src]]
+}
+
+proc ::foldpark::scene::Source {track} {
+    if {[dict exists $track mol]} { return [dict get $track mol] }
+    return ""
+}
+
+proc ::foldpark::scene::F3 {v} { lmap x $v { format %.3f $x } }
+
+# The graphics items of the rails and ties: the exporter's
+# extractPDBSpaceCoaster nodes, one every max(1, M / 600) samples, coloured
+# by the segment's start, a colour sent only when it changes.
+proc ::foldpark::scene::RailItems {track mode} {
+    variable SEGMENTS
+    variable HALF_GAUGE
+    set M [dict get $track M]
+    set closed [dict get $track closeLoop]
+    set step [expr {max(1, $M / $SEGMENTS)}]
+    set idx {}
+    for {set i 0} {$i < $M} {incr i $step} { lappend idx $i }
+    if {!$closed && [lindex $idx end] != $M - 1} { lappend idx [expr {$M - 1}] }
+    set values [::foldpark::colors::values $track $mode]
+    set points [dict get $track points]
+    set binormals [dict get $track binormals]
+    set nodes {}
+    foreach i $idx {
+        set c [::foldpark::track::to_angstrom $track [lindex $points $i]]
+        set b [lindex $binormals $i]
+        lappend nodes [list [F3 [addscaled $c $b -$HALF_GAUGE]] [F3 [addscaled $c $b $HALF_GAUGE]] \
+            [::foldpark::colors::vmd [lindex $values $i] $mode]]
+    }
+    if {$closed && [llength $nodes] > 2} { lappend nodes [lindex $nodes 0] }
+    set items [list {material Glossy}]
+    set last ""
+    for {set k 0} {$k < [llength $nodes] - 1} {incr k} {
+        lassign [lindex $nodes $k] aL aR colour
+        lassign [lindex $nodes [expr {$k + 1}]] bL bR
+        if {$colour ne $last} {
+            lappend items [list color $colour]
+            set last $colour
+        }
+        lappend items [list cylinder $aL $bL radius 0.11 resolution 10]
+        lappend items [list cylinder $aR $bR radius 0.11 resolution 10]
+        if {$k % 2 == 0} {
+            lappend items {color white}
+            lappend items [list cylinder $aL $aR radius 0.06 resolution 8]
+            set last white
+        }
+    }
+    return $items
+}
+
+proc ::foldpark::scene::CheckMode {mode} {
+    if {$mode ni [::foldpark::colors::modes]} {
+        return -code error -errorcode {FOLDPARK VALUE} \
+            "colour \"$mode\": must be one of [join [::foldpark::colors::modes] {, }]"
+    }
+}
+
+# Draw the track (a rebuild reuses the molecule): returns the track
+# molecule's id. Option -color ss|rainbow|hydro|bfactor.
+proc ::foldpark::scene::draw_track {track args} {
+    variable HOST
+    variable Track
+    variable Mode
+    set o [vmdkit opts FOLDPARK "foldpark::scene::draw_track" {-color ss} $args]
+    set mode [dict get $o -color]
+    CheckMode $mode
+    set src [Source $track]
+    set label [dict get $track chain label]
+    if {$src ne "" && $src in [molinfo list]} {
+        set name "FoldPark track [lindex [molinfo $src get name] 0]:$label"
+    } else {
+        set name "FoldPark track $label"
+    }
+    set t [Molecule foldpark/track $name]
+    SameView $t $src
+    vmdkit vmd erase pair -mol $t -host $HOST
+    vmdkit vmd overlay $t rails [RailItems $track $mode] -host $HOST
+    set Track $track
+    set Mode $mode
+    return $t
+}
+
+# The track drawn again in another colour mode, without rebuilding it.
+proc ::foldpark::scene::recolor {mode} {
+    variable HOST
+    variable Track
+    variable Mode
+    CheckMode $mode
+    set t [vmdkit vmd owned foldpark/track -host $HOST]
+    if {$Track eq "" || $t eq ""} {
+        return -code error -errorcode {FOLDPARK STATE} "colour: no track is drawn"
+    }
+    vmdkit vmd overlay $t rails [RailItems $Track $mode] -host $HOST
+    set Mode $mode
+    return $t
+}
+
+# The colour mode of the track drawn.
+proc ::foldpark::scene::mode {} { variable Mode; return $Mode }
+
+# The cart at a cart frame {position right up forward} (Å), in a molecule
+# of its own; "" erases it. Returns the cart molecule's id, or "".
+proc ::foldpark::scene::cart {frame} {
+    variable HOST
+    variable Track
+    if {$frame eq ""} {
+        set c [vmdkit vmd owned foldpark/cart -host $HOST]
+        if {$c ne ""} { vmdkit vmd erase cart -mol $c -host $HOST }
+        return $c
+    }
+    set made [expr {[vmdkit vmd owned foldpark/cart -host $HOST] eq ""}]
+    set c [Molecule foldpark/cart "FoldPark cart"]
+    if {$made && $Track ne ""} { SameView $c [Source $Track] }
+    set p [dict get $frame position]
+    set right [dict get $frame right]
+    set up [dict get $frame up]
+    set forward [dict get $frame forward]
+    set body [addscaled $p $up 0.35]
+    set items [list {color orange} \
+        [list cylinder [F3 [addscaled $body $forward -0.6]] [F3 [addscaled $body $forward 0.6]] radius 0.32 resolution 12 filled yes] \
+        [list sphere [F3 [addscaled $body $forward 0.6]] radius 0.32 resolution 12] \
+        {color silver}]
+    foreach f {0.45 -0.45} {
+        foreach r {0.52 -0.52} {
+            lappend items [list sphere [F3 [addscaled [addscaled $p $forward $f] $right $r]] radius 0.12 resolution 8]
+        }
+    }
+    vmdkit vmd overlay $c cart $items -host $HOST
+    return $c
+}
+
+# A line between two points (Å) in the track's molecule, a sphere at each:
+# two residues in contact. pair "" erases it.
+proc ::foldpark::scene::pair {a {b ""}} {
+    variable HOST
+    set t [vmdkit vmd owned foldpark/track -host $HOST]
+    if {$t eq ""} { return "" }
+    if {$a eq ""} {
+        vmdkit vmd erase pair -mol $t -host $HOST
+        return ""
+    }
+    vmdkit vmd overlay $t pair [list {color orange} \
+        [list cylinder [F3 $a] [F3 $b] radius 0.08 resolution 10] \
+        [list sphere [F3 $a] radius 0.6 resolution 12] \
+        [list sphere [F3 $b] radius 0.6 resolution 12]] -host $HOST
+    return ""
+}
+
+# Everything FoldPark drew erased and its molecules removed.
+proc ::foldpark::scene::clear {} {
+    variable HOST
+    variable Track
+    vmdkit vmd erase -host $HOST
+    vmdkit vmd remove_owned -key foldpark -host $HOST
+    set Track ""
+    return ""
+}
+
+package provide foldpark::scene 0.1.0

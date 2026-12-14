@@ -699,7 +699,9 @@ proc ::foldpark::track::build {structure chainId args} {
     set bendSpeeds [bend_speeds $curvatures $ds $closeLoop $smoothing]
     vmdkit tick $progress 10 10
 
-    dict create chain $chain residues $residues nRes $nRes closeLoop $closeLoop smoothing $smoothing \
+    set mol ""
+    if {[dict exists $structure mol]} { set mol [dict get $structure mol] }
+    dict create mol $mol chain $chain residues $residues nRes $nRes closeLoop $closeLoop smoothing $smoothing \
         helixLoopScale $helixLoopScale yShift $totalYShift center [dict get $structure center] \
         rawPoints $rawPoints controlPoints $cps ctrlMeta $metas nProteinCtrl $nProteinCtrl curve $curve \
         totalLength $totalLength ds $ds M $M points $points tangents $tangents normals $normals \

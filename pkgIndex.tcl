@@ -10,6 +10,8 @@ package ifneeded foldpark::curve      0.1.0 [list source -encoding utf-8 [file j
 package ifneeded foldpark::track      0.1.0 [list source -encoding utf-8 [file join $dir lib track.tcl]]
 package ifneeded foldpark::ride       0.1.0 [list source -encoding utf-8 [file join $dir lib ride.tcl]]
 package ifneeded foldpark::chain      0.1.0 [list source -encoding utf-8 [file join $dir lib chain.tcl]]
+package ifneeded foldpark::colors     0.1.0 [list source -encoding utf-8 [file join $dir lib colors.tcl]]
+package ifneeded foldpark::scene      0.1.0 [list source -encoding utf-8 [file join $dir lib scene.tcl]]
 
 # >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]

@@ -220,7 +220,9 @@ proc ::foldpark::chain::structure_of {m args} {
         lappend chains [dict create id [dict get $p id] key [dict get $p key] label [dict get $p label] \
             isNucleic $nucleic isChromosome 0 residues $residues]
     }
-    structure $chains
+    set s [structure $chains]
+    dict set s mol $m
+    return $s
 }
 
 # STRIDE's codes at a frame, residue → code; the molecule's frame shown and
