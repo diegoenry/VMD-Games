@@ -36,6 +36,8 @@ namespace eval ::foldpark::player {
     # what boarding changed, to put back: {views … projection … nearclip … farclip …}
     variable Saved ""
     variable Chase ""
+    # the place before the last step, for the guided tour
+    variable PrevU 0.0
     variable After ""
     variable Last ""
     variable Listeners [dict create]
@@ -62,6 +64,7 @@ proc ::foldpark::player::load_track {track srcMol} {
     set Src $srcMol
     set TrackMol [vmdkit vmd owned foldpark/track -host $HOST]
     set Phys {u 0}
+    set PrevU 0.0
     set Chase ""
     if {$Listening eq ""} { set Listening [vmdkit vmd listen ::foldpark::player::Heard] }
     SetState built
@@ -208,6 +211,7 @@ proc ::foldpark::player::seek_to {u} {
         set u [expr {min(1.0, max(0.0, $u))}]
     }
     set Phys [dict create u $u]
+    variable PrevU $u
     set Chase ""
     if {$State eq "riding"} {
         Stop
@@ -259,6 +263,7 @@ proc ::foldpark::player::tick {dt} {
         return [status]
     }
     if {$State ne "riding"} { return [status] }
+    variable PrevU [dict get $Phys u]
     set dt [expr {min(0.1, max(0.0, double($dt)))}]
     if {$dt > 0} {
         set r [::foldpark::ride::step $Track $Phys $dt $Speed]
@@ -294,8 +299,12 @@ proc ::foldpark::player::status {} {
             set label [::foldpark::tour::residue_label [dict get $Track chain] [lindex [dict get $Track residues] $resIdx]]
         }
     }
-    dict create state $State u $u v $v camera $Camera speed $Speed resIdx $resIdx label $label
+    variable PrevU
+    dict create state $State u $u prevU $PrevU v $v camera $Camera speed $Speed resIdx $resIdx label $label
 }
+
+# The track being ridden, "" when none.
+proc ::foldpark::player::track {} { variable Track; return $Track }
 
 
 # --- the camera -------------------------------------------------------------------------------

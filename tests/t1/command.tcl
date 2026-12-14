@@ -1,0 +1,57 @@
+# T1 · the foldpark command in VMD 2.1a1: a ride built, ridden and left
+# with VMD as it was but for the track's molecule; a molecule with nothing
+# to ride refused in the words the spec gives; a piece chosen by its label.
+
+source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
+package require vmdkit::sandbox
+package require foldpark
+interp alias {} sandbox {} ::vmdkit::sandbox
+testkit begin command
+set ::foldpark::player::Timer 0
+set data [file join $::plugintest::root tests data]
+
+set m [mol new [file join $data 1UBQ.pdb] waitfor all]
+set t ""
+sandbox check build_1ubq_end_to_end {
+    set t [foldpark build -mol $m]
+    foldpark ride
+    for {set k 0} {$k < 30} {incr k} { ::foldpark::player::tick 0.05 }
+    set riding [dict get [foldpark status] state]
+    foldpark overview
+} -changes {molecules traces}
+# (the track still built, FoldPark hears VMD's molecules: deleting one ends the ride)
+testkit same build_1ubq_riding $riding riding
+testkit same build_1ubq_track_molecule [lindex [molinfo $t get name] 0] "FoldPark track 1UBQ.pdb:chain A"
+testkit same build_1ubq_pieces [lmap p [foldpark pieces $m] {dict get $p label}] {{chain A}}
+set map [foldpark contacts]
+testkit same build_1ubq_contacts_bins [dict get $map bins] 76
+foldpark color hydro
+testkit same build_1ubq_status_built [dict get [foldpark status] state] built
+foldpark tour start
+testkit same build_1ubq_tour [dict get [foldpark status] tour active] 1
+foldpark tour end
+foldpark clear
+testkit same build_1ubq_cleared [vmdkit vmd owned_all -host FoldPark] ""
+
+set w [vmdkit sandbox new_molecule {name waters
+    atoms {{name OH2 element O resname TIP3 resid 1} {name OH2 element O resname TIP3 resid 2} {name OH2 element O resname TIP3 resid 3}}
+    frames {{{0 0 0} {3 0 0} {0 3 0}}}}]
+set msg ""
+sandbox check build_refuses_no_chain_vmd_as_found {
+    catch {foldpark build -mol $w} msg opts
+}
+testkit same build_refuses_no_chain $msg \
+    "waters: no protein or nucleic-acid chain with at least 8 residues. Chromosome rides are planned for a later version."
+testkit same build_refuses_no_chain_code [lrange [dict get $opts -errorcode] 0 1] {FOLDPARK VALUE}
+mol delete $w
+
+set a [mol new [file join $data 1AOI.pdb] waitfor all]
+set t [foldpark build -mol $a -piece "chain I"]
+set track [::foldpark::player::track]
+set ss [lsort -unique [lmap s [dict get $track sampleMeta] { if {[dict get $s isLift]} continue; dict get $s ss }]]
+testkit same build_piece_by_label $ss DNA
+testkit err build_piece_unknown {foldpark build -mol $a -piece "chain Z"} {*chain Z*} {FOLDPARK VALUE*}
+foldpark clear
+mol delete $a
+mol delete $m
+testkit done -min 13
