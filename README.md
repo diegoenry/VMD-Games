@@ -1,10 +1,14 @@
-# FoldPark
+# FoldPark for VMD
 
 FoldPark in VMD: ride a protein's chain as a roller coaster.
 
-[FoldPark](https://contessotolab.org/foldpark/) turns a protein backbone into a
-roller coaster you can ride. This plugin runs it inside VMD, on any protein or
-nucleic-acid chain you have loaded: it builds the same track as the website,
+This plugin is a port to VMD of [FoldPark](https://contessotolab.org/foldpark/),
+the Contessoto Lab's web app (source:
+[github.com/contessoto/Foldpark](https://github.com/contessoto/Foldpark),
+MIT License, Copyright (c) 2026 Foldpark contributors; see
+[Credits and licences](#credits-and-licences)). FoldPark turns a protein
+backbone into a roller coaster you can ride. This plugin runs it inside VMD,
+on any protein or nucleic-acid chain you have loaded: it builds the same track as the website,
 draws it over your structure, and rides it from the front seat, behind the cart
 or from your own view, with the contact map and guided stops. Version 0.1.0; chromosome rides are
 planned for a later version.
@@ -91,5 +95,24 @@ VMD=/path/to/vmd sh tests/run.sh   # inside VMD too
 sh vendor/vmdkit/tools/ci.sh       # in a clean Linux (Apple's container): the committed tree
 ```
 
-They end with `ALL GREEN` (the clean Linux with `ci: passed`). The licence
-is BSD 3-Clause (`LICENSE`).
+They end with `ALL GREEN` (the clean Linux with `ci: passed`).
+
+## Credits and licences
+
+- **FoldPark** — <https://contessotolab.org/foldpark/>, source
+  <https://github.com/contessoto/Foldpark>: MIT License, Copyright (c) 2026
+  Foldpark contributors, carried as published in `LICENSE-FoldPark`. This
+  plugin ports its code to Tcl: the track (control points, curve, helix
+  loops, banking, the scenic return), the ride's physics and cameras, the
+  colour modes, the contact map, the guided tour and its texts, and the
+  scenery. The panoramas in `scenery/` are FoldPark's
+  `public/scenery/*-panorama.webp`, converted to JPEG by
+  `tools/panoramas.py`.
+- **three.js** 0.187 — <https://threejs.org>: MIT License, Copyright (c)
+  2010-2026 three.js authors, carried as published in `LICENSE-three.js`.
+  `lib/vec.tcl` and `lib/curve.tcl` port the vector, quaternion and curve
+  code FoldPark uses.
+- **VMDKit** 1.9.0 — its own licence, in `vendor/vmdkit/LICENSE`.
+- **FoldPark for VMD**'s own code: BSD 3-Clause (`LICENSE`).
+
+Every Tcl file names where it comes from in its first lines.

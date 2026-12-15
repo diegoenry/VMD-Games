@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::track — the coaster track of a protein or nucleic-acid chain,
 # ported from the website's coasterMath.js (Foldpark/src) operation for
 # operation: control points (smoothing, α-helix corkscrews, widened bends,

@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::scene — the track drawn in VMD: two rails and cross-ties as the
 # website's VMD exporter draws them (exporters.js, generateVMDScript), in a
 # graphics molecule FoldPark owns, over the user's structure; the cart in a

@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::colors — the track's colour modes, as the website's Colour menu
 # (coasterScene.js, _computeSampleColors): secondary structure, rainbow
 # from N to C, Kyte–Doolittle hydrophobicity, B-factor (or pLDDT). The

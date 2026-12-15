@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::gui — FoldPark's window, as the spec's sketch: Track (the
 # molecule, the chain, smoothing, helix loops, return to start, colour,
 # Build), Ride (Board, Pause/Resume, Restart, Overview, the camera, the

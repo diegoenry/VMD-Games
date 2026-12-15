@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::guide — the guided tour, as the website's guidedRide.js runs it:
 # a stop is visited paused (wide, in the overview camera, at the first,
 # contact and last stops; from the chase camera otherwise), Ride ▶ rides on

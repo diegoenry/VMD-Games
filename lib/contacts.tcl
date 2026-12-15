@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::contacts — which positions of a chain come close in 3D, as the
 # website's contactMapMath.js finds them: guide atoms within 8 Å, at least 4
 # positions apart along the chain, binned into at most 192 × 192 cells, with

@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::ride — the ride along a track: the rider's seat frames
 # (rideCamera.js), the cart's physics (stepCoasterPhysics in coasterMath.js)
 # and the cameras of coasterScene.js's updateCartAndCamera, without touch

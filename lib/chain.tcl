@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::chain — the chains of a VMD molecule, read by the website's
 # parser rules (Foldpark/src/pdbParser.js): one guide atom a residue (α
 # carbon; GFP's chromophore CRO by its CA2; C4′ of a nucleotide, else its

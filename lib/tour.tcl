@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::tour — the guided stops of a ride, as the website's tourStops.js
 # chooses them (protein and nucleic-acid chains): the first position, a
 # helix, a β-strand or a loop, two positions far apart along the chain that

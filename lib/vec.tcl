@@ -1,3 +1,6 @@
+# FoldPark for VMD. Ported from three.js 0.187 (https://threejs.org): MIT
+# License, Copyright (c) 2010-2026 three.js authors (LICENSE-three.js).
+#
 # foldpark::vec — vectors {x y z} and quaternions {x y z w} (three.js's
 # order), ported from three.js 0.187 (math/Vector3.js, Quaternion.js,
 # Matrix4.makeBasis, MathUtils.js) operation for operation, so that the

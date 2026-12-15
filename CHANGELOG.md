@@ -6,6 +6,11 @@ Newest first.
 
 The first version: FoldPark's protein and nucleic-acid rides in VMD.
 
+FoldPark for VMD is a port of FoldPark (https://contessotolab.org/foldpark/,
+https://github.com/contessoto/Foldpark; MIT License, Copyright (c) 2026
+Foldpark contributors) and of parts of three.js 0.187 (MIT); both licences
+are carried as published (`LICENSE-FoldPark`, `LICENSE-three.js`).
+
 - `foldpark build`: the website's track (control points, centripetal
   Catmull–Rom curve, helix loops, banking, the scenic return) for any
   protein or nucleic-acid chain of 8 or more residues, drawn over the

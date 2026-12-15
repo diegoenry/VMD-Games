@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::contactview — the contact map's window, as the website's
 # contactMap.js: the chain's geometric contacts (lib/contacts.tcl) as one
 # photo of B × B bins, the current position as a gold circle on the

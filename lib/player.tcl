@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::player — the ride: the cart's physics stepped on a timer, the
 # camera of every loaded molecule set from the rider's pose as the website's
 # VMD exporter sets it, and everything set for the ride (the views, the

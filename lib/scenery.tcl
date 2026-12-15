@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::scenery — the website's scenery drawn in VMD around the ride:
 # foldpark::landscape's shapes in a molecule FoldPark owns, the sky (the
 # website's panorama where the VMD shows background pictures, else its two

@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark — FoldPark in VMD: ride a protein's chain as a roller coaster.
 # Built on VMDKit (vendor/vmdkit); docs/commands.md describes the commands.
 

@@ -1,3 +1,7 @@
+# FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
+# source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
+# 2026 Foldpark contributors (LICENSE-FoldPark).
+#
 # foldpark::landscape — the website's scenery in the track's world space
 # (scenery.js, solarEclipse.js, cellularDrift.js and coasterScene.js's
 # _buildEnvironment): each setting's sky and fog, its shapes from the

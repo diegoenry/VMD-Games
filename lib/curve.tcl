@@ -1,3 +1,6 @@
+# FoldPark for VMD. Ported from three.js 0.187 (https://threejs.org): MIT
+# License, Copyright (c) 2010-2026 three.js authors (LICENSE-three.js).
+#
 # foldpark::curve — three.js 0.187's curves, as the website uses them:
 # CatmullRomCurve3 (centripetal) and CubicBezierCurve3, with Curve's
 # arc-length table, u → t mapping, equally spaced points and tangents

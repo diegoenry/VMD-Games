@@ -26,4 +26,26 @@ set indexed ""
 regexp {package ifneeded foldpark (\S+) } $index -> indexed
 set v [package provide foldpark]
 testkit same "its version is the same in foldpark.tcl, pkgIndex.tcl and the changelog" [list [foldpark version] $indexed [expr {[string first "\n## $v " $changelog] >= 0}]] [list $v $v 1]
-testkit done -min 5
+# Attribution: FoldPark for VMD is a port of FoldPark (MIT) and of parts of
+# three.js (MIT); each licence travels with it as published, the README
+# says so, and every Tcl file names where it comes from.
+set fp [vmdkit files read_text [file join $root LICENSE-FoldPark]]
+set three [vmdkit files read_text [file join $root LICENSE-three.js]]
+set readme [vmdkit files read_text [file join $root README.md]]
+set notice "The above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software."
+testkit same "FoldPark's MIT licence is carried as published" \
+    [list [string match "MIT License\n\nCopyright (c) 2026 Foldpark contributors\n*" $fp] [expr {[string first $notice $fp] >= 0}]] {1 1}
+testkit same "three.js's MIT licence is carried as published" \
+    [string match "The MIT License\n\nCopyright © 2010-2026 three.js authors\n*" $three] 1
+testkit same "the README says it is a port of FoldPark, its site, its source and its licence" \
+    [lmap s {https://contessotolab.org/foldpark/ https://github.com/contessoto/Foldpark LICENSE-FoldPark LICENSE-three.js "MIT License"} {
+        expr {[string first $s $readme] >= 0}
+    }] {1 1 1 1 1}
+set unnamed {}
+foreach f [concat [list foldpark.tcl] [lmap f [lsort [glob -directory [file join $root lib] *.tcl]] { string range $f [string length $root/] end }]] {
+    set head [join [lrange [split [vmdkit files read_text [file join $root $f]] \n] 0 12] \n]
+    if {[file tail $f] in {vec.tcl curve.tcl}} { set want LICENSE-three.js } else { set want LICENSE-FoldPark }
+    if {[string first $want $head] < 0} { lappend unnamed "$f: $want" }
+}
+testkit same "every Tcl file names where it comes from and its licence" $unnamed {}
+testkit done -min 9
