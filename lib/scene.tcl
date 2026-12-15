@@ -36,10 +36,14 @@ namespace eval ::foldpark::scene {
     # one rail segment every max(1, M / SEGMENTS) samples
     variable SEGMENTS 600
     variable HALF_GAUGE 0.52
-    # the rails' NewTubes: at most RAIL_POINTS stand-in residues a rail, the
-    # exporter's rail radius
-    variable RAIL_POINTS 1800
+    # the rails' NewTubes: a stand-in residue at most RAIL_SPACING Å along
+    # the track from the last (never closer than the track's samples: the
+    # tube then follows the rail within a few hundredths of an Å, measured),
+    # the exporter's rail radius; the rails' layout {rails residues} as
+    # made, for a recolour
+    variable RAIL_SPACING 0.7
     variable RAIL_RADIUS 0.11
+    variable RailsLayout ""
     # the website's central rail (coasterScene.js: the spine tube, SPINE_DEPTH
     # 0.42 below the centre line, radius 0.125, and the V-struts, radius
     # 0.032, from it to the rails at each tie), in the exporter's proportions:
@@ -141,139 +145,224 @@ proc ::foldpark::scene::rails_mol {} {
     vmdkit vmd owned foldpark/rails -host $HOST
 }
 
-# The rails as NewTubes (a molecule FoldPark owns, made again only when the
-# track's size changes): a stand-in residue (N CA C O, bonded along its rail
-# only) at each of at most RAIL_POINTS samples of the left rail (chain L),
-# the right (R) and the central rail (S, with spine), ending where it began
-# on a closed track. VMD draws tubes through residues it sees as protein
-# only. The colour: VMD's Structure colours for secondary structure (the
-# structure set on the stand-ins), else Beta along the colour scale (the
-# mode's value 0–1 in beta, as the track's colour ids); the lift silver.
-proc ::foldpark::scene::Rails {track mode spine} {
+# The rails as NewTubes, in a molecule FoldPark owns: a stand-in residue
+# about every RAIL_SPACING Å along the left rail (user2 0), the right (1)
+# and the central rail (2, with spine), bonded along its rail only, ending
+# where it began on a closed track. VMD draws tubes only through residues
+# it sees as protein. The stand-ins are a protein residue's N CA C O copied
+# (Template), so that they add no value to VMD's colour categories. A build
+# makes the molecule again (fresh 1); a recolour (fresh 0) sets the values
+# and tubes of the one made, when its layout is the one asked. The colour:
+# VMD's Structure colours for secondary structure (the structure set on the
+# stand-ins), else Beta along the colour scale (the mode's value 0–1 in
+# beta, as the track's colour ids); the lift silver. Seen in the rails'
+# view (follow). Returns the molecule.
+proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
     variable HOST
-    variable RAIL_POINTS
+    variable RAIL_SPACING
     variable RAIL_RADIUS
+    variable RailsLayout
     variable HALF_GAUGE
     variable SPINE_DEPTH
     variable SPINE_RADIUS
-    set M [dict get $track M]
-    set step [expr {max(1, $M / $RAIL_POINTS)}]
-    set idx {}
-    for {set i 0} {$i < $M} {incr i $step} { lappend idx $i }
-    if {[dict get $track closeLoop]} {
-        lappend idx 0
-    } elseif {[lindex $idx end] != $M - 1} {
-        lappend idx [expr {$M - 1}]
-    }
-    set chains {L R}
-    if {$spine} { lappend chains S }
+    set idx [RailSamples $track]
+    set rails {0 1}
+    if {$spine} { lappend rails 2 }
     set n [llength $idx]
-    set count [expr {[llength $chains] * $n * 4}]
+    set layout [list [llength $rails] $n]
+    set src [Source $track]
+    set r [rails_mol]
+    if {$r ne "" && ($fresh || $RailsLayout ne $layout)} {
+        vmdkit vmd remove_owned -key foldpark/rails -exact 1 -host $HOST
+        set r ""
+    }
+    if {$r eq ""} {
+        set r [MakeRails $src [llength $rails] $n]
+        set RailsLayout $layout
+    }
     set values [::foldpark::colors::values $track $mode]
     set ss [::foldpark::colors::values $track ss]
     set points [dict get $track points]
     set binormals [dict get $track binormals]
     set normals [dict get $track normals]
     set tangents [dict get $track tangents]
+    # each stand-in atom's place by its name: on the rail (CA), a hair
+    # before (N) and after (C, O) along it
+    set all [atomselect $r "user2 0 and resid 1"]
+    set offsets [lmap name [$all get name] {
+        dict get {N {-0.02 0} CA {0 0} C {0.02 0} O {0.02 0.02}} $name
+    }]
+    $all delete
     set xyz {}
     set beta {}
     set user {}
     set structure {}
-    foreach chain $chains {
+    foreach rail $rails {
         foreach i $idx {
             set c [::foldpark::track::to_angstrom $track [lindex $points $i]]
             set nrm [lindex $normals $i]
-            switch -- $chain {
-                L { set p [addscaled $c [lindex $binormals $i] -$HALF_GAUGE] }
-                R { set p [addscaled $c [lindex $binormals $i] $HALF_GAUGE] }
-                S { set p [addscaled $c $nrm -$SPINE_DEPTH] }
+            switch -- $rail {
+                0 { set p [addscaled $c [lindex $binormals $i] -$HALF_GAUGE] }
+                1 { set p [addscaled $c [lindex $binormals $i] $HALF_GAUGE] }
+                2 { set p [addscaled $c $nrm -$SPINE_DEPTH] }
             }
             set tg [lindex $tangents $i]
             set v [lindex $values $i]
             set lift [expr {$v eq "LIFT"}]
             if {$lift || $mode eq "ss"} { set b 0 } else { set b [expr {min(1.0, max(0.0, $v))}] }
             set st [dict get {HELIX H SHEET E LOOP C DNA C LIFT C} [lindex $ss $i]]
-            # N CA C O within 0.02 Å of the rail's point, the CA on it
-            foreach d {-0.02 0 0.02 0.02} h {0 0 0 0.02} {
+            foreach o $offsets {
+                lassign $o d h
                 lappend xyz [addscaled [addscaled $p $tg $d] $nrm $h]
+                lappend beta $b
+                lappend user $lift
+                lappend structure $st
             }
-            lappend beta $b $b $b $b
-            lappend user $lift $lift $lift $lift
-            lappend structure $st $st $st $st
         }
     }
-    set r [rails_mol]
-    if {$r ne "" && [molinfo $r get numatoms] != $count} {
-        vmdkit vmd remove_owned -key foldpark/rails -exact 1 -host $HOST
-        set r ""
-    }
-    set src [Source $track]
+    set all [atomselect $r all]
+    $all set {x y z} $xyz
+    $all set beta $beta
+    $all set user $user
+    $all set structure $structure
+    $all delete
     set label [dict get $track chain label]
     if {$src ne "" && $src in [molinfo list]} {
         set name "FoldPark rails [lindex [molinfo $src get name] 0]:$label"
     } else {
         set name "FoldPark rails $label"
     }
-    set all ""
-    if {$r eq ""} {
-        set top [molinfo top]
-        set kept [views]
-        set r [mol new atoms $count]
-        animate dup $r
-        if {$top >= 0} { mol top $top }
-        set_views $kept
-        vmdkit vmd own foldpark/rails $r -host $HOST
-        set all [atomselect $r all]
-        set names {}
-        set chain_of {}
-        set resid {}
-        set bonds {}
-        set a 0
-        foreach chain $chains {
-            for {set k 1} {$k <= $n} {incr k} {
-                lappend names N CA C O
-                lappend chain_of $chain $chain $chain $chain
-                lappend resid $k $k $k $k
-                # N–CA, CA–C, C–O, and C to the next residue's N
-                set prev {}
-                if {$k > 1} { set prev [expr {$a - 2}] }
-                set next {}
-                if {$k < $n} { set next [expr {$a + 4}] }
-                lappend bonds [concat [expr {$a + 1}] $prev] [list $a [expr {$a + 2}]] \
-                    [concat [expr {$a + 1}] [expr {$a + 3}] $next] [list [expr {$a + 2}]]
-                incr a 4
-            }
-        }
-        $all set name $names
-        $all set type $names
-        $all set element [lrepeat $count C]
-        $all set resname [lrepeat $count ALA]
-        $all set chain $chain_of
-        $all set resid $resid
-        $all set {x y z} $xyz
-        $all setbonds $bonds
-        # (VMD crashes setting structure on atoms it has not seen as protein)
-        mol reanalyze $r
-    } else {
-        set all [atomselect $r all]
-        $all set {x y z} $xyz
-    }
     if {[lindex [molinfo $r get name] 0] ne $name} { mol rename $r $name }
-    SameView $r $src
-    $all set beta $beta
-    $all set user $user
-    $all set structure $structure
-    $all delete
+    follow $r
     while {[molinfo $r get numreps] > 0} { mol delrep 0 $r }
     if {$mode eq "ss"} { set colour Structure } else { set colour Beta }
-    set tubes [list "chain L R" $RAIL_RADIUS]
-    if {$spine} { lappend tubes "chain S" $SPINE_RADIUS }
+    set tubes [list "user2 0 1" $RAIL_RADIUS]
+    if {$spine} { lappend tubes "user2 2" $SPINE_RADIUS }
     foreach {sel radius} $tubes {
         set i [Tube $r $radius $colour "$sel and user 0"]
         if {$colour eq "Beta"} { mol scaleminmax $r $i 0 1 }
         Tube $r $radius [list ColorID [colorinfo index silver]] "$sel and user 1"
     }
     return $r
+}
+
+# The samples the rails' stand-ins stand at: the first, then each sample
+# just before the track's length from the last one kept would pass
+# RAIL_SPACING Å (the samples are not evenly spaced), the last; on a closed
+# track the first again, so that each rail ends where it began.
+proc ::foldpark::scene::RailSamples {track} {
+    variable RAIL_SPACING
+    set M [dict get $track M]
+    set points [dict get $track points]
+    set limit [expr {$RAIL_SPACING * $::foldpark::track::WORLD_SCALE}]
+    set idx {0}
+    set walked 0.0
+    set prev [lindex $points 0]
+    for {set i 1} {$i < $M} {incr i} {
+        set p [lindex $points $i]
+        set step [dist $prev $p]
+        if {$walked > 0 && $walked + $step > $limit} {
+            lappend idx [expr {$i - 1}]
+            set walked 0.0
+        }
+        set walked [expr {$walked + $step}]
+        set prev $p
+    }
+    if {[dict get $track closeLoop]} {
+        if {$M > 1 && $walked + [dist $prev [lindex $points 0]] > $limit && [lindex $idx end] != $M - 1} {
+            lappend idx [expr {$M - 1}]
+        }
+        lappend idx 0
+    } elseif {[lindex $idx end] != $M - 1} {
+        lappend idx [expr {$M - 1}]
+    }
+    return $idx
+}
+
+# The rails' molecule made: count rails of n stand-in residues each, copies
+# of Template's residue (resid 1 … n a rail, user2 the rail), bonded N–CA–C–O
+# and C to the next residue's N along each rail only (VMD's own bonds would
+# join the rails, 1 Å apart), seen by VMD as protein (mol reanalyze: VMD
+# also crashes setting structure on atoms it has not). The user's top
+# molecule and views kept.
+proc ::foldpark::scene::MakeRails {src count n} {
+    variable HOST
+    set top [molinfo top]
+    set kept [views]
+    lassign [Template $src] from indices made
+    set one [atomselect $from "index $indices"]
+    set r [mol fromsels [lrepeat [expr {$count * $n}] $one]]
+    set names [$one get name]
+    $one delete
+    if {$made ne ""} { mol delete $made }
+    if {$top >= 0 && $top in [molinfo list]} { mol top $top }
+    set_views $kept
+    vmdkit vmd own foldpark/rails $r -host $HOST
+    foreach role {N CA C O} { set at($role) [lsearch -exact $names $role] }
+    set resid {}
+    set rail {}
+    set bonds {}
+    set a 0
+    for {set k 0} {$k < $count} {incr k} {
+        for {set j 1} {$j <= $n} {incr j} {
+            set prevC {}
+            if {$j > 1} { set prevC [expr {$a - 4 + $at(C)}] }
+            set nextN {}
+            if {$j < $n} { set nextN [expr {$a + 4 + $at(N)}] }
+            set of(N) [concat [expr {$a + $at(CA)}] $prevC]
+            set of(CA) [list [expr {$a + $at(N)}] [expr {$a + $at(C)}]]
+            set of(C) [concat [expr {$a + $at(CA)}] [expr {$a + $at(O)}] $nextN]
+            set of(O) [list [expr {$a + $at(C)}]]
+            foreach name $names {
+                lappend bonds $of($name)
+                lappend resid $j
+                lappend rail $k
+            }
+            incr a 4
+        }
+    }
+    set all [atomselect $r all]
+    $all set resid $resid
+    $all set user2 $rail
+    $all setbonds $bonds
+    $all delete
+    mol reanalyze $r
+    return $r
+}
+
+# The residue the rails' stand-ins copy, {molecule indices made}: a protein
+# residue's N CA C O (once each) of the source, else of any molecule loaded
+# not FoldPark's, so that the copies add nothing to VMD's colour
+# categories; with none loaded, one made in a molecule of its own (made:
+# its id, to delete once copied), which lists VMD's default values (X,
+# UNK) in them.
+proc ::foldpark::scene::Template {src} {
+    variable HOST
+    set own [dict values [vmdkit vmd owned_all -host $HOST]]
+    foreach m [concat [list $src] [molinfo list]] {
+        if {$m eq "" || $m ni [molinfo list] || $m in $own} continue
+        set ca [atomselect $m "protein and name CA"]
+        set first [lrange [$ca get index] 0 49]
+        $ca delete
+        foreach i $first {
+            set one [atomselect $m "(same residue as index $i) and name N CA C O"]
+            set ok [expr {[$one num] == 4 && [lsort [$one get name]] eq {C CA N O}}]
+            set indices [$one get index]
+            $one delete
+            if {$ok} { return [list $m $indices ""] }
+        }
+    }
+    set made [mol new atoms 4]
+    animate dup $made
+    set one [atomselect $made all]
+    $one set name {N CA C O}
+    $one set type {N CA C O}
+    $one set element {N C C O}
+    $one set resname ALA
+    $one setbonds {{1} {0 2} {1 3} {2}}
+    $one delete
+    mol reanalyze $made
+    list $made {0 1 2 3} $made
 }
 
 # A NewTube added to molecule r, set on itself only (mol modstyle …, never
@@ -341,7 +430,7 @@ proc ::foldpark::scene::recolor {mode} {
         return -code error -errorcode {FOLDPARK STATE} "colour: no track is drawn"
     }
     variable Spine
-    Rails $Track $mode $Spine
+    Rails $Track $mode $Spine 0
     set Mode $mode
     return $t
 }
@@ -415,6 +504,13 @@ proc ::foldpark::scene::CarView {} {
     if {$src eq ""} { set src [Source $Track] }
     if {$src ne "" && $src in [molinfo list]} { return $src }
     return ""
+}
+
+# Molecule m (FoldPark's: the rails, the scenery) seen in the rails' view,
+# as the cars are (CarView); nothing when there is none.
+proc ::foldpark::scene::follow {m} {
+    set src [CarView]
+    if {$src ne "" && $src != $m} { SameView $m $src }
 }
 
 # Whether that view, or the cars' own, has changed since the cars were last

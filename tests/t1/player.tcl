@@ -245,6 +245,32 @@ set watched [carviews]
 ${P}::Cars [dict get [${P}::status] u]
 testkit check player_paused_reset_cars_moved {$reset ne [carviews]}
 testkit same player_paused_watch_seats_cars $watched [carviews]
+# paused by a seek, or at an open track's end, the watch runs as after a
+# pause (with the timer); a failure in it is logged, never a background
+# error, and it stops looking
+set ${P}::Timer 1
+${P}::resume
+${P}::seek_to 0.3
+testkit check player_seek_paused_watches {[set ${P}::Watching] ne ""}
+${P}::Stop
+${P}::load_track $open $m
+${P}::board
+${P}::speed 3.5
+${P}::seek_to 0.995
+${P}::Stop
+${P}::resume
+for {set k 0} {$k < 500 && [dict get [${P}::status] state] eq "riding"} {incr k} { ${P}::tick 0.1 }
+testkit check player_open_end_watches {[dict get [${P}::status] state] eq "paused" && [set ${P}::Watching] ne ""}
+rename ::foldpark::scene::moved ::fptest_moved
+proc ::foldpark::scene::moved {} { error "the view could not be read" }
+testkit same player_watch_failure_caught [catch {${P}::Watch}] 0
+testkit same player_watch_failure_stops [set ${P}::Watching] ""
+rename ::foldpark::scene::moved {}
+rename ::fptest_moved ::foldpark::scene::moved
+${P}::Stop
+set ${P}::Timer 0
+${P}::speed 0.65
+${P}::load_track $track $m
 ${P}::camera cockpit
 testkit same player_cruise_off [${P}::cruise 0] 0
 testkit same player_cruise_off_status [dict get [${P}::status] cruise] 0
@@ -254,4 +280,4 @@ ${P}::unload_track
 testkit same player_cruise_views_back [dict get [views_all] $m] $viewBeforeCruise
 testkit same player_cruise_display_back [display_state] $disp0
 mol delete $m
-testkit done -min 56
+testkit done -min 60

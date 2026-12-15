@@ -24,6 +24,10 @@ set m [mol new [file join $data 1MBN.pdb] waitfor all]
 set other [mol new [file join $data 1UBQ.pdb] waitfor all]
 mol top $m
 set views [${S}::views]
+# VMD's colour categories: a value an atom takes is listed for good (and
+# takes the next colour), so the rails' stand-ins must add none
+proc cats {} { lmap c {Chain Name Type Resname Segname Element} { colorinfo category $c } }
+set cats0 [cats]
 set track [::foldpark::track::build [::foldpark::chain::structure_of $m] A]
 set t ""
 sandbox check scene_draw_1mbn_only_adds_a_molecule { set t [${S}::draw_track $track] } -changes {molecules}
@@ -51,27 +55,37 @@ testkit same scene_draw_1mbn_cylinders [kinds $t cylinder] [expr {3 * $ties}]
 testkit same scene_spine_struts [llength [cylinders $t 0.05]] [expr {2 * $ties}]
 testkit same scene_no_rail_cylinders [list [llength [cylinders $t 0.11]] [llength [cylinders $t 0.2]]] {0 0}
 
-# the rails: a molecule of their own, NewTubes through stand-in residues (N
-# CA C O, so that VMD sees them as protein and draws tubes through them)
-# along the left rail, the right rail and the central rail
+# the rails: a molecule of their own, NewTubes through stand-in residues (a
+# protein residue's N CA C O copied from the source, so that VMD sees them
+# as protein, draws tubes through them, and lists no new value in its
+# colour categories), at most 0.7 Å apart along the track (under 1 Å on
+# the outside of a bend: the tube then keeps to the rail, measured) along
+# the left rail (user2 0),
+# the right (1) and the central rail (2)
 set r [${S}::rails_mol]
 testkit same scene_rails_name [lindex [molinfo $r get name] 0] "FoldPark rails 1MBN.pdb:chain A"
 testkit same scene_rails_view [dict get [${S}::views] $r] [dict get $views $m]
 testkit same scene_rails_top [molinfo top] $m
+testkit same scene_rails_no_new_colours [cats] $cats0
 proc sel {r s what} { set a [atomselect $r $s]; set v [$a get $what]; $a delete; return $v }
-testkit same scene_rails_chains [lsort -unique [sel $r all chain]] {L R S}
-set nL [llength [sel $r "chain L and name CA" index]]
-testkit check scene_rails_points {$nL > 500 && $nL == [llength [sel $r "chain R and name CA" index]] && $nL == [llength [sel $r "chain S and name CA" index]]}
+testkit same scene_rails_three [lsort -unique -real [sel $r all user2]] {0.0 1.0 2.0}
+set nL [llength [sel $r "user2 0 and name CA" index]]
+testkit check scene_rails_points {$nL == [llength [sel $r "user2 1 and name CA" index]] && $nL == [llength [sel $r "user2 2 and name CA" index]]}
 testkit same scene_rails_protein [llength [sel $r protein index]] [molinfo $r get numatoms]
-testkit same scene_rails_residues [lsort -unique [sel $r "chain L and resid 1" name]] {C CA N O}
+testkit same scene_rails_residues [lsort -unique [sel $r "user2 0 and resid 1" name]] {C CA N O}
+testkit check scene_rails_copied_from_the_source {[lsort -unique [sel $r all chain]] eq "A" && [lsort -unique [sel $r all resname]] in [sel $m "name CA" resname]}
+# (the spacing: chords between consecutive stand-ins along the left rail)
+set cas [sel $r "user2 0 and name CA" {x y z}]
+set gaps [lmap a [lrange $cas 0 end-1] b [lrange $cas 1 end] { ::foldpark::vec::dist $a $b }]
+testkit check scene_rails_spacing {[tcl::mathfunc::max {*}$gaps] <= 1.0 && [tcl::mathop::+ {*}$gaps] / [llength $gaps] > 0.45}
 set p0 [::foldpark::track::to_angstrom $track [lindex [dict get $track points] 0]]
 set b0 [lindex [dict get $track binormals] 0]
 set n0 [lindex [dict get $track normals] 0]
-testkit near scene_rails_left [::fptest::maxdiff [lindex [sel $r "chain L and resid 1 and name CA" {x y z}] 0] [lmap c $p0 b $b0 { expr {$c - 0.52 * $b} }]] 0 1e-3
-testkit near scene_rails_right [::fptest::maxdiff [lindex [sel $r "chain R and resid 1 and name CA" {x y z}] 0] [lmap c $p0 b $b0 { expr {$c + 0.52 * $b} }]] 0 1e-3
-testkit near scene_spine_below_the_centre [::fptest::maxdiff [lindex [sel $r "chain S and resid 1 and name CA" {x y z}] 0] [lmap c $p0 n $n0 { expr {$c - 0.455 * $n} }]] 0 1e-3
+testkit near scene_rails_left [::fptest::maxdiff [lindex [sel $r "user2 0 and resid 1 and name CA" {x y z}] 0] [lmap c $p0 b $b0 { expr {$c - 0.52 * $b} }]] 0 1e-3
+testkit near scene_rails_right [::fptest::maxdiff [lindex [sel $r "user2 1 and resid 1 and name CA" {x y z}] 0] [lmap c $p0 b $b0 { expr {$c + 0.52 * $b} }]] 0 1e-3
+testkit near scene_spine_below_the_centre [::fptest::maxdiff [lindex [sel $r "user2 2 and resid 1 and name CA" {x y z}] 0] [lmap c $p0 n $n0 { expr {$c - 0.455 * $n} }]] 0 1e-3
 # closed: each rail ends where it began
-testkit near scene_rails_closed [::fptest::maxdiff [lindex [sel $r "chain L and resid $nL and name CA" {x y z}] 0] [lindex [sel $r "chain L and resid 1 and name CA" {x y z}] 0]] 0 1e-3
+testkit near scene_rails_closed [::fptest::maxdiff [lindex [sel $r "user2 0 and resid $nL and name CA" {x y z}] 0] [lindex [sel $r "user2 0 and resid 1 and name CA" {x y z}] 0]] 0 1e-3
 # (rep: name, style, colour, selection)
 proc reps {r} {
     lmap i [lsearch -all [lrepeat [molinfo $r get numreps] x] x] {
@@ -81,15 +95,18 @@ proc reps {r} {
 }
 set silver [colorinfo index silver]
 testkit same scene_rails_reps [reps $r] [list \
-    {{NewTube 0.11 12} Structure {chain L R and user 0}} [list {NewTube 0.11 12} "ColorID $silver" {chain L R and user 1}] \
-    {{NewTube 0.2 12} Structure {chain S and user 0}} [list {NewTube 0.2 12} "ColorID $silver" {chain S and user 1}]]
+    {{NewTube 0.11 12} Structure {user2 0 1 and user 0}} [list {NewTube 0.11 12} "ColorID $silver" {user2 0 1 and user 1}] \
+    {{NewTube 0.2 12} Structure {user2 2 and user 0}} [list {NewTube 0.2 12} "ColorID $silver" {user2 2 and user 1}]]
 testkit check scene_rails_ss {"H" in [sel $r "user 0" structure] && [lsort -unique [sel $r all structure]] in {{C H} {C E H}}}
 testkit check scene_rails_lift {[llength [sel $r "user 1" index]] > 0}
 
+# a rebuild makes the rails again (another track's rails are another shape);
+# a recolour sets the same molecule's values and tubes
 set again ""
-sandbox check scene_rebuild_reuses_rails { set again [${S}::draw_track $track -color rainbow] } -changes {representations}
+sandbox check scene_rebuild_makes_rails_again { set again [${S}::draw_track $track -color rainbow] } -changes {molecules}
 testkit same scene_rebuild_reuses $again $t
-testkit same scene_rebuild_reuses_rails [${S}::rails_mol] $r
+testkit check scene_rebuild_one_rails {[${S}::rails_mol] ne $r && $r ni [molinfo list]}
+set r [${S}::rails_mol]
 
 sandbox check scene_recolor_bfactor_rails_only { ${S}::recolor bfactor } -changes {representations}
 testkit same scene_recolor_bfactor_beta [lsort -unique [lmap x [reps $r] { lindex $x 1 }]] [list Beta "ColorID $silver"]
@@ -99,15 +116,34 @@ set betas [sel $r "user 0" beta]
 testkit check scene_recolor_rainbow_values {[tcl::mathfunc::min {*}$betas] >= 0 && [tcl::mathfunc::max {*}$betas] <= 1 && [llength [lsort -unique $betas]] > 10}
 testkit same scene_recolor_bfactor_scale [lmap i {0 2} { lmap x [mol scaleminmax $r $i] { expr {double($x)} } }] {{0.0 1.0} {0.0 1.0}}
 
+# the rails ride in the track's view, as the cars do: a recolour after the
+# user turned the track alone (the source fixed) keeps them on their ties
+set tv [lindex [dict values [vmdkit vmd views [list $t]]] 0]
+molinfo $t set rotate_matrix [list {{0 0 1 0} {0 1 0 0} {-1 0 0 0} {0 0 0 1}}]
+${S}::recolor ss
+testkit same scene_rails_in_the_tracks_view [dict get [${S}::views] $r] [dict get [${S}::views] $t]
+${S}::set_views [dict create $t $tv $r $tv]
+
 # the central rail left out with -spine 0 (it reads better from afar); a
 # recolour keeps the choice; anything but a boolean refused
 ${S}::draw_track $track -spine 0
 testkit same scene_no_spine_cylinders [kinds $t cylinder] $ties
-testkit same scene_no_spine_rails [lsort -unique [sel [${S}::rails_mol] all chain]] {L R}
+testkit same scene_no_spine_rails [lsort -unique -real [sel [${S}::rails_mol] all user2]] {0.0 1.0}
 ${S}::recolor rainbow
-testkit same scene_no_spine_recolor_keeps [lsort -unique [sel [${S}::rails_mol] all chain]] {L R}
+testkit same scene_no_spine_recolor_keeps [lsort -unique -real [sel [${S}::rails_mol] all user2]] {0.0 1.0}
+# two tracks whose rails once had the same number of atoms (three rails of
+# one, two of the other: 1UBQ, as a review found): the second's rails are
+# its own, the right rail where it starts
+set ubq1 [::foldpark::track::build [::foldpark::chain::structure_of $other] A -loops 1.0 -closed 0]
+set ubq2 [::foldpark::track::build [::foldpark::chain::structure_of $other] A -loops 0.9 -closed 1]
+${S}::draw_track $ubq1
+${S}::draw_track $ubq2 -spine 0
+set q0 [::foldpark::track::to_angstrom $ubq2 [lindex [dict get $ubq2 points] 0]]
+set c0 [lindex [dict get $ubq2 binormals] 0]
+testkit near scene_rails_other_track_right [::fptest::maxdiff [lindex [sel [${S}::rails_mol] "user2 1 and resid 1 and name CA" {x y z}] 0] [lmap c $q0 b $c0 { expr {$c + 0.52 * $b} }]] 0 1e-3
+testkit same scene_rails_other_track_two [lsort -unique -real [sel [${S}::rails_mol] all user2]] {0.0 1.0}
 ${S}::draw_track $track
-testkit same scene_spine_default_again [list [kinds $t cylinder] [lsort -unique [sel [${S}::rails_mol] all chain]]] [list [expr {3 * $ties}] {L R S}]
+testkit same scene_spine_default_again [list [kinds $t cylinder] [lsort -unique -real [sel [${S}::rails_mol] all user2]]] [list [expr {3 * $ties}] {0.0 1.0 2.0}]
 set r [${S}::rails_mol]
 testkit err scene_spine_refused {${S}::draw_track $track -spine maybe} *maybe* {FOLDPARK VALUE*}
 
@@ -207,7 +243,7 @@ testkit same scene_pair_erased [kinds $t sphere] $before
 testkit same scene_top_still [molinfo top] $m
 
 mol delete $t
-mol delete $r
+mol delete [${S}::rails_mol]
 # no rails and no source to be seen in: the car hidden, not left in its own view
 set kept [set ${S}::Track]
 set ${S}::Track {}
@@ -227,4 +263,4 @@ sandbox check scene_clear_leaves_vmd_as_found {
 testkit same scene_set_views_back [${S}::set_views $views] ""
 mol delete $other
 mol delete $m
-testkit done -min 60
+testkit done -min 66

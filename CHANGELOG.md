@@ -8,7 +8,16 @@ Newest first.
   through a molecule of stand-in residues of their own (`FoldPark rails
   …`), in place of a cylinder a segment, so they bend without joints.
   Secondary structure is now VMD's own Structure colours (α-helix purple,
-  coil white), the value modes VMD's colour scale as before.
+  coil white), the value modes VMD's colour scale as before. The stand-ins
+  are copies of a residue of the structure, at most 0.7 Å apart along the
+  track, so that the tubes keep to the rails on any length of chain and
+  VMD's colour categories gain no entry.
+- **Fixed**: the rails and the scenery stay on the track when the user
+  fixes the structure (`mol fix`), turns the rest, then changes the colour
+  or the scenery, or ends a ride (they were seen in the structure's view).
+  Building another track whose rails had as many atoms as the last ones'
+  no longer leaves those rails, out of place. The cars are seated again
+  after a pause by a seek or at an open track's end, as after a pause.
 - **Scenery** (`foldpark scenery ?name?`, the window's Scenery menu): the
   website's nine settings around the ride, from its own seeded shapes,
   fitted to the park, with their skies and fog. Aurora Fjord, Twilight Reef

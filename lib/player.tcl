@@ -160,7 +160,6 @@ proc ::foldpark::player::pause_ride {} {
     if {$State ne "riding"} return
     Stop
     SetState paused
-    Watch
     return ""
 }
 
@@ -431,11 +430,19 @@ proc ::foldpark::player::RideDisplay {} {
 proc ::foldpark::player::SavedDisplay {} {
     variable Saved
     variable Src
+    variable HOST
+    variable TrackMol
     set views [dict get $Saved views]
-    # a molecule loaded during the ride is given the source's view
-    if {[dict exists $views $Src]} {
-        foreach m [molinfo list] {
-            if {![dict exists $views $m]} { dict set views $m [dict get $views $Src] }
+    # a molecule loaded during the ride is given the source's view; one of
+    # FoldPark's (the scenery chosen, the rails made) the track's, which
+    # differs when the user fixed the source and turned the rest
+    set own [dict values [vmdkit vmd owned_all -host $HOST]]
+    foreach m [molinfo list] {
+        if {[dict exists $views $m]} continue
+        if {$m in $own && $TrackMol ne "" && [dict exists $views $TrackMol]} {
+            dict set views $m [dict get $views $TrackMol]
+        } elseif {[dict exists $views $Src]} {
+            dict set views $m [dict get $views $Src]
         }
     }
     ::foldpark::scene::set_views $views
@@ -510,18 +517,25 @@ proc ::foldpark::player::Stop {} {
     }
 }
 
-# Paused, nothing ticks: when the rails' view changes without the player
-# (display resetview, the = key), the cars are seated in it again. Looks
-# again every WATCH ms while paused (with the timer).
+# Paused, nothing ticks: when the track's view changes without the player
+# (display resetview, the = key), the cars are seated in it again. Started
+# whenever the ride pauses; looks again every WATCH ms while paused (with
+# the timer). A failure is logged, and it stops looking.
 proc ::foldpark::player::Watch {} {
     variable State
     variable Phys
     variable Timer
     variable WATCH
     variable Watching
+    if {$Watching ne ""} { after cancel $Watching }
     set Watching ""
     if {$State ne "paused"} return
-    if {[::foldpark::scene::moved]} { Cars [dict get $Phys u] }
+    if {[catch {
+        if {[::foldpark::scene::moved]} { Cars [dict get $Phys u] }
+    } err]} {
+        vmdkit log error "FoldPark: the paused cars could not be seated: $err"
+        return
+    }
     if {$Timer} { set Watching [after $WATCH ::foldpark::player::Watch] }
 }
 
@@ -579,6 +593,8 @@ proc ::foldpark::player::SetState {state} {
     if {$state eq $State} return
     set State $state
     Tell state
+    # paused however (pause, a seek, an open track's end): the watch
+    if {$state eq "paused"} { Watch }
 }
 
 package provide foldpark::player 0.1.0

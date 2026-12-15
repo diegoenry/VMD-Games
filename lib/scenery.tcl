@@ -152,10 +152,8 @@ proc ::foldpark::scenery::Draw {} {
         }
         Material $Name
         set m [::foldpark::scene::Molecule scenery "FoldPark scenery"]
-        set src [::foldpark::player::source_mol]
-        if {$src ne "" && $src in [molinfo list]} {
-            ::foldpark::scene::set_views [dict create $m [dict get [::foldpark::scene::views] $src]]
-        }
+        # seen in the track's view (the user may have fixed the source)
+        ::foldpark::scene::follow $m
         vmdkit vmd overlay $m scenery [Graphics $track $items $ids] -host $HOST
         SetSky $sky $ids
         set Density [dict get $sky density]

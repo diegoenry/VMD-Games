@@ -37,11 +37,16 @@ Errors are `{FOLDPARK USAGE}` (a call written wrong), `{FOLDPARK VALUE}`
 
 
 The rails are VMD NewTubes, smooth along the track, drawn through a
-molecule of their own (`FoldPark rails …`): stand-in residues (N, CA, C,
-O; at most 1,800 a rail) along the left rail (chain L), the right (R)
-and the central rail (S), as VMD draws tubes only through what it sees as
-protein. The ties and struts are graphics in the track's molecule
-(`FoldPark track …`). FoldPark's own molecules are refused as a structure
+molecule of their own (`FoldPark rails …`): stand-in residues, copies of
+one of your structure's residues (its N, CA, C and O), at most 0.7 Å
+apart along the left rail (`user2 0`), the right (`user2 1`) and the
+central rail (`user2 2`), as VMD draws tubes only through what it sees as
+protein. Copies of a residue already loaded add no entry to VMD's colour
+categories, so other molecules keep their chain and name colours. The
+ties and struts are graphics in the track's molecule (`FoldPark track
+…`). The rails, the cars and the scenery are seen in the track's view, so
+they stay on it when you fix your structure (`mol fix`) and turn the
+rest. FoldPark's own molecules are refused as a structure
 to build on or list pieces of (`{FOLDPARK VALUE}`).
 
 The work runs at once and the call returns when the track is drawn (the

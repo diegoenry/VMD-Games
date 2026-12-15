@@ -200,6 +200,24 @@ testkit same scenery_molecule_deleted_name [foldpark scenery] off
 foldpark scenery reef
 testkit check scenery_molecule_deleted_again {[scenery_mol] ne ""}
 
+# --- the source fixed, the rest turned: the scenery stays with the track -------------------
+# (a switch then, and a scenery chosen during a ride, seen in the track's view)
+proc view_of {x} { dict get [vmdkit vmd views [list $x]] $x }
+set tm [vmdkit vmd owned foldpark/track -host FoldPark]
+set unturned [vmdkit vmd views [molinfo list]]
+mol fix $m
+rotate y by 40
+mol free $m
+foldpark scenery nebula
+testkit same scenery_switch_in_the_tracks_view [view_of [scenery_mol]] [view_of $tm]
+foldpark scenery off
+foldpark ride
+${P}::tick 0.05
+foldpark scenery reef
+foldpark overview
+testkit same scenery_ride_in_the_tracks_view [view_of [scenery_mol]] [view_of $tm]
+::foldpark::scene::set_views [dict filter $unturned script {k v} { expr {$k in [molinfo list]} }]
+
 # --- the source deleted mid-ride ------------------------------------------------------------
 foldpark ride
 for {set k 0} {$k < 10} {incr k} { ${P}::tick 0.05 }
@@ -246,4 +264,4 @@ mol delete $m
 
 color change rgb 23 {*}$rgb23
 testkit same scenery_no_bgerror $::bgerrors {}
-testkit done -min 70
+testkit done -min 72
