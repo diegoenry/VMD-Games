@@ -197,10 +197,16 @@ proc ::racetrack::cmd_input {args} {
 proc ::racetrack::cmd_gui {args} {
     NoArgs gui {*}$args
     package require racetrack::gui 0.1
-    ::racetrack::gui::open
+    ::racetrack::gui::show
 }
 
 # The stage built, "" before a build (for the window and the tests).
 proc ::racetrack::stage_built {} { variable State; return $State }
 
 package provide racetrack 0.1.0
+
+# VMD's Extensions menu: Visualization/RaceTrack, when VMD has a window
+# (after the package is provided: VMD requires it again).
+if {[info commands ::vmd_install_extension] ne "" && [info commands ::tk] ne ""} {
+    catch {::vmd_install_extension racetrack ::racetrack::cmd_gui "Visualization/RaceTrack"}
+}

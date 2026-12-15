@@ -17,6 +17,7 @@ package ifneeded racetrack::keys     0.1.0 [list source -encoding utf-8 [file jo
 package ifneeded racetrack::source   0.1.0 [list source -encoding utf-8 [file join $dir lib source.tcl]]
 package ifneeded racetrack::road     0.1.0 [list source -encoding utf-8 [file join $dir lib road.tcl]]
 package ifneeded racetrack::drive    0.1.0 [list source -encoding utf-8 [file join $dir lib drive.tcl]]
+package ifneeded racetrack::gui      0.1.0 [list source -encoding utf-8 [file join $dir lib gui.tcl]]
 
 # >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]
