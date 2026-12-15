@@ -41,7 +41,7 @@ namespace eval ::racetrack {
 }
 
 # RaceTrack's version.
-proc ::racetrack::cmd_version {} { variable version; return $version }
+proc ::racetrack::cmd_version {args} { NoArgs version {*}$args; variable version; return $version }
 
 # A kit error from a check, raised as RaceTrack's: {RACETRACK KIND}, the same words.
 proc ::racetrack::Rethrow {script} {
@@ -124,7 +124,12 @@ proc ::racetrack::Build {P progress} {
 }
 
 # The pieces a molecule offers to race: {key label count isNucleic} each.
-proc ::racetrack::cmd_pieces {{mol top}} {
+proc ::racetrack::cmd_pieces {args} {
+    if {[llength $args] > 1} {
+        return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack pieces ?mol?\""
+    }
+    set mol top
+    if {[llength $args]} { set mol [lindex $args 0] }
     ::racetrack::fp::chain::pieces [Molid $mol "racetrack pieces"]
 }
 

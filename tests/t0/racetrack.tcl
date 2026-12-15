@@ -5,4 +5,7 @@ package require racetrack
 testkit begin racetrack
 
 testkit same "version: the package's" [racetrack version] [package provide racetrack]
-testkit done -min 1
+testkit same "commands: the spec's set" [lsort [dict keys [namespace ensemble configure ::racetrack -map]]] \
+    [lsort {build pieces drive pause stop reset camera car runs status input clear gui version}]
+testkit err "commands: an unknown one" { racetrack fly } "*fly*" *
+testkit done -min 3
