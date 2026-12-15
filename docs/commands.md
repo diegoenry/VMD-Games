@@ -123,10 +123,10 @@ The website's car: `comet` (Comet, at first), `pulse` (Pulse), `nova`
 (Nova), `skylark` (Skylark) or `orbit` (Orbit), built from the website's
 own shapes, with its second car behind it. The cars are drawn once, each in
 a molecule of its own (`FoldPark cart`, `FoldPark car 2`), and moved by
-their views as the ride goes. In the cockpit the lead car is at the
-world's size, so the seat, the nose and the lap bar are where the
-website's camera sees them; in the other cameras both cars are at the
-rails' size. On a track that does not return to the start the second car
+their views as the ride goes, at the website's size beside its cameras:
+in the cockpit the seat, the nose and the lap bar are where the website's
+camera sees them. (The plugin's rails are wider than the website's, so the
+wheels ride inside them.) On a track that does not return to the start the second car
 waits there until the first has left it room. Colours are VMD's nearest
 named colours (never the ids the scenery lends). Kept across builds and
 `foldpark clear`; another car mid-ride is shown at once. With no name, the

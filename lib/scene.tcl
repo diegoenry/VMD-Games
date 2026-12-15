@@ -213,7 +213,7 @@ proc ::foldpark::scene::cars {name} {
     foreach {key title lead} {foldpark/cart "FoldPark cart" 1 foldpark/cart2 "FoldPark car 2" 0} {
         set made [expr {[vmdkit vmd owned $key -host $HOST] eq ""}]
         set c [Molecule $key $title]
-        if {$made || [dict get $Car $key] ne $name || [graphics $c list] eq ""} {
+        if {$made || [dict get $Car $key] ne $name} {
             vmdkit vmd overlay $c car [CarItems $name $lead] -host $HOST
             dict set Car $key $name
             mol off $c
@@ -288,7 +288,8 @@ proc ::foldpark::scene::seat_car {which frame size} {
     set k [expr {[lindex $S 0 0] * $size}]
     set scale [list [list $k 0 0 0] [list 0 $k 0 0] [list 0 0 $k 0] {0 0 0 1}]
     set_views [dict create $c [list $center $rotate $scale $G]]
-    mol on $c
+    # (only when hidden: mol on rebuilds the molecule's drawing)
+    if {![molinfo $c get drawn]} { mol on $c }
 }
 
 # The cars hidden (their graphics kept): both, or lead or second.
@@ -297,7 +298,7 @@ proc ::foldpark::scene::hide {{which ""}} {
     set keys [dict get {"" {foldpark/cart foldpark/cart2} lead foldpark/cart second foldpark/cart2} $which]
     foreach key $keys {
         set c [vmdkit vmd owned $key -host $HOST]
-        if {$c ne ""} { mol off $c }
+        if {$c ne "" && [molinfo $c get drawn]} { mol off $c }
     }
 }
 
