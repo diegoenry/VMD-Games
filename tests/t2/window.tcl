@@ -34,7 +34,7 @@ if {$::invmd} {
 testkit same window_shown [foldpark gui] $w
 settle 250
 set missing {}
-foreach part {mol piece info smoothing loops closed spine color build board pause restart overview camera speed bar where tour contactmap card} {
+foreach part {mol piece info smoothing loops closed spine pillars color build board pause restart overview camera scenery speed cruise bar where tour contactmap card} {
     if {![info exists ::foldpark::gui::S($part)] || ![winfo exists [S $part]]} { lappend missing $part }
 }
 testkit same window_has_parts $missing ""
@@ -44,6 +44,51 @@ testkit check window_bar_drawn {$width > 100}
 testkit near window_progress_click_seeks [::foldpark::gui::progress_u [expr {$width / 2.0}]] 0.5 [expr {1.0 / $width}]
 testkit same window_progress_ends [list [::foldpark::gui::progress_u -50] [::foldpark::gui::progress_u [expr {$width + 50}]]] {0.0 1.0}
 
+# scenery, cruise and pillars: the controls do what the subcommands do, and
+# follow them (no track needed)
+proc pick {k label} { set ::foldpark::gui::S(v,$k) $label; event generate [S $k] <<ComboboxSelected>>; settle }
+pick scenery "Twilight Reef"
+testkit same window_scenery_menu [foldpark scenery] reef
+foldpark scenery night
+settle
+testkit same window_scenery_menu_follows $::foldpark::gui::S(v,scenery) "Bioluminescent Night"
+[S cruise] invoke
+settle
+testkit same window_cruise_switch [dict get [foldpark status] cruise] 1
+foldpark cruise off
+settle
+testkit same window_cruise_switch_follows $::foldpark::gui::S(v,cruise) 0
+[S pillars] invoke
+settle
+testkit same window_pillars_switch [foldpark pillars] on
+foldpark pillars off
+settle
+testkit same window_pillars_switch_follows $::foldpark::gui::S(v,pillars) 0
+
+# the keys, with the keyboard on a button: 1 2 3 the cameras, C the next, H folds
+proc key {k} {
+    set f [S build]
+    focus -force $f
+    event generate $f <KeyPress-$k>
+    event generate $f <KeyRelease-$k>
+    settle 200
+}
+set cams {}
+foreach k {2 3 1} { key $k; lappend cams [dict get [foldpark status] camera] }
+testkit same window_keys_cameras $cams {chase overview cockpit}
+set cams {}
+foreach k {c C c} { key $k; lappend cams [dict get [foldpark status] camera] }
+testkit same window_key_cycle $cams {chase overview cockpit}
+set main [vmdkit window part $w main]
+set parts [list $main.track $main.tour $main.ride [vmdkit window part $w status]]
+set tall [winfo height $w]
+key h
+testkit same window_key_fold [lmap p $parts { winfo ismapped $p }] {0 0 1 1}
+testkit same window_key_fold_state $::foldpark::gui::S(v,folded) 1
+testkit check window_key_fold_shorter {[winfo height $w] < $tall - 100}
+key H
+testkit same window_key_unfold [list {*}[lmap p $parts { winfo ismapped $p }] $::foldpark::gui::S(v,folded)] {1 1 1 1 0}
+
 if {!$::invmd} {
     foreach name {window_build_disables_controls window_built window_bar_click_seeks window_camera_menu window_color_menu window_tour_card window_tour_next window_seek_moves_cart window_card_fits window_tour_finish window_camera_menu_follows window_space_after_board_click window_space_after_pause_click window_space_pauses window_space_resumes window_close_midride_state window_close_midride_views window_close_midride_no_bgerror} {
         testkit skip $name "needs VMD: the ride sets VMD's views and display"
@@ -51,7 +96,10 @@ if {!$::invmd} {
     destroy $w
     settle
     testkit same window_destroyed [winfo exists $w] 0
-    testkit done -min 27
+    testkit same window_close_scenery_stays [foldpark scenery] night
+    foldpark scenery off
+    testkit same window_no_bgerror $::bgerrors ""
+    testkit done -min 41
     return
 }
 
@@ -146,6 +194,8 @@ settle 200
 testkit check window_close_midride_state {[dict get [foldpark status] state] in {paused built}}
 testkit same window_close_midride_views [::foldpark::scene::views] $views0
 testkit same window_close_midride_no_bgerror $::bgerrors ""
+testkit same window_close_scenery_stays [foldpark scenery] night
 foldpark clear
+testkit same window_no_bgerror $::bgerrors ""
 mol delete $m
-testkit done -min 27
+testkit done -min 41

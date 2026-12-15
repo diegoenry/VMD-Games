@@ -23,12 +23,15 @@ package require foldpark::scene 0.1
 package require foldpark::player 0.1
 package require foldpark::tour 0.1
 package require foldpark::guide 0.1
+package require foldpark::landscape 0.1
+package require foldpark::scenery 0.1
 
 namespace eval ::foldpark::gui {
     variable w .foldpark
-    # widgets and values: mol piece info smoothing loops closed spine color build
-    # board pause restart overview camera speed bar where tour contactmap
-    # card tb …; the controls' variables under v,<name>
+    # widgets and values: mol piece info smoothing loops closed spine pillars
+    # color build board pause restart overview camera scenery speed cruise
+    # bar where tour contactmap card tb …; the controls' variables under
+    # v,<name>; v,folded: the window folded to its Ride part (H)
     variable S
     array set S {}
     # the listeners: {player token guide token}
@@ -60,7 +63,7 @@ proc ::foldpark::gui::Make {} {
     variable Tokens
     array unset S
     vmdkit theme init Fp
-    vmdkit window make $w -title FoldPark -prefix Fp -layout {toolbar main status} -minmain {480 380} \
+    vmdkit window make $w -title FoldPark -prefix Fp -layout {toolbar main status} -minmain {480 120} \
         -ondestroy ::foldpark::gui::Destroyed
     set tb [vmdkit toolbar make [vmdkit window part $w toolbar].tb -prefix Fp]
     pack $tb -fill x
@@ -81,11 +84,18 @@ proc ::foldpark::gui::Make {} {
     # click gives a button the keyboard, and its own Space would press it):
     # a bind tag ahead of every widget's, ended with break
     bind FoldParkKeys <KeyPress-space> {::foldpark::gui::Key space; break}
+    # 1 2 3 the cameras, C the next one, H the window folded to its Ride part
+    foreach {key what} {1 cockpit 2 chase 3 overview c cycle C cycle h fold H fold} {
+        bind FoldParkKeys <KeyPress-$key> [list ::foldpark::gui::Key $what]\;break
+    }
+    set S(v,folded) 0
     foreach widget [Descendants $w] { bindtags $widget [linsert [bindtags $widget] 0 FoldParkKeys] }
     bind $w <KeyPress-r> {::foldpark::gui::Key restart}
     bind $w <KeyPress-R> {::foldpark::gui::Key restart}
     bind $w <Escape> {::foldpark::gui::Key overview}
     set Tokens [list player [::foldpark::player::on ::foldpark::gui::Heard] guide [::foldpark::guide::on ::foldpark::gui::Toured]]
+    trace add variable ::foldpark::scenery::Name write ::foldpark::gui::SceneryShown
+    trace add variable ::foldpark::scene::Pillars write ::foldpark::gui::PillarsShown
     vmdkit window fit $w
     FillPieces [vmdkit molpick get $S(mol)]
     Buttons
@@ -108,6 +118,8 @@ proc ::foldpark::gui::Destroyed {top} {
     variable S
     foreach {kind token} $Tokens { catch {::foldpark::${kind}::off $token} }
     set Tokens {}
+    trace remove variable ::foldpark::scenery::Name write ::foldpark::gui::SceneryShown
+    trace remove variable ::foldpark::scene::Pillars write ::foldpark::gui::PillarsShown
     catch {vmdkit job stop -host FoldPark}
     catch {::foldpark::cmd_overview}
     catch {::foldpark::contactview::hide}
@@ -129,6 +141,7 @@ proc ::foldpark::gui::TrackPart {f} {
     set S(v,loops) 1.45
     set S(v,closed) 1
     set S(v,spine) 1
+    set S(v,pillars) [::foldpark::scene::pillars]
     set S(v,color) Structure
     set S(v,piece) ""
     set S(v,info) ""
@@ -148,6 +161,8 @@ proc ::foldpark::gui::TrackPart {f} {
     ttk::label $f.vloops -width 5 -textvariable ::foldpark::gui::S(t,loops)
     set S(closed) [ttk::checkbutton $f.closed -text "Return to start" -variable ::foldpark::gui::S(v,closed)]
     set S(spine) [ttk::checkbutton $f.spine -text "Central rail" -variable ::foldpark::gui::S(v,spine)]
+    set S(pillars) [ttk::checkbutton $f.pillars -text "Pillars" -variable ::foldpark::gui::S(v,pillars) \
+        -command {::foldpark::gui::Do cmd_pillars [expr {$::foldpark::gui::S(v,pillars) ? "on" : "off"}]}]
     ttk::label $f.lcolor -text Colour
     set S(color) [ttk::combobox $f.color -state readonly -width 16 -values [dict values $COLORS] \
         -textvariable ::foldpark::gui::S(v,color)]
@@ -158,7 +173,8 @@ proc ::foldpark::gui::TrackPart {f} {
     grid $f.lmol $f.mol $f.lpiece $f.piece $f.info -sticky w -padx 3 -pady 2
     grid $f.lsmooth $f.smooth $f.vsmooth $f.lloops $f.loops $f.vloops -sticky w -padx 3 -pady 2
     grid $f.closed -row 2 -column 0 -columnspan 2 -sticky w -padx 3 -pady 2
-    grid $f.spine -row 2 -column 3 -columnspan 2 -sticky w -padx 3 -pady 2
+    grid $f.spine -row 2 -column 2 -columnspan 2 -sticky w -padx 3 -pady 2
+    grid $f.pillars -row 2 -column 4 -columnspan 2 -sticky w -padx 3 -pady 2
     grid $f.lcolor -row 3 -column 0 -sticky w -padx 3
     grid $f.color -row 3 -column 1 -columnspan 2 -sticky w -padx 3
     grid $f.build -row 3 -column 5 -sticky e -padx 3
@@ -166,6 +182,7 @@ proc ::foldpark::gui::TrackPart {f} {
     vmdkit tip add $f.loops "The loops ridden around each α-helix, as a share of its radius (0 to 2.4)." -prefix Fp
     vmdkit tip add $f.closed "A scenic lift from the last position back to the first." -prefix Fp
     vmdkit tip add $f.spine "The central rail under the track, as on the website. Off: two rails only, which read better from a distance." -prefix Fp
+    vmdkit tip add $f.pillars "The website's support columns under the track, drawn at once and for every track built after." -prefix Fp
     vmdkit tip add $f.build "Build the track and draw it over the structure." -prefix Fp
 }
 
@@ -270,6 +287,8 @@ proc ::foldpark::gui::RidePart {f} {
     ttk::labelframe $f -text Ride -padding 6
     set S(v,camera) Cockpit
     set S(v,speed) 0.65
+    set S(v,cruise) [::foldpark::player::cruise]
+    set S(v,scenery) [dict get [::foldpark::landscape::labels] [::foldpark::scenery::shown]]
     set S(board) [ttk::button $f.board -text Board -command {::foldpark::gui::Do cmd_ride}]
     set S(pause) [ttk::button $f.pause -text Pause -command {::foldpark::gui::Key space}]
     set S(restart) [ttk::button $f.restart -text Restart -command {::foldpark::gui::Do cmd_restart}]
@@ -278,11 +297,17 @@ proc ::foldpark::gui::RidePart {f} {
     set S(camera) [ttk::combobox $f.camera -state readonly -width 10 -values [dict values $CAMERAS] \
         -textvariable ::foldpark::gui::S(v,camera)]
     bind $f.camera <<ComboboxSelected>> ::foldpark::gui::Camera
+    ttk::label $f.lscenery -text Scenery
+    set S(scenery) [ttk::combobox $f.scenery -state readonly -width 20 \
+        -values [dict values [::foldpark::landscape::labels]] -textvariable ::foldpark::gui::S(v,scenery)]
+    bind $f.scenery <<ComboboxSelected>> ::foldpark::gui::Scenery
     ttk::label $f.lspeed -text Speed
     set S(speed) [ttk::scale $f.speed -from 0.2 -to 3.5 -length 160 -variable ::foldpark::gui::S(v,speed) \
         -command ::foldpark::gui::Speed]
     ttk::label $f.vspeed -width 6 -textvariable ::foldpark::gui::S(t,speed)
     set S(t,speed) 0.65×
+    set S(cruise) [ttk::checkbutton $f.cruise -text Cruise -variable ::foldpark::gui::S(v,cruise) \
+        -command {::foldpark::gui::Do cmd_cruise [expr {$::foldpark::gui::S(v,cruise) ? "on" : "off"}]}]
     set colors [vmdkit theme colors Fp]
     set S(bar) [canvas $f.bar -height 30 -width 360 -highlightthickness 0 -background [dict get $colors surface]]
     set S(v,where) ""
@@ -290,13 +315,17 @@ proc ::foldpark::gui::RidePart {f} {
     bind $f.bar <Configure> ::foldpark::gui::DrawBar
     bind $f.bar <ButtonPress-1> {::foldpark::gui::SeekAt %x}
     bind $f.bar <B1-Motion> {::foldpark::gui::SeekAt %x}
-    grid $f.board $f.pause $f.restart $f.overview $f.lcamera $f.camera -sticky w -padx 3 -pady 2
+    grid $f.board $f.pause $f.restart $f.overview $f.lcamera $f.camera $f.lscenery $f.scenery -sticky w -padx 3 -pady 2
     grid $f.lspeed -row 1 -column 0 -sticky w -padx 3 -pady 2
     grid $f.speed -row 1 -column 1 -columnspan 3 -sticky ew -padx 3
     grid $f.vspeed -row 1 -column 4 -sticky w -padx 3
-    grid $f.bar -row 2 -column 0 -columnspan 5 -sticky ew -padx 3 -pady {4 2}
-    grid $f.where -row 2 -column 5 -sticky w -padx 3
+    grid $f.cruise -row 1 -column 5 -sticky w -padx 3
+    grid $f.bar -row 2 -column 0 -columnspan 6 -sticky ew -padx 3 -pady {4 2}
+    grid $f.where -row 2 -column 6 -columnspan 2 -sticky w -padx 3
     grid columnconfigure $f 3 -weight 1
+    vmdkit tip add $f.camera "The camera: 1 Cockpit, 2 Chase, 3 Overview; C the next one. H folds the window to this part and back." -prefix Fp
+    vmdkit tip add $f.scenery "The scenery around the ride, as on the website: its shapes, its sky and its fog." -prefix Fp
+    vmdkit tip add $f.cruise "Cruise: the cart at its cruise speed all the way, without gravity, lifts or slowing for bends." -prefix Fp
     vmdkit tip add $f.bar "Where the cart is. Click or drag to move it; the marks are the tour's stops." -prefix Fp
 }
 
@@ -312,6 +341,48 @@ proc ::foldpark::gui::Camera {} {
     dict for {mode label} $CAMERAS { if {$label eq $S(v,camera)} { Do cmd_camera $mode } }
 }
 
+# The scenery menu: the setting labelled so.
+proc ::foldpark::gui::Scenery {} {
+    variable S
+    dict for {name label} [::foldpark::landscape::labels] { if {$label eq $S(v,scenery)} { Do cmd_scenery $name } }
+}
+
+# The scenery's name changed (the menu, the console, its molecule deleted): the menu says it.
+proc ::foldpark::gui::SceneryShown {args} {
+    variable S
+    if {![info exists S(scenery)]} return
+    set label [dict get [::foldpark::landscape::labels] $::foldpark::scenery::Name]
+    if {$S(v,scenery) ne $label} { set S(v,scenery) $label }
+}
+
+# The pillars switched (the box or the console): the box says it.
+proc ::foldpark::gui::PillarsShown {args} {
+    variable S
+    if {![info exists S(pillars)]} return
+    if {$S(v,pillars) != $::foldpark::scene::Pillars} { set S(v,pillars) $::foldpark::scene::Pillars }
+}
+
+# The window folded to its Ride part and status line (H), or back as it was.
+proc ::foldpark::gui::Fold {} {
+    variable S
+    variable w
+    set main [vmdkit window part $w main]
+    if {!$S(v,folded)} {
+        set S(v,tall) [winfo height $w]
+        grid remove $main.track $main.tour $S(card)
+        vmdkit window visible $w toolbar 0
+        set S(v,folded) 1
+        vmdkit window fit $w -size [list [winfo width $w] 0]
+    } else {
+        grid $main.track
+        grid $main.tour
+        vmdkit window visible $w toolbar 1
+        set S(v,folded) 0
+        UpdateCard [::foldpark::guide::state]
+        vmdkit window fit $w -size [list [winfo width $w] $S(v,tall)]
+    }
+}
+
 # The speed slider: steps of 0.05.
 proc ::foldpark::gui::Speed {value} {
     variable S
@@ -321,11 +392,21 @@ proc ::foldpark::gui::Speed {value} {
     catch {::foldpark::player::speed $x}
 }
 
-# Space, R, Esc. Space pauses, goes on (with a tour: rides to the next
-# stop) or boards, whichever control has the keyboard.
+# Space, R, Esc, 1 2 3, C, H. Space pauses, goes on (with a tour: rides to
+# the next stop) or boards, whichever control has the keyboard; 1 2 3 the
+# cockpit, chase and overview cameras, C the next of them, H folds.
 proc ::foldpark::gui::Key {what} {
     variable w
-    if {$what eq "space"} {
+    variable CAMERAS
+    if {$what in [dict keys $CAMERAS]} {
+        Do cmd_camera $what
+    } elseif {$what eq "cycle"} {
+        set order [dict keys $CAMERAS]
+        set at [lsearch -exact $order [dict get [::foldpark::player::status] camera]]
+        Do cmd_camera [lindex $order [expr {($at + 1) % [llength $order]}]]
+    } elseif {$what eq "fold"} {
+        Fold
+    } elseif {$what eq "space"} {
         switch -- [dict get [::foldpark::player::status] state] {
             riding { Do cmd_pause }
             paused {
@@ -447,6 +528,9 @@ proc ::foldpark::gui::Heard {event status} {
             Where $status
             Buttons
         }
+        cruise {
+            if {$S(v,cruise) != [dict get $status cruise]} { set S(v,cruise) [dict get $status cruise] }
+        }
     }
 }
 
@@ -486,7 +570,7 @@ proc ::foldpark::gui::SetBusy {on} {
     variable S
     variable Busy
     set Busy $on
-    foreach k {build mol piece smoothing loops closed spine color} { Able $S($k) [expr {!$on}] }
+    foreach k {build mol piece smoothing loops closed spine pillars color} { Able $S($k) [expr {!$on}] }
     Buttons
 }
 
@@ -572,6 +656,8 @@ proc ::foldpark::gui::UpdateCard {st} {
     } else {
         grid remove $b.jump
     }
+    # (folded: shown again when the window unfolds)
+    if {$S(v,folded)} return
     grid $card
     if {$shown eq ""} { after idle [list ::foldpark::gui::Refit] }
 }
