@@ -104,9 +104,9 @@ in the chase picture above, or hide the structure while you ride.
   TachyonInternal` and the like) show the panorama's average colour, not
   the picture; `render snapshot` shows it.
 - **Borrowed colours.** While a scenery is shown it lends VMD's named
-  colours 17–26 and 28–32 (yellow2 to red3) and the Display colours
-  Background, BackgroundTop and BackgroundBot, and turns depth cueing on as
-  the fog; Off, `foldpark clear` or deleting the `FoldPark scenery`
+  colours 17–26 and 28–32 (yellow2 to violet2, magenta2 to orange3) and
+  the Display colours Background, BackgroundTop and BackgroundBot, and
+  turns depth cueing on as the fog; Off, `foldpark clear` or deleting the `FoldPark scenery`
   molecule put them back as they were. Representations coloured with those
   colours change while it is shown.
 - **Stars and particles** are VMD's one-pixel points; the fog is VMD's
@@ -141,7 +141,9 @@ They end with `ALL GREEN` (the clean Linux with `ci: passed`).
 - **three.js** 0.187 — <https://threejs.org>: MIT License, Copyright (c)
   2010-2026 three.js authors, carried as published in `LICENSE-three.js`.
   `lib/vec.tcl` and `lib/curve.tcl` port the vector, quaternion and curve
-  code FoldPark uses.
+  code FoldPark uses; `lib/landscape.tcl` ports the scenery's shapes
+  (icosahedron, box, grid), quaternions, spherical coordinates and colour
+  conversion.
 - **VMDKit** 1.9.0 — its own licence, in `vendor/vmdkit/LICENSE`.
 - **FoldPark for VMD**'s own code: BSD 3-Clause (`LICENSE`).
 

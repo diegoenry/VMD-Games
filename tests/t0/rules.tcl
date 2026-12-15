@@ -44,8 +44,18 @@ testkit same "the README says it is a port of FoldPark, its site, its source and
 set unnamed {}
 foreach f [concat [list foldpark.tcl] [lmap f [lsort [glob -directory [file join $root lib] *.tcl]] { string range $f [string length $root/] end }]] {
     set head [join [lrange [split [vmdkit files read_text [file join $root $f]] \n] 0 12] \n]
-    if {[file tail $f] in {vec.tcl curve.tcl}} { set want LICENSE-three.js } else { set want LICENSE-FoldPark }
-    if {[string first $want $head] < 0} { lappend unnamed "$f: $want" }
+    # vec and curve are three.js's; landscape is FoldPark's with three.js's
+    # shapes (icosahedron, box, grid), quaternions and colour conversion
+    switch -- [file tail $f] {
+        vec.tcl - curve.tcl { set want {LICENSE-three.js} }
+        landscape.tcl { set want {LICENSE-FoldPark LICENSE-three.js} }
+        default { set want {LICENSE-FoldPark} }
+    }
+    foreach w $want { if {[string first $w $head] < 0} { lappend unnamed "$f: $w" } }
 }
 testkit same "every Tcl file names where it comes from and its licence" $unnamed {}
-testkit done -min 9
+set credit [string range $readme [string first "- **three.js**" $readme] end]
+set credit [string range $credit 0 [string first "\n- **" $credit 2]]
+testkit same "the README's three.js credit names every file that ports three.js" \
+    [lmap f {lib/vec.tcl lib/curve.tcl lib/landscape.tcl} { expr {[string first $f $credit] >= 0} }] {1 1 1}
+testkit done -min 10

@@ -87,6 +87,11 @@ set mats [lsort -unique [lmap id [graphics $sm list] {
 }]]
 testkit same scenery_draws_matte $mats {Diffuse FoldParkFloor}
 testkit near scenery_draws_floor_matte [lindex [material settings FoldParkFloor] 1] 0 1e-6
+# the README names the borrowed colours as VMD names them
+set readme [vmdkit files read_text [file join [file dirname [file dirname [file dirname [file normalize [info script]]]]] README.md]]
+set names [lmap id {17 26 28 32} { lindex [colorinfo colors] $id }]
+set said "([lindex $names 0] to [lindex $names 1], [lindex $names 2] to [lindex $names 3])"
+testkit same scenery_readme_colour_names [expr {[string first $said [string map {"\n  " " "} $readme]] >= 0}] 1
 testkit same scenery_draws_top_kept [molinfo top] $m
 testkit same scenery_draws_views_kept [dict get [vmdkit vmd views [list $m]] $m] $view0
 
@@ -241,4 +246,4 @@ mol delete $m
 
 color change rgb 23 {*}$rgb23
 testkit same scenery_no_bgerror $::bgerrors {}
-testkit done -min 69
+testkit done -min 70

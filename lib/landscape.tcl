@@ -1,6 +1,9 @@
 # FoldPark for VMD, a port of FoldPark (https://contessotolab.org/foldpark/,
 # source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
-# 2026 Foldpark contributors (LICENSE-FoldPark).
+# 2026 Foldpark contributors (LICENSE-FoldPark). The shapes (icosahedron,
+# box, grid), the quaternions, the spherical coordinates and the colour
+# conversion are ported from three.js 0.187 (https://threejs.org): MIT
+# License, Copyright (c) 2010-2026 three.js authors (LICENSE-three.js).
 #
 # foldpark::landscape — the website's scenery in the track's world space
 # (scenery.js, solarEclipse.js, cellularDrift.js and coasterScene.js's
