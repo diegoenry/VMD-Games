@@ -1,0 +1,3 @@
+# What VMDKit's lint (tclsh8.6 vendor/vmdkit/tools/lint.tcl .) finds in
+# RaceTrack that was looked at and is not a problem: a rule, a file pattern
+# and the reason, a line each.
