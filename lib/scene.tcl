@@ -15,12 +15,18 @@ package require vmdkit::vmd
 package require foldpark::vec 0.1
 package require foldpark::track 0.1
 package require foldpark::colors 0.1
+package require foldpark::carts 0.1
 
 namespace eval ::foldpark::scene {
     namespace import ::foldpark::vec::*
     variable HOST FoldPark
     # the track drawn last, its colour mode and its central rail, for recolor
     variable Track ""
+    # the car drawn in each car molecule
+    variable Car {foldpark/cart "" foldpark/cart2 ""}
+    # VMD's materials for the website's finishes (Opaque where a VMD lacks one)
+    variable FINISH_MATERIAL {paint Glossy accent Glossy metal Steel graphite HardPlastic rubber Diffuse
+        headlamp Opaque taillamp Opaque}
     variable Mode ss
     variable Spine 1
     # one rail segment every max(1, M / SEGMENTS) samples
@@ -194,35 +200,105 @@ proc ::foldpark::scene::recolor {mode} {
 # The colour mode of the track drawn.
 proc ::foldpark::scene::mode {} { variable Mode; return $Mode }
 
-# The cart at a cart frame {position right up forward} (Å), in a molecule
-# of its own; "" erases it. Returns the cart molecule's id, or "".
-proc ::foldpark::scene::cart {frame} {
+# The cars (foldpark::carts), each in a molecule of its own: the lead car
+# (FoldPark cart) and the second car (FoldPark car 2), drawn once in their
+# own frames and the website's units, then placed by their molecules' views
+# (place): a tick never draws. Returns the two molecules' ids. The same car
+# again is not redrawn; another car is drawn over in the same molecules.
+proc ::foldpark::scene::cars {name} {
     variable HOST
-    variable Track
-    if {$frame eq ""} {
-        set c [vmdkit vmd owned foldpark/cart -host $HOST]
-        if {$c ne ""} { vmdkit vmd erase cart -mol $c -host $HOST }
-        return $c
+    variable Car
+    ::foldpark::carts::title $name
+    set out {}
+    foreach {key title lead} {foldpark/cart "FoldPark cart" 1 foldpark/cart2 "FoldPark car 2" 0} {
+        set made [expr {[vmdkit vmd owned $key -host $HOST] eq ""}]
+        set c [Molecule $key $title]
+        if {$made || [dict get $Car $key] ne $name || [graphics $c list] eq ""} {
+            vmdkit vmd overlay $c car [CarItems $name $lead] -host $HOST
+            dict set Car $key $name
+            mol off $c
+        }
+        lappend out $c
     }
-    set made [expr {[vmdkit vmd owned foldpark/cart -host $HOST] eq ""}]
-    set c [Molecule foldpark/cart "FoldPark cart"]
-    if {$made && $Track ne ""} { SameView $c [Source $Track] }
-    set p [dict get $frame position]
-    set right [dict get $frame right]
-    set up [dict get $frame up]
-    set forward [dict get $frame forward]
-    set body [addscaled $p $up 0.35]
-    set items [list {color orange} \
-        [list cylinder [F3 [addscaled $body $forward -0.6]] [F3 [addscaled $body $forward 0.6]] radius 0.32 resolution 12 filled yes] \
-        [list sphere [F3 [addscaled $body $forward 0.6]] radius 0.32 resolution 12] \
-        {color silver}]
-    foreach f {0.45 -0.45} {
-        foreach r {0.52 -0.52} {
-            lappend items [list sphere [F3 [addscaled [addscaled $p $forward $f] $right $r]] radius 0.12 resolution 8]
+    return $out
+}
+
+# A car's parts as graphics items: by finish, its colour and material.
+proc ::foldpark::scene::CarItems {name lead} {
+    variable FINISH_MATERIAL
+    set colors [::foldpark::carts::colors $name]
+    set have [material list]
+    set items {}
+    set by [dict create]
+    foreach p [::foldpark::carts::parts $name $lead] { dict lappend by [lindex $p 0] $p }
+    dict for {finish parts} $by {
+        set mat [dict get $FINISH_MATERIAL $finish]
+        if {$mat ni $have} { set mat Opaque }
+        lappend items [list color [dict get $colors $finish]] [list material $mat]
+        foreach p $parts {
+            switch -- [lindex $p 1] {
+                tri {
+                    lassign $p - - vs ns
+                    lappend items [list trinorm {*}[lmap v $vs { F4 $v }] {*}[lmap n $ns { F4 $n }]]
+                }
+                cyl {
+                    lassign $p - - a b r
+                    lappend items [list cylinder [F4 $a] [F4 $b] radius $r resolution 20 filled yes]
+                }
+                sph {
+                    lassign $p - - c r
+                    lappend items [list sphere [F4 $c] radius $r resolution 10]
+                }
+            }
         }
     }
-    vmdkit vmd overlay $c cart $items -host $HOST
-    return $c
+    return $items
+}
+
+proc ::foldpark::scene::F4 {v} { lmap x $v { format %.4f $x } }
+
+# seat_car: a car (lead or second) placed at a frame {position right up forward} (Å),
+# size Å to the website's unit, as seen in the source molecule's view: the
+# source's matrices composed with the frame (VMD keeps only a center
+# matrix's translation, so the turn goes into the rotate matrix: rotate
+# R·Rc, scale S·size, center the frame's point brought into the car's
+# frame). Shows the car.
+proc ::foldpark::scene::seat_car {which frame size} {
+    variable HOST
+    variable Track
+    if {$which eq "lead"} { set key foldpark/cart } else { set key foldpark/cart2 }
+    set c [vmdkit vmd owned $key -host $HOST]
+    if {$c eq ""} return
+    set src [Source $Track]
+    if {$src eq "" || $src ni [molinfo list]} { set src $c }
+    lassign [lindex [dict values [vmdkit vmd views [list $src]]] 0] C R S G
+    set right [dict get $frame right]
+    set up [dict get $frame up]
+    set back [mul [dict get $frame forward] -1]
+    set q [add [dict get $frame position] [lmap row [lrange $C 0 2] { lindex $row 3 }]]
+    set t [lmap axis [list $right $up $back] { expr {[dot $axis $q] / $size} }]
+    set center [list [list 1 0 0 [lindex $t 0]] [list 0 1 0 [lindex $t 1]] [list 0 0 1 [lindex $t 2]] {0 0 0 1}]
+    # rows of R·Rc: row i of R dotted with column j of Rc (Rc's columns are right, up, back)
+    set rotate {}
+    foreach row [lrange $R 0 2] {
+        set r3 [lrange $row 0 2]
+        lappend rotate [list [dot $r3 $right] [dot $r3 $up] [dot $r3 $back] 0]
+    }
+    lappend rotate {0 0 0 1}
+    set k [expr {[lindex $S 0 0] * $size}]
+    set scale [list [list $k 0 0 0] [list 0 $k 0 0] [list 0 0 $k 0] {0 0 0 1}]
+    set_views [dict create $c [list $center $rotate $scale $G]]
+    mol on $c
+}
+
+# The cars hidden (their graphics kept): both, or lead or second.
+proc ::foldpark::scene::hide {{which ""}} {
+    variable HOST
+    set keys [dict get {"" {foldpark/cart foldpark/cart2} lead foldpark/cart second foldpark/cart2} $which]
+    foreach key $keys {
+        set c [vmdkit vmd owned $key -host $HOST]
+        if {$c ne ""} { mol off $c }
+    }
 }
 
 # A line between two points (Å) in the track's molecule, a sphere at each:

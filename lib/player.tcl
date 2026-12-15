@@ -38,6 +38,11 @@ namespace eval ::foldpark::player {
     variable Camera cockpit
     variable Speed 0.65
     variable Cruise 0
+    # the website's car (foldpark::carts), and its size beside the rails:
+    # the plugin's rails are the website's exporter's (half gauge 0.52 Å for
+    # its 0.48), so outside the cockpit the cars are at that size
+    variable Car comet
+    variable CAR_RAILS [expr {0.52 / 0.48}]
     # how far the scenery reaches from the park's centre (Å): the ride's far clip reaches it
     variable Reach 0.0
     # what boarding changed, to put back: {views … projection … nearclip … farclip …}
@@ -204,7 +209,7 @@ proc ::foldpark::player::overview {} {
     variable Chase
     Stop
     if {$Saved ne ""} {
-        ::foldpark::scene::cart ""
+        ::foldpark::scene::hide
         SavedDisplay
         set Saved ""
         set Chase ""
@@ -338,7 +343,53 @@ proc ::foldpark::player::status {} {
         }
     }
     variable PrevU
-    dict create state $State u $u prevU $PrevU v $v camera $Camera speed $Speed cruise $Cruise resIdx $resIdx label $label
+    variable Car
+    dict create state $State u $u prevU $PrevU v $v camera $Camera speed $Speed cruise $Cruise resIdx $resIdx label $label \
+        cart $Car
+}
+
+# The car (comet, pulse, nova, skylark or orbit); with a name, that car from
+# now on, shown at once when riding. Returns the car.
+proc ::foldpark::player::car {{name ""}} {
+    variable Car
+    variable Saved
+    if {$name eq ""} { return $Car }
+    ::foldpark::carts::title $name
+    set Car $name
+    if {$Saved ne ""} {
+        Apply 0
+        Tell state
+    }
+    return $Car
+}
+
+# Both cars where the ride is: in the cockpit at the world's size (the seat
+# where the website's camera sits), else at the rails' size; the second car
+# the website's 2.85 behind at that size, hidden on an open track until the
+# lead car has left it room (u > 0.8·du).
+proc ::foldpark::player::Cars {u size} {
+    variable Track
+    variable Car
+    variable CAR_RAILS
+    set world $::foldpark::track::WORLD_SCALE
+    set gap $::foldpark::ride::TRAIL
+    if {$size eq "world"} {
+        set f [expr {1.0 / $world}]
+    } else {
+        set f $CAR_RAILS
+        set gap [expr {$gap * $CAR_RAILS * $world}]
+    }
+    ::foldpark::scene::cars $Car
+    ::foldpark::scene::seat_car lead [::foldpark::ride::cart_frame $Track $u] $f
+    set du [expr {$gap / max(10.0, [dict get $Track totalLength])}]
+    set closed [dict get $Track closeLoop]
+    if {!$closed && $u <= 0.8 * $du} {
+        ::foldpark::scene::hide second
+        return
+    }
+    set ut [expr {$u - $du}]
+    if {$closed} { set ut [expr {$ut - floor($ut)}] } else { set ut [expr {max(0.0, $ut)}] }
+    ::foldpark::scene::seat_car second [::foldpark::ride::cart_frame $Track $ut] $f
 }
 
 # The track being ridden, "" when none.
@@ -423,16 +474,16 @@ proc ::foldpark::player::Apply {dt} {
     set u [dict get $Phys u]
     switch -- $Camera {
         cockpit {
-            ::foldpark::scene::cart ""
             View [::foldpark::ride::cockpit_pose $Track $Frames $u]
+            Cars $u world
         }
         chase {
             set Chase [::foldpark::ride::chase_pose $Track $Frames $u $Chase $dt]
-            ::foldpark::scene::cart [::foldpark::ride::cart_frame $Track $u]
             View $Chase
+            Cars $u rails
         }
         overview {
-            ::foldpark::scene::cart [::foldpark::ride::cart_frame $Track $u]
+            Cars $u rails
         }
     }
     display update

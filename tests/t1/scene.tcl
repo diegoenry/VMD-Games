@@ -106,16 +106,53 @@ testkit same scene_pillars_off [${S}::pillars 0] 0
 testkit same scene_pillars_off_as_before [drawn $t] $plain
 testkit err scene_pillars_refused {${S}::pillars maybe} *maybe* {FOLDPARK VALUE*}
 
-# the cart, in a molecule of its own; the pair line in the track's
+# the cars, each in a molecule of its own: drawn once, placed by their
+# views (a car point lands where the track frame puts it), hidden, redrawn
+# only for another car; the pair line in the track's
 set frames [::foldpark::ride::seat_frames $track]
-set cart ""
-sandbox check scene_cart_adds_its_molecule { set cart [${S}::cart [::foldpark::ride::cart_frame $track 0.25]] } -changes {molecules}
-testkit same scene_cart_name [lindex [molinfo $cart get name] 0] "FoldPark cart"
-testkit same scene_cart_shapes [list [kinds $cart cylinder] [kinds $cart sphere]] {1 5}
-${S}::cart [::foldpark::ride::cart_frame $track 0.30]
-testkit same scene_cart_redrawn [list [kinds $cart cylinder] [kinds $cart sphere]] {1 5}
-${S}::cart ""
-testkit same scene_cart_erased [drawn $cart] ""
+set made ""
+sandbox check scene_cars_add_their_molecules { set made [${S}::cars comet] } -changes {molecules}
+lassign $made cart cart2
+testkit same scene_cars_names [lmap c $made { lindex [molinfo $c get name] 0 }] {{FoldPark cart} {FoldPark car 2}}
+set g0 [graphics $cart list]
+testkit check scene_cars_drawn {[llength $g0] > 1000 && [llength [graphics $cart2 list]] > 1000}
+testkit same scene_cars_same_car_kept [${S}::cars comet] $made
+testkit same scene_cars_same_car_not_redrawn [graphics $cart list] $g0
+set colours {}
+foreach id $g0 {
+    set d [graphics $cart info $id]
+    if {[lindex $d 0] eq "color"} { lappend colours [lindex [colorinfo colors] [lindex $d 1]] }
+}
+testkit same scene_cars_colours [lsort -unique $colours] [lsort -unique [dict values [::foldpark::carts::colors comet]]]
+# (4×4 row matrices) the view's transform of a point
+proc xform {view p} {
+    lassign $view c r s g
+    set v [concat $p 1]
+    foreach m [list $c $s $r $g] {
+        set v [lmap row $m { expr {[lindex $row 0] * [lindex $v 0] + [lindex $row 1] * [lindex $v 1] + [lindex $row 2] * [lindex $v 2] + [lindex $row 3] * [lindex $v 3]} }]
+    }
+    lrange $v 0 2
+}
+foreach {u size} {0.25 0.6 0.30 0.3} {
+    set fr [::foldpark::ride::cart_frame $track $u]
+    ${S}::seat_car lead $fr $size
+    set local {0.3 0.5 -1.0}
+    set world [dict get $fr position]
+    foreach x $local axis [list [dict get $fr right] [dict get $fr up] [::foldpark::vec::mul [dict get $fr forward] -1]] {
+        set world [::foldpark::vec::addscaled $world $axis [expr {$x * $size}]]
+    }
+    set src [lindex [dict values [vmdkit vmd views [list $m]]] 0]
+    set car [lindex [dict values [vmdkit vmd views [list $cart]]] 0]
+    testkit near scene_cars_placed_$u [::foldpark::vec::dist [xform $car $local] [xform $src $world]] 0 1e-4
+}
+testkit same scene_cars_placing_not_redrawn [graphics $cart list] $g0
+testkit same scene_cars_placed_shown [molinfo $cart get drawn] 1
+${S}::hide
+testkit same scene_cars_hidden [lmap c $made { molinfo $c get drawn }] {0 0}
+testkit same scene_cars_hidden_kept [graphics $cart list] $g0
+${S}::cars pulse
+testkit check scene_cars_other_car_redrawn {[graphics $cart list] ne $g0}
+testkit same scene_cars_other_car_same_molecules [${S}::cars pulse] $made
 set before [kinds $t sphere]
 ${S}::pair {0 0 0} {5 0 0}
 testkit same scene_pair_drawn [list [expr {[kinds $t sphere] - $before}]] {2}
@@ -125,9 +162,11 @@ testkit same scene_top_still [molinfo top] $m
 
 mol delete $t
 mol delete $cart
+mol delete $cart2
 sandbox check scene_clear_leaves_vmd_as_found {
     ${S}::draw_track $track -color hydro
-    ${S}::cart [::foldpark::ride::cart_frame $track 0.5]
+    ${S}::cars nova
+    ${S}::seat_car lead [::foldpark::ride::cart_frame $track 0.5] 0.6
     ${S}::pair {0 0 0} {1 1 1}
     ${S}::clear
 }

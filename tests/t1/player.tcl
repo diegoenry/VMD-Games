@@ -20,7 +20,18 @@ set ::bgerrors {}
 interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
 
 proc display_state {} { list [display get projection] [display get nearclip] [display get farclip] }
-proc views_all {} { vmdkit vmd views [molinfo list] }
+# the views of every molecule but FoldPark's two cars (placed by their own views)
+proc views_all {} {
+    set cars [list [vmdkit vmd owned foldpark/cart -host FoldPark] [vmdkit vmd owned foldpark/cart2 -host FoldPark]]
+    vmdkit vmd views [lmap x [molinfo list] { if {$x in $cars} continue; set x }]
+}
+# FoldPark's cars deleted (the sections below start without them)
+proc cars_gone {} {
+    foreach key {foldpark/cart foldpark/cart2} {
+        set c [vmdkit vmd owned $key -host FoldPark]
+        if {$c ne ""} { mol delete $c }
+    }
+}
 proc wait_idle {} { after 150 {set ::waited 1}; vwait ::waited }
 # The rotation's first three rows, their first three numbers.
 proc rows {m} { lmap r [lrange [lindex [molinfo $m get rotate_matrix] 0] 0 2] { lrange $r 0 2 } }
@@ -53,7 +64,13 @@ sandbox check player_board_then_overview_leaves_vmd_as_found {
     set want [pose_rows [::foldpark::ride::cockpit_pose $track $frames [dict get $st u]]]
     set during [display_state]
     ${P}::overview
-}
+    wait_idle
+} -changes {molecules}
+# (the cockpit's lead car: its two molecules, hidden, are all it leaves)
+testkit same player_board_leaves_hidden_cars [lmap key {foldpark/cart foldpark/cart2} {
+    molinfo [vmdkit vmd owned $key -host FoldPark] get drawn
+}] {0 0}
+cars_gone
 testkit same player_board_riding [dict get $st state] riding
 testkit near player_board_sets_view [::foldpark::vec::dist [join $rot] [join $want]] 0 1e-4
 testkit same player_board_display [lindex $during 0] Perspective
@@ -85,20 +102,27 @@ testkit near player_seek_u [dict get $st u] 0.5 1e-12
 testkit near player_seek_view [::foldpark::vec::dist [join [rows $m]] [join [pose_rows [::foldpark::ride::cockpit_pose $track $frames 0.5]]]] 0 1e-4
 testkit check player_seek_label {[dict get $st label] ne "" && [string is integer -strict [dict get $st resIdx]]}
 
-# the chase camera draws the cart; overview erases it
+# the chase camera shows the cars (drawn once, placed each tick); overview hides them
 ${P}::camera chase
 ${P}::resume
 foreach k {1 2 3} { ${P}::tick 0.05 }
 set cart [vmdkit vmd owned foldpark/cart -host FoldPark]
-testkit check player_chase_draws_cart {$cart ne "" && [llength [graphics $cart list]] > 0}
+set cart2 [vmdkit vmd owned foldpark/cart2 -host FoldPark]
+testkit check player_chase_draws_cart {$cart ne "" && [llength [graphics $cart list]] > 0 && [molinfo $cart get drawn]}
+set g0 [graphics $cart list]
+foreach k {1 2 3} { ${P}::tick 0.05 }
+testkit same player_ticks_do_not_redraw [graphics $cart list] $g0
+testkit same player_car_default [${P}::car] comet
+testkit same player_status_car [dict get [${P}::status] cart] comet
 ${P}::speed 2.0
 testkit same player_speed_set [dict get [${P}::status] speed] 2.0
 ${P}::overview
-testkit same player_chase_overview_erases_cart [graphics $cart list] ""
-testkit same player_chase_overview_views [views_all] [dict merge $views0 [dict create $cart [dict get [views_all] $cart]]]
+testkit same player_chase_overview_hides_cars [list [molinfo $cart get drawn] [molinfo $cart2 get drawn]] {0 0}
+testkit same player_chase_overview_views [views_all] $views0
 ${P}::camera cockpit
 ${P}::speed 0.65
 mol delete $cart
+mol delete $cart2
 
 # an open track stops at its end
 set open [::foldpark::track::build [::foldpark::chain::structure_of $m] A -closed 0]
@@ -141,8 +165,9 @@ ${P}::overview
 ${P}::camera cockpit
 testkit same player_board_overview_display $during $disp0
 testkit same player_board_overview_view $viewDuring [dict get $views0 $m]
-# (the cart it drew: gone, as after the chase section)
+# (the cars it drew: gone, as after the chase section)
 mol delete [vmdkit vmd owned foldpark/cart -host FoldPark]
+mol delete [vmdkit vmd owned foldpark/cart2 -host FoldPark]
 
 # the track rebuilt mid-ride: the ride stops, overview gives the view from before it
 ${P}::load_track $track $m
@@ -156,10 +181,12 @@ sandbox check player_rebuild_while_riding_graphics_only {
     ${P}::load_track $again $m
     set stateAfterLoad [dict get [${P}::status] state]
     ${P}::overview
-} -changes {graphics}
+    wait_idle
+} -changes {graphics molecules}
 testkit same player_rebuild_while_riding_state $stateAfterLoad built
 testkit same player_rebuild_while_riding [views_all] $views0
 testkit same player_rebuild_while_riding_display [display_state] $disp0
+cars_gone
 
 # the source deleted mid-ride
 ${P}::unload_track

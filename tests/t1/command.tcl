@@ -18,6 +18,8 @@ sandbox check build_1ubq_end_to_end {
     for {set k 0} {$k < 30} {incr k} { ::foldpark::player::tick 0.05 }
     set riding [dict get [foldpark status] state]
     foldpark overview
+    # (the cars' molecules made: VMD's news of them told at idle)
+    after 150 {set ::waited 1}; vwait ::waited
 } -changes {molecules traces}
 # (the track still built, FoldPark hears VMD's molecules: deleting one ends the ride)
 testkit same build_1ubq_riding $riding riding
@@ -87,5 +89,35 @@ foldpark scenery night
 testkit same command_status_scenery [lmap k {scenery sky} { dict get [foldpark status] $k }] {night flat}
 foldpark scenery off
 foldpark clear
+
+# cart: comet at first; chosen, asked, in the status; an unknown one refused
+testkit same command_cart_default [foldpark cart] comet
+testkit same command_cart_orbit [foldpark cart orbit] orbit
+testkit same command_cart_query [foldpark cart] orbit
+testkit same command_cart_status [dict get [foldpark status] cart] orbit
+testkit err command_cart_refused {foldpark cart bike} *bike* {FOLDPARK VALUE*}
+# riding an open track: the second car waits at the start, then follows;
+# another car mid-ride is drawn at once; a rebuild keeps the car; clear
+# takes both car molecules and keeps the choice
+foldpark build -mol $m -closed 0
+foldpark camera chase
+foldpark ride
+::foldpark::player::tick 0.03
+set lead [vmdkit vmd owned foldpark/cart -host FoldPark]
+set second [vmdkit vmd owned foldpark/cart2 -host FoldPark]
+testkit same command_cart_second_waits [list [molinfo $lead get drawn] [molinfo $second get drawn]] {1 0}
+foldpark seek 0.5
+testkit same command_cart_second_follows [molinfo $second get drawn] 1
+set g [graphics $lead list]
+foldpark cart nova
+testkit check command_cart_changed_midride {[graphics $lead list] ne $g && [molinfo $lead get drawn]}
+foldpark build -mol $m
+testkit same command_cart_kept_across_builds [foldpark cart] nova
+foldpark overview
+foldpark clear
+testkit same command_cart_clear_removes [vmdkit vmd owned_all -host FoldPark] ""
+testkit same command_cart_kept_after_clear [foldpark cart] nova
+foldpark cart comet
+foldpark camera cockpit
 mol delete $m
-testkit done -min 31
+testkit done -min 42

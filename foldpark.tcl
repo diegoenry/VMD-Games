@@ -27,7 +27,7 @@ namespace eval ::foldpark {
     # (subcommands go to cmd_<name>: pause and seek would be named like
     # VMD's and Tcl's commands, T-NS2)
     variable SUBCOMMANDS {build pieces ride pause resume restart overview seek speed cruise camera color scenery
-        pillars tour contacts clear status gui version}
+        cart pillars tour contacts clear status gui version}
     variable BUILD [vmdkit spec parse {
         name build
         title "Build a ride"
@@ -170,6 +170,12 @@ proc ::foldpark::cmd_cruise {{on ""}} {
 proc ::foldpark::cmd_scenery {{name ""}} {
     if {$name eq ""} { return [::foldpark::scenery::shown] }
     ::foldpark::scenery::show $name
+}
+
+# The website's car: comet (at first), pulse, nova, skylark or orbit, kept
+# across builds; with no name, the car.
+proc ::foldpark::cmd_cart {{name ""}} {
+    ::foldpark::player::car $name
 }
 
 # The website's support columns under the track: on or off (at first);

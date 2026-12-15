@@ -117,6 +117,21 @@ lends VMD's named colours 17–26 and 28–32 and adds the material
 deleted put back the colours, the background, the depth cueing and the
 material as they were. With no name, the one chosen.
 
+## `foldpark cart ?name?`
+
+The website's car: `comet` (Comet, at first), `pulse` (Pulse), `nova`
+(Nova), `skylark` (Skylark) or `orbit` (Orbit), built from the website's
+own shapes, with its second car behind it. The cars are drawn once, each in
+a molecule of its own (`FoldPark cart`, `FoldPark car 2`), and moved by
+their views as the ride goes. In the cockpit the lead car is at the
+world's size, so the seat, the nose and the lap bar are where the
+website's camera sees them; in the other cameras both cars are at the
+rails' size. On a track that does not return to the start the second car
+waits there until the first has left it room. Colours are VMD's nearest
+named colours (never the ids the scenery lends). Kept across builds and
+`foldpark clear`; another car mid-ride is shown at once. With no name, the
+car.
+
 ## `foldpark pillars ?on|off?`
 
 The website's support columns under the track: a gray column from the
@@ -145,7 +160,7 @@ the scenery is set to `off`.
 ## `foldpark status`
 
 Where the ride is: `{state idle|built|riding|paused u … prevU … v …
-camera … speed … cruise 0|1 resIdx … label … color … pillars 0|1 scenery …
+camera … speed … cruise 0|1 resIdx … label … cart … color … pillars 0|1 scenery …
 sky panorama|gradient|flat| tour {active index count partner target stop}}`.
 
 ## `foldpark gui`
