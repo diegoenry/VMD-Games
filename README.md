@@ -134,8 +134,8 @@ They end with `ALL GREEN` (the clean Linux with `ci: passed`).
   Foldpark contributors, carried as published in `LICENSE-FoldPark`. This
   plugin ports its code to Tcl: the track (control points, curve, helix
   loops, banking, the scenic return), the ride's physics and cameras, the
-  colour modes, the contact map, the guided tour and its texts, and the
-  scenery. The panoramas in `scenery/` are FoldPark's
+  colour modes, the contact map, the guided tour and its texts, the
+  scenery and the cars. The panoramas in `scenery/` are FoldPark's
   `public/scenery/*-panorama.webp`, converted to JPEG by
   `tools/panoramas.py`.
 - **three.js** 0.187 — <https://threejs.org>: MIT License, Copyright (c)
@@ -143,7 +143,8 @@ They end with `ALL GREEN` (the clean Linux with `ci: passed`).
   `lib/vec.tcl` and `lib/curve.tcl` port the vector, quaternion and curve
   code FoldPark uses; `lib/landscape.tcl` ports the scenery's shapes
   (icosahedron, box, grid), quaternions, spherical coordinates and colour
-  conversion.
+  conversion; `lib/carts.tcl` ports the rounded box, box, sphere and torus
+  the cars are built from.
 - **VMDKit** 1.9.0 — its own licence, in `vendor/vmdkit/LICENSE`.
 - **FoldPark for VMD**'s own code: BSD 3-Clause (`LICENSE`).
 

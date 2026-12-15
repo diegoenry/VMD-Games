@@ -12,6 +12,7 @@ package ifneeded foldpark::ride       0.1.0 [list source -encoding utf-8 [file j
 package ifneeded foldpark::chain      0.1.0 [list source -encoding utf-8 [file join $dir lib chain.tcl]]
 package ifneeded foldpark::colors     0.1.0 [list source -encoding utf-8 [file join $dir lib colors.tcl]]
 package ifneeded foldpark::landscape  0.1.0 [list source -encoding utf-8 [file join $dir lib landscape.tcl]]
+package ifneeded foldpark::carts      0.1.0 [list source -encoding utf-8 [file join $dir lib carts.tcl]]
 package ifneeded foldpark::scene      0.1.0 [list source -encoding utf-8 [file join $dir lib scene.tcl]]
 package ifneeded foldpark::scenery    0.1.0 [list source -encoding utf-8 [file join $dir lib scenery.tcl]]
 package ifneeded foldpark::player     0.1.0 [list source -encoding utf-8 [file join $dir lib player.tcl]]

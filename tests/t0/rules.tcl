@@ -48,7 +48,7 @@ foreach f [concat [list foldpark.tcl] [lmap f [lsort [glob -directory [file join
     # shapes (icosahedron, box, grid), quaternions and colour conversion
     switch -- [file tail $f] {
         vec.tcl - curve.tcl { set want {LICENSE-three.js} }
-        landscape.tcl { set want {LICENSE-FoldPark LICENSE-three.js} }
+        landscape.tcl - carts.tcl { set want {LICENSE-FoldPark LICENSE-three.js} }
         default { set want {LICENSE-FoldPark} }
     }
     foreach w $want { if {[string first $w $head] < 0} { lappend unnamed "$f: $w" } }
@@ -57,5 +57,5 @@ testkit same "every Tcl file names where it comes from and its licence" $unnamed
 set credit [string range $readme [string first "- **three.js**" $readme] end]
 set credit [string range $credit 0 [string first "\n- **" $credit 2]]
 testkit same "the README's three.js credit names every file that ports three.js" \
-    [lmap f {lib/vec.tcl lib/curve.tcl lib/landscape.tcl} { expr {[string first $f $credit] >= 0} }] {1 1 1}
+    [lmap f {lib/vec.tcl lib/curve.tcl lib/landscape.tcl lib/carts.tcl} { expr {[string first $f $credit] >= 0} }] {1 1 1 1}
 testkit done -min 10
