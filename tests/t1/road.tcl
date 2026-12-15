@@ -22,7 +22,10 @@ sandbox check "road_build_one_molecule: only the road molecule is new" {
     set road [racetrack build -mol $ubq]
 } -changes {molecules traces}
 # (RaceTrack hears VMD's molecules once a stage is built: deleting the source ends it)
-testkit same "road_build_one_molecule: RaceTrack's own" [owned] [list racetrack/road $road]
+# (1UBQ's B-factors give it flexible stretches: they are drawn in two
+# molecules of their own, at rest and swaying)
+testkit same "road_build_one_molecule: RaceTrack's own" [dict keys [owned]] {racetrack/road racetrack/flex racetrack/sway}
+testkit same "road_build_one_molecule: the road's" [dict get [owned] racetrack/road] $road
 testkit same "road_build_one_molecule: named for the chain" [lindex [molinfo $road get name] 0] "RaceTrack road $ubq:chain A"
 testkit same "road_build_one_molecule: the top molecule kept" [molinfo top] $ubq
 testkit same "road_build_one_molecule: the views kept" [vmdkit vmd views [list $ubq $other]] $views
@@ -59,16 +62,29 @@ racetrack build -mol $flexy
 testkit same "road_flex: the B-factor read" [dict get [racetrack::stage_built] flex] bfactor
 testkit check "road_flex: a flexible stretch" {[llength [dict get [racetrack::stage_built] stretches]] >= 1}
 set r [::racetrack::road::road_mol]
-set nflex 0
-foreach d [vmdkit vmd drawn -host RaceTrack] { if {[string match flex* [lindex $d 0]]} { incr nflex [lindex $d 2] } }
+set rest [dict get [owned] racetrack/flex]
+set live [dict get [owned] racetrack/sway]
+set nflex [llength [ids $rest]]
+testkit same "road_redraw_flex_only: at the build, every stretch at rest" [llength [ids $live]] 0
 set before [ids $r]
 set st [racetrack::stage_built]
-::racetrack::road::redraw_flex [::racetrack::features::sway [dict get $st stage] [dict get $st f] 0.7]
-set after [ids $r]
-set gone [lmap i $before { if {$i in $after} continue; set i }]
-set came [lmap i $after { if {$i in $before} continue; set i }]
-testkit same "road_redraw_flex_only: only the stretches' objects replaced" [list [llength $gone] [llength $came]] [list $nflex $nflex]
+set sw [::racetrack::features::sway [dict get $st stage] [dict get $st f] 0.7]
+::racetrack::road::redraw_flex $sw
+testkit same "road_redraw_flex_only: the road untouched" [ids $r] $before
+testkit same "road_redraw_flex_only: with no place, every stretch swaying" [list [llength [ids $rest]] [llength [ids $live]]] [list 1 $nflex]
 testkit check "road_redraw_flex_only: some" {$nflex > 10}
+# near the car only: the others at rest, every stretch drawn once
+set ranges [dict get $::racetrack::road::Drawn ranges]
+set first [lindex [dict get $ranges 0] 0]
+set ks [::racetrack::road::near $first]
+testkit check "road_near: the stretch under the car" {0 in $ks}
+testkit check "road_near: not one 2 km ahead" {[llength [::racetrack::road::near [expr {$first + 2000}]]] == 0 || [::racetrack::road::near [expr {$first + 2000}]] ne $ks}
+::racetrack::road::redraw_flex $sw $first
+set n1 [list [llength [ids $rest]] [llength [ids $live]]]
+testkit same "road_near: every stretch drawn once, at rest or swaying" [expr {[lindex $n1 0] - 1 + [lindex $n1 1]}] $nflex
+set before [ids $rest]
+::racetrack::road::redraw_flex $sw [expr {$first + 0.5}]
+testkit same "road_near: the same stretches near, the ones at rest not redrawn" [ids $rest] $before
 # the swaying stretch drawn from its kept edges: every corner where the
 # full computation puts it
 set D $::racetrack::road::Drawn

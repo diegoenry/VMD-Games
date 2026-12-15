@@ -82,13 +82,19 @@ $s delete
 testkit check "drive_sway_ticks: a stretch" {[llength [dict get [racetrack::stage_built] stretches]] >= 1}
 racetrack drive
 set r [::racetrack::road::road_mol]
-set nflex 0
-foreach d [vmdkit vmd drawn -host RaceTrack] { if {[string match flex* [lindex $d 0]] && [lindex $d 1] == $r} { incr nflex [lindex $d 2] } }
-set before [graphics $r list]
+set live [vmdkit vmd owned racetrack/sway -host RaceTrack]
+set road_before [graphics $r list]
 steps 1
-set after [graphics $r list]
-set gone [lmap i $before { if {$i in $after} continue; set i }]
-testkit same "drive_sway_ticks: a tick replaces the stretches' objects only" [llength $gone] $nflex
+# (the ids come back the same in a molecule emptied and drawn again: what they are tells)
+proc shapes {m} { lmap i [graphics $m list] { graphics $m info $i } }
+set before [shapes $live]
+steps 1
+set after [shapes $live]
+set moved 0
+foreach x $before y $after { if {$x ne $y} { incr moved } }
+testkit check "drive_sway_ticks: the stretch near the car sways" {[llength $before] > 10}
+testkit check "drive_sway_ticks: a tick moves the swaying triangles" {$moved > [llength $before] / 2}
+testkit same "drive_sway_ticks: the road untouched" [graphics $r list] $road_before
 racetrack stop
 
 # the source deleted mid-drive

@@ -50,7 +50,12 @@ or is another amino acid, is refused before anything is drawn
 (`{RACETRACK VALUE}`: `A48R: residue 48 is LYS (K), not A`).
 
 The road is drawn in a molecule of RaceTrack's own (`RaceTrack road
-<molecule>:<chain>`), reused when you build again. RaceTrack's own
+<molecule>:<chain>`), reused when you build again; flexible stretches, when
+there are any, in two more (`RaceTrack flex …` at rest, `RaceTrack sway …`
+the stretches near the car, swaying). Mutations may name MD residue names
+by their amino acid (HSD, HIE, … are H; MSE is M). A residue with an
+insertion code cannot be named: the first residue with that number is
+taken. RaceTrack's own
 molecules are refused as a source, as is a molecule with no coordinates yet
 and a chain of fewer than 8 residues.
 

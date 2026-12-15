@@ -40,6 +40,8 @@ namespace eval ::racetrack::drive {
     variable Camera chase
     variable Held {}
     variable Clock 0.0           ;# s driven, for the sway
+    variable Samples [dict create] ;# the flexible stretches' samples, stretch k → {{i r x} …}
+    variable Now {}              ;# the sway this tick: sample → m (the stretches near the car)
     variable Saved ""
     variable Chase ""
     variable After ""
@@ -56,12 +58,28 @@ namespace eval ::racetrack::drive {
 # Take a stage built (racetrack's State). A drive going on stops first.
 proc ::racetrack::drive::take {built} {
     variable Stage
+    variable Now
+    variable Samples
     variable Runs
     variable Best
     variable Listening
     variable Clock
     stop
     set Stage $built
+    set Now {}
+    # the flexible stretches' samples, stretch by stretch ({i r x}, as features::StretchSamples)
+    set Samples [dict create]
+    set k 0
+    set of [dict create]
+    foreach st [dict get $built stretches] {
+        lassign $st a b
+        for {set r $a} {$r <= $b} {incr r} { dict set of $r $k }
+        incr k
+    }
+    foreach q [::racetrack::features::StretchSamples [dict get $built stage] [dict get $built f]] {
+        set r [lindex $q 1]
+        if {[dict exists $of $r]} { dict lappend Samples [dict get $of $r] $q }
+    }
     set Runs {}
     set Best ""
     set Clock 0.0
@@ -191,6 +209,7 @@ proc ::racetrack::drive::reset {} {
 # One tick of dt s: the car, the sway, the gates, the camera.
 proc ::racetrack::drive::step {dt} {
     variable Stage
+    variable Now
     variable Car
     variable State
     variable Clock
@@ -210,18 +229,25 @@ proc ::racetrack::drive::step {dt} {
         }
     }
     if {[llength [dict get $Stage stretches]]} {
-        ::racetrack::road::redraw_flex [Sway]
+        # (the sway of the stretches near the car only, once a tick)
+        set s [dict get $Car s]
+        set Now [Sway [::racetrack::road::near $s]]
+        ::racetrack::road::redraw_flex $Now $s
     }
     Apply $dt
     Tell tick
     return ""
 }
 
-# The sway now: a dict sample → m.
-proc ::racetrack::drive::Sway {} {
+# The sway now of stretches ks (as racetrack::road::near gives them): a dict sample → m.
+proc ::racetrack::drive::Sway {ks} {
     variable Stage
     variable Clock
-    ::racetrack::features::sway [dict get $Stage stage] [dict get $Stage f] $Clock [dict get $Stage disp]
+    variable Samples
+    set samples {}
+    foreach k $ks { if {[dict exists $Samples $k]} { lappend samples {*}[dict get $Samples $k] } }
+    if {![llength $samples]} { return {} }
+    ::racetrack::features::sway [dict get $Stage stage] [dict get $Stage f] $Clock [dict get $Stage disp] $samples
 }
 
 # The grip left at s (the physics' callback).
@@ -291,6 +317,7 @@ proc ::racetrack::drive::View {pose} {
 # The car's frame: {position right up forward} in Å and unit vectors.
 proc ::racetrack::drive::Frame {} {
     variable Stage
+    variable Now
     variable Car
     set st [dict get $Stage stage]
     set pl [dict get $Stage placement]
@@ -301,7 +328,7 @@ proc ::racetrack::drive::Frame {} {
     set d [dict get $Car d]
     set z [dict get $Car z]
     if {![dict get $Car air] && [llength [dict get $Stage stretches]]} {
-        set sw [Sway]
+        set sw $Now
         set i [::racetrack::stage::Sample $st $s]
         if {[dict exists $sw $i]} { set z [expr {$z + [dict get $sw $i]}] }
     }

@@ -27,6 +27,10 @@ namespace eval ::racetrack::road {
     variable GATE_HALF 1.3
     variable GATE_H 3.0
     variable GROUND_PAD 60.0
+    # m: the flexible stretches redrawn swaying, behind and ahead of the car
+    # (the chase camera sees about 550 m ahead; the far ones barely move)
+    variable NEAR_BEHIND 40.0
+    variable NEAR_AHEAD 400.0
     variable GATE_COLORS {open white through green missed red}
     # (FoldPark's scene.tcl FINISH_MATERIAL)
     variable FINISH_MATERIAL {paint Glossy accent Glossy metal Steel graphite HardPlastic rubber Diffuse
@@ -188,28 +192,86 @@ proc ::racetrack::road::paint {st pl label src opts} {
         vmdkit vmd overlay $r gate$k [GateItems $st $pl $g] -host $HOST
         incr k
     }
+    # the flexible stretches: at rest in a molecule of their own, those near
+    # the car swaying in another (redraw_flex)
     set bases [dict create]
+    set ranges [dict create]
     dict for {k idx} $flex {
         dict set bases $k [FlexBase $st $pl $idx $mode $f $residues]
-        vmdkit vmd overlay $r flex$k [FlexItems [dict get $bases $k] $pl {}] -host $HOST
+        dict set ranges $k [list [tcl::mathfunc::min {*}$idx] [expr {[tcl::mathfunc::max {*}$idx] + 1}]]
     }
-    set Drawn [dict create stage $st placement $pl mode $mode f $f residues $residues flex $flex bases $bases mol $r]
+    set rest ""; set live ""
+    if {[dict size $flex]} {
+        set rest [Molecule racetrack/flex "RaceTrack flex $label"]
+        set live [Molecule racetrack/sway "RaceTrack sway $label"]
+        foreach m [list $rest $live] { vmdkit vmd erase -mol $m -host $HOST }
+    } else {
+        foreach key {racetrack/flex racetrack/sway} {
+            set m [vmdkit vmd owned $key -host $HOST]
+            if {$m ne ""} { vmdkit vmd erase -mol $m -host $HOST }
+        }
+    }
+    set Drawn [dict create stage $st placement $pl mode $mode f $f residues $residues flex $flex bases $bases \
+        ranges $ranges mol $r rest $rest live $live near {}]
+    if {$rest ne ""} {
+        vmdkit vmd overlay $rest flex [RestItems [dict keys $flex]] -host $HOST
+        SameView $rest $src
+        SameView $live $src
+    }
     SameView $r $src
     return $r
 }
 
 # The flexible stretches drawn again with this sway (a dict sample → m).
-proc ::racetrack::road::redraw_flex {sway} {
+# The flexible stretches near the car at s (m) drawn swaying (sway: a dict
+# sample → m), the others at rest; with no s, every stretch swaying.
+proc ::racetrack::road::redraw_flex {sway {s ""}} {
     variable HOST
     variable Drawn
     if {$Drawn eq ""} return
     set r [dict get $Drawn mol]
     if {$r ni [molinfo list]} return
     set pl [dict get $Drawn placement]
-    dict for {k base} [dict get $Drawn bases] {
-        vmdkit vmd overlay $r flex$k [FlexItems $base $pl $sway] -host $HOST
+    set rest [dict get $Drawn rest]
+    set live [dict get $Drawn live]
+    if {$rest eq "" || $rest ni [molinfo list] || $live ni [molinfo list]} return
+    set ks [dict keys [dict get $Drawn bases]]
+    if {$s ne ""} { set ks [near $s] }
+    if {$ks ne [dict get $Drawn near]} {
+        # (the stretches near the car changed: the others drawn at rest again)
+        dict set Drawn near $ks
+        vmdkit vmd overlay $rest flex [RestItems [lmap k [dict keys [dict get $Drawn bases]] { if {$k in $ks} continue; set k }]] -host $HOST
     }
+    set items [list {material Opaque}]
+    foreach k $ks { lappend items {*}[lrange [FlexItems [dict get $Drawn bases $k] $pl $sway] 1 end] }
+    vmdkit vmd overlay $live sway $items -host $HOST
     return ""
+}
+
+# The flexible stretches near s (m): those from NEAR_BEHIND m behind to
+# NEAR_AHEAD m ahead, the ones the camera sees sway.
+proc ::racetrack::road::near {s} {
+    variable Drawn
+    variable NEAR_BEHIND
+    variable NEAR_AHEAD
+    if {$Drawn eq ""} { return {} }
+    set lo [expr {$s - $NEAR_BEHIND}]
+    set hi [expr {$s + $NEAR_AHEAD}]
+    set out {}
+    dict for {k range} [dict get $Drawn ranges] {
+        lassign $range a b
+        if {$b >= $lo && $a <= $hi} { lappend out $k }
+    }
+    return $out
+}
+
+# Stretches ks drawn at rest.
+proc ::racetrack::road::RestItems {ks} {
+    variable Drawn
+    set pl [dict get $Drawn placement]
+    set items [list {material Opaque}]
+    foreach k $ks { lappend items {*}[lrange [FlexItems [dict get $Drawn bases $k] $pl {}] 1 end] }
+    return $items
 }
 
 # A flexible stretch's segments idx, kept to be drawn each tick: the

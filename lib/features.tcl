@@ -23,6 +23,9 @@ namespace eval ::racetrack::features {
     variable LANE 2.2          ;# m between lanes
     variable LANE_KD 1.0       ;# the change in Kyte–Doolittle that moves a gate off the centre lane
     variable PREDICTED {alphafold colabfold esmfold boltz chai _unrelaxed_ _relaxed_ ranked_}
+    # residue names standing for an amino acid (CHARMM, AMBER, modified)
+    variable PARENT {HSD HIS HSE HIS HSP HIS HSC HIS HID HIS HIE HIS HIP HIS HIS1 HIS HIS2 HIS
+        CYX CYS CYM CYS CYS2 CYS ASH ASP ASPP ASP GLH GLU GLUP GLU LYN LYS LSN LYS MSE MET}
     variable ONE {
         ALA A ARG R ASN N ASP D CYS C GLN Q GLU E GLY G HIS H ILE I
         LEU L LYS K MET M PHE F PRO P SER S THR T TRP W TYR Y VAL V
@@ -171,9 +174,11 @@ proc ::racetrack::features::StretchSamples {stage f} {
 }
 
 # The sway at time t (s): a dict sample → height offset (m), for the
-# flexible stretches' samples only. Without a trajectory, a travelling
-# wave; with one (disp: each frame's displacements), the frames in turn.
-proc ::racetrack::features::sway {stage f t {disp {}}} {
+# flexible stretches' samples only (or those of samples, StretchSamples'
+# list or a part of it). Without a trajectory, a travelling wave; with one
+# (disp: each frame's displacements), the frames in turn.
+proc ::racetrack::features::sway {stage f t {disp {}} {samples ""}} {
+    if {$samples eq ""} { set samples [StretchSamples $stage $f] }
     variable SWAY
     variable SWAY_PERIOD
     variable SWAY_PHASE
@@ -183,7 +188,7 @@ proc ::racetrack::features::sway {stage f t {disp {}}} {
     if {[llength $disp]} {
         set fr [lindex $disp [expr {int(floor($t * $FPS)) % [llength $disp]}]]
         set last [expr {[llength $fr] - 1}]
-        foreach q [StretchSamples $stage $f] {
+        foreach q $samples {
             lassign $q i r x
             set x [expr {max(0.0, min(double($last), $x))}]
             set a [expr {int(floor($x))}]; set b [expr {min($last, $a + 1)}]
@@ -191,7 +196,7 @@ proc ::racetrack::features::sway {stage f t {disp {}}} {
         }
         return $out
     }
-    foreach q [StretchSamples $stage $f] {
+    foreach q $samples {
         lassign $q i r x
         dict set out $i [expr {$SWAY * [lindex $f $r] * sin(2 * $PI * $t / $SWAY_PERIOD - $SWAY_PHASE * $x)}]
     }
@@ -202,6 +207,14 @@ proc ::racetrack::features::sway {stage f t {disp {}}} {
 
 proc ::racetrack::features::Refuse {msg} {
     return -code error -level 2 -errorcode {RACETRACK VALUE} $msg
+}
+
+# The amino acid a residue name stands for: MD force fields' protonation
+# states (HSD, HIE, ASH, …) and modified residues (MSE) by their parent.
+proc ::racetrack::features::Parent {name} {
+    variable PARENT
+    if {[dict exists $PARENT $name]} { return [dict get $PARENT $name] }
+    return $name
 }
 
 # The mutations typed (K48R, separated by spaces or commas), in the chain's
@@ -232,7 +245,7 @@ proc ::racetrack::features::mutations {text residues} {
             incr i
         }
         if {$index < 0} { Refuse "$tok: residue $num is not in the chain raced" }
-        set name [dict get [lindex $residues $index] name]
+        set name [Parent [dict get [lindex $residues $index] name]]
         set have "?"
         if {[dict exists $ONE $name]} { set have [dict get $ONE $name] }
         if {$have ne $wt} { Refuse "$tok: residue $num is $name ($have), not $wt" }

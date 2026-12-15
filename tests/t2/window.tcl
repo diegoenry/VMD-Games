@@ -38,48 +38,41 @@ foreach part {mol piece flex mutations color build drive reset stop camera car r
 testkit same window_parts $missing ""
 testkit same window_parts_idle [list [[S drive] instate disabled] [[S stop] instate disabled]] {1 1}
 
-# the keys (a key goes where the keyboard is: the window takes it)
-focus -force $w
-settle 60
-event generate $w <KeyPress> -keysym Up
+# the keys: the window's bindings run as a key would run them (a generated
+# key event goes wherever the keyboard is, and in a full run another VMD's
+# window may have it)
+proc key {how sym} {
+    set script [bind RaceTrackKeys [dict get {down <KeyPress> up <KeyRelease>} $how]]
+    catch {uplevel #0 [string map [list %K $sym] $script]}
+}
+set mine [lmap x [winfo children [winfo parent [S drive]]] { expr {"RaceTrackKeys" in [bindtags $x]} }]
+testkit check window_keys_bound {[bind RaceTrackKeys <KeyPress>] ne "" && [bind RaceTrackKeys <KeyRelease>] ne "" && 0 ni $mine}
+key down Up
 settle 50
 testkit same window_keys [racetrack input] throttle
-event generate $w <KeyRelease> -keysym Up
+key up Up
 settle 80
 testkit same window_keys_released [racetrack input] {}
-event generate $w <KeyPress> -keysym a
+key down a
 settle 40
-event generate $w <KeyRelease> -keysym a
-after 10 [list event generate $w <KeyPress> -keysym a]
+# (X11's repeat: a release and a press at once)
+key up a
+key down a
 settle 60
 testkit same window_x11_repeat [racetrack input] left
-event generate $w <KeyRelease> -keysym a
+key up a
 settle 80
 testkit same window_x11_repeat_released [racetrack input] {}
-# (a key goes where the keyboard is: in the entry, typing is not driving)
+# (typing in the mutations' entry is not driving: the entry has no key binding of the window's)
 testkit same window_keys_typing_mutations [lsearch -exact [bindtags [S mutations]] RaceTrackKeys] -1
-focus -force [S mutations]
-settle 40
-if {[focus] eq [S mutations]} {
-    event generate [S mutations] <KeyPress> -keysym w
-    settle 40
-    testkit same window_keys_typing_mutations_input [racetrack input] {}
-    event generate [S mutations] <KeyRelease> -keysym w
-    settle 40
-    set ::racetrack::gui::S(v,mutations) ""
-} else {
-    testkit skip window_keys_typing_mutations_input "the window did not take the keyboard here"
-}
-focus -force $w
-settle 40
 
 # the console's input kept: the window sends only what its keys change
 racetrack input brake on
 settle 80
 testkit same window_keeps_console_input [racetrack input] brake
-event generate $w <KeyPress> -keysym Up
+key down Up
 settle 50
-event generate $w <KeyRelease> -keysym Up
+key up Up
 settle 80
 testkit same window_keeps_console_input_after_keys [racetrack input] brake
 racetrack input brake off
@@ -129,9 +122,9 @@ testkit same "window_drive_buttons: driving" [list [dict get [racetrack status] 
 [S drive] invoke
 settle
 testkit same "window_drive_buttons: paused" [dict get [racetrack status] state] paused
-event generate $w <KeyPress> -keysym space
+key down space
 settle 40
-event generate $w <KeyRelease> -keysym space
+key up space
 settle 40
 testkit same "window_space: drives again" [dict get [racetrack status] state] driving
 [S stop] invoke
@@ -142,7 +135,7 @@ testkit same "window_drive_buttons: the views back" [vmdkit vmd views [list $ubq
 # a run
 racetrack drive
 ::racetrack::drive::set_car [expr {[dict get [racetrack status] length] - 85.0}] 20.0
-event generate $w <KeyPress> -keysym Up
+key down Up
 settle 40
 for {set k 0} {$k < 100} {incr k} { ::racetrack::drive::step 0.05 }
 settle

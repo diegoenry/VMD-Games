@@ -83,4 +83,18 @@ set g [${F}::gates [${F}::mutations "K48R A28V" $u] $st]
 testkit same "gates_at_residues: at the residue's centre" [lmap x $g {dict get $x s}] [list [lindex [dict get $st rs] 47] [lindex [dict get $st rs] 27]]
 testkit same "gates_at_residues: on the road" [lmap x $g {lindex [dict get $st kind] [::racetrack::stage::Sample $st [dict get $x s]]}] {road road}
 testkit same "gates: open" [lmap x $g {dict get $x state}] {open open}
-testkit done -min 45
+# MD and modified names stand for their amino acid (HSD a histidine, MSE a methionine)
+set md $u
+set hi [lsearch -exact [lmap r $u {dict get $r num}] 68]
+lset md $hi [dict replace [lindex $u $hi] name HSD]
+set m1 [lindex [${F}::mutations H68A $md] 0]
+set m0 [lindex [${F}::mutations H68A $u] 0]
+testkit same "mutation_md_names: HSD is a histidine" [list [dict get $m1 label] [dict get $m1 lane]] [list H68A [dict get $m0 lane]]
+set mi [lsearch -exact [lmap r $u {dict get $r num}] 1]
+lset md $mi [dict replace [lindex $u $mi] name MSE]
+testkit same "mutation_md_names: MSE is a methionine" [dict get [lindex [${F}::mutations M1K $md] 0] lane] [dict get [lindex [${F}::mutations M1K $u] 0] lane]
+foreach {nm aa} {HSE H HSP H HID H HIE H HIP H CYX C ASH D GLH E LYN K} {
+    lset md $hi [dict replace [lindex $u $hi] name $nm]
+    testkit check "mutation_md_names: $nm" {![catch {${F}::mutations ${aa}68A $md}]}
+}
+testkit done -min 57

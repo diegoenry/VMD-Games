@@ -201,11 +201,34 @@ proc ::racetrack::stage::HelixRuns {residues gaps} {
 
 # Each residue's burial: the α carbons within 10 Å of its own.
 proc ::racetrack::stage::burial {residues} {
+    # (a grid of 10 Å cells: a neighbour within 10 Å is in one of the 27
+    # cells around; the same counts as comparing every pair)
     set xyzs [lmap r $residues {dict get $r xyz}]
-    set out {}
+    set cells [dict create]
+    set keys {}
     foreach p $xyzs {
+        lassign $p x y z
+        set key [list [expr {int(floor($x / 10.0))}] [expr {int(floor($y / 10.0))}] [expr {int(floor($z / 10.0))}]]
+        lappend keys $key
+        dict lappend cells $key $p
+    }
+    set out {}
+    foreach p $xyzs key $keys {
+        lassign $p x y z
+        lassign $key i j k
         set c -1
-        foreach q $xyzs { if {[::racetrack::fp::vec::dist2 $p $q] <= 100.0} { incr c } }
+        foreach di {-1 0 1} {
+            foreach dj {-1 0 1} {
+                foreach dk {-1 0 1} {
+                    set nk [list [expr {$i + $di}] [expr {$j + $dj}] [expr {$k + $dk}]]
+                    if {![dict exists $cells $nk]} continue
+                    foreach q [dict get $cells $nk] {
+                        lassign $q u v w
+                        if {($x - $u) ** 2 + ($y - $v) ** 2 + ($z - $w) ** 2 <= 100.0} { incr c }
+                    }
+                }
+            }
+        }
         lappend out $c
     }
     return $out
@@ -327,6 +350,7 @@ proc ::racetrack::stage::layout {residues} {
     set bx 0.0; set by 0.0
     set Px {}; set Py {}; set Bh {}; set Seg {}
     set si 0
+    set wi 0
     for {set k 0} {$k <= $m} {incr k} {
         set T [expr {$k * $DENSE}]
         while {$si < [llength $segs] - 1 && $T >= [lindex $segs $si+1 1] - 1e-9} { incr si }
@@ -336,10 +360,12 @@ proc ::racetrack::stage::layout {residues} {
             set bx [expr {$bx + $DENSE * cos($mid)}]
             set by [expr {$by + $DENSE * sin($mid)}]
         }
+        # (the weaves run in order along the base line: one pointer)
         set w 0.0
-        foreach wv $weaves {
-            lassign $wv T0 T1 lambda a
-            if {$T >= $T0 && $T <= $T1} { set w [expr {$a * (1 - cos(2 * $PI * ($T - $T0) / $lambda))}] }
+        while {$wi < [llength $weaves] && $T > [lindex $weaves $wi 1]} { incr wi }
+        if {$wi < [llength $weaves]} {
+            lassign [lindex $weaves $wi] T0 T1 lambda a
+            if {$T >= $T0} { set w [expr {$a * (1 - cos(2 * $PI * ($T - $T0) / $lambda))}] }
         }
         lappend Px [expr {$bx - sin($bth) * $w}]
         lappend Py [expr {$by + cos($bth) * $w}]

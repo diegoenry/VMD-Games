@@ -236,4 +236,27 @@ testkit near "at: interpolated x on the grid" [dict get $at x] 10.5 1e-6
 testkit same "at: the kind" [dict get $at kind] grid
 testkit near "at: clamped below" [dict get [${S}::at $st -5] x] 0.0 1e-9
 testkit same "at: clamped above" [dict get [${S}::at $st 1e9] kind] runoff
-testkit done -min 105
+# burial: the count of α carbons within 10 Å, as a brute force counts it
+set ema $res(1EMA.pdb)
+set xyz [lmap r $ema {dict get $r xyz}]
+set brute [lmap p $xyz {
+    set c -1
+    foreach q $xyz { if {[::racetrack::fp::vec::dist2 $p $q] <= 100.0} { incr c } }
+    set c
+}]
+testkit same "stage_burial_counts: as a brute force counts" [${S}::burial $ema] $brute
+
+# a long chain (1EMA's chain 8 times, 1768 residues) laid out in seconds
+set big {}
+for {set k 0} {$k < 8} {incr k} {
+    foreach r $ema {
+        lassign [dict get $r xyz] x y z
+        lappend big [dict replace $r num [expr {[dict get $r num] + 300 * $k}] xyz [list [expr {$x + 60.0 * $k}] $y $z]]
+    }
+}
+set t0 [clock milliseconds]
+set bst [${S}::layout $big]
+set ms [expr {[clock milliseconds] - $t0}]
+testkit note [format "stage_long_chain: %d residues laid out in %.2f s (%.0f m)" [llength $big] [expr {$ms / 1000.0}] [dict get $bst length]]
+testkit check "stage_long_chain: 3 s or less" {$ms <= 3000}
+testkit done -min 107
