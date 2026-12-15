@@ -7,7 +7,7 @@ testkit begin foldpark
 
 testkit same "version: the package's" [foldpark version] [package provide foldpark]
 testkit same foldpark_subcommands [lsort [dict keys [namespace ensemble configure ::foldpark -map]]] \
-    [lsort {build pieces ride pause resume restart overview seek speed cruise camera color scenery tour contacts clear status gui version}]
+    [lsort {build pieces ride pause resume restart overview seek speed cruise camera color scenery pillars tour contacts clear status gui version}]
 testkit err foldpark_speed_refused {foldpark speed 9} {*0.2 to 3.5*} {FOLDPARK VALUE*}
 testkit err foldpark_camera_refused {foldpark camera sideways} {*sideways*} {FOLDPARK VALUE*}
 testkit err foldpark_color_refused {foldpark color sideways} {*sideways*} {FOLDPARK VALUE*}

@@ -33,6 +33,14 @@ namespace eval ::foldpark::scene {
     variable SPINE_DEPTH 0.455
     variable SPINE_RADIUS 0.2
     variable STRUT_RADIUS 0.05
+    # the website's support columns (_buildSupportColumns), drawn or not (the
+    # window traces it); their sizes in world units: the column's mean
+    # radius, the foot's mean radius and height, the central rail's depth
+    variable Pillars 0
+    variable COLUMN_RADIUS 0.2
+    variable FOOT_RADIUS 0.725
+    variable FOOT_HEIGHT 0.35
+    variable WEB_SPINE_DEPTH 0.42
 }
 
 # Every loaded molecule's view: a dict molid → its four matrices.
@@ -160,6 +168,7 @@ proc ::foldpark::scene::draw_track {track args} {
     SameView $t $src
     vmdkit vmd erase pair -mol $t -host $HOST
     vmdkit vmd overlay $t rails [RailItems $track $mode $spine] -host $HOST
+    DrawPillars $t $track
     set Track $track
     set Mode $mode
     set Spine $spine
@@ -231,6 +240,76 @@ proc ::foldpark::scene::pair {a {b ""}} {
         [list sphere [F3 $a] radius 0.6 resolution 12] \
         [list sphere [F3 $b] radius 0.6 resolution 12]] -host $HOST
     return ""
+}
+
+# The pillars' anchors, in world space, as _buildSupportColumns chooses
+# them: under the central rail every max(12, round(26 / ds)) samples, none
+# below y 1.2 or above 95, none where another part of the track (more than
+# 18 samples away, every 4th sample) passes within 2.2 and 1.2 below.
+proc ::foldpark::scene::pillar_sites {track} {
+    variable WEB_SPINE_DEPTH
+    set points [dict get $track points]
+    set normals [dict get $track normals]
+    set M [dict get $track M]
+    set step [expr {max(12, int([jsround [expr {26.0 / [dict get $track ds]}]]))}]
+    set out {}
+    for {set i 0} {$i < $M} {incr i $step} {
+        set anchor [addscaled [lindex $points $i] [lindex $normals $i] -$WEB_SPINE_DEPTH]
+        lassign $anchor ax ay az
+        if {$ay < 1.2 || $ay > 95} continue
+        set blocked 0
+        for {set j 0} {$j < $M} {incr j 4} {
+            if {abs($j - $i) < 18} continue
+            lassign [lindex $points $j] x y z
+            if {$y < $ay - 1.2 && ($x - $ax) ** 2 + ($z - $az) ** 2 < 4.8} {
+                set blocked 1
+                break
+            }
+        }
+        if {!$blocked} { lappend out $anchor }
+    }
+    return $out
+}
+
+# The pillars drawn (1) or not (0) under the track, now and for every
+# track drawn after; with no value, the current choice.
+proc ::foldpark::scene::pillars {{on ""}} {
+    variable HOST
+    variable Pillars
+    variable Track
+    if {$on eq ""} { return $Pillars }
+    if {![string is boolean -strict $on]} {
+        return -code error -errorcode {FOLDPARK VALUE} "pillars \"$on\": must be 1 or 0"
+    }
+    set Pillars [expr {$on ? 1 : 0}]
+    set t [vmdkit vmd owned foldpark/track -host $HOST]
+    if {$Track ne "" && $t ne ""} { DrawPillars $t $Track }
+    return $Pillars
+}
+
+# The pillars of track in molecule t: drawn when chosen, else erased.
+proc ::foldpark::scene::DrawPillars {t track} {
+    variable HOST
+    variable Pillars
+    variable COLUMN_RADIUS
+    variable FOOT_RADIUS
+    variable FOOT_HEIGHT
+    if {!$Pillars} {
+        vmdkit vmd erase pillars -mol $t -host $HOST
+        return
+    }
+    set W $::foldpark::track::WORLD_SCALE
+    set columns [list {material Opaque} {color gray}]
+    set feet [list {color black}]
+    foreach anchor [pillar_sites $track] {
+        lassign $anchor x - z
+        set ground [F3 [::foldpark::track::to_angstrom $track [list $x 0 $z]]]
+        lappend columns [list cylinder $ground [F3 [::foldpark::track::to_angstrom $track $anchor]] \
+            radius [expr {$COLUMN_RADIUS / $W}] resolution 10]
+        lappend feet [list cylinder $ground [F3 [::foldpark::track::to_angstrom $track [list $x $FOOT_HEIGHT $z]]] \
+            radius [expr {$FOOT_RADIUS / $W}] resolution 12 filled yes]
+    }
+    vmdkit vmd overlay $t pillars [concat $columns $feet] -host $HOST
 }
 
 # Everything FoldPark drew erased and its molecules removed.

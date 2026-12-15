@@ -74,6 +74,18 @@ proc cylinders_of {t} { llength [lsearch -all -index 0 [lmap id [graphics $t lis
 set without [cylinders_of [foldpark build -mol $m -spine 0]]
 set with [cylinders_of [foldpark build -mol $m]]
 testkit check command_build_spine_default {$with > $without}
+
+# pillars: off at first; on, asked, in the status; anything else refused; off
+testkit same command_pillars_default [foldpark pillars] off
+testkit same command_pillars_on [foldpark pillars on] on
+testkit same command_pillars_query [foldpark pillars] on
+testkit same command_pillars_status [dict get [foldpark status] pillars] 1
+testkit err command_pillars_refused {foldpark pillars maybe} *maybe* {FOLDPARK USAGE*}
+testkit same command_pillars_off [foldpark pillars off] off
+# the status says the scenery chosen and the sky shown
+foldpark scenery night
+testkit same command_status_scenery [lmap k {scenery sky} { dict get [foldpark status] $k }] {night flat}
+foldpark scenery off
 foldpark clear
 mol delete $m
-testkit done -min 24
+testkit done -min 31

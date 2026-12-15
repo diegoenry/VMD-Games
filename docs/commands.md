@@ -116,6 +116,13 @@ lends VMD's named colours 17–26 and 28–32 and adds the material
 deleted put back the colours, the background, the depth cueing and the
 material as they were. With no name, the one chosen.
 
+## `foldpark pillars ?on|off?`
+
+The website's support columns under the track: a gray column from the
+ground to the central rail every 26 m or so, on a black foot, none where
+another part of the track passes below. Off at first; the choice holds for
+every track built after. With no value, `on` or `off`.
+
 ## `foldpark tour what ?stop? ?partner?`
 
 The guided tour, as on the website: `start ?stop? ?partner?` (from stop 1,
@@ -137,8 +144,8 @@ the scenery is set to `off`.
 ## `foldpark status`
 
 Where the ride is: `{state idle|built|riding|paused u … prevU … v …
-camera … speed … cruise 0|1 resIdx … label … color … tour {active index count partner
-target stop}}`.
+camera … speed … cruise 0|1 resIdx … label … color … pillars 0|1 scenery …
+sky panorama|gradient|flat| tour {active index count partner target stop}}`.
 
 ## `foldpark gui`
 

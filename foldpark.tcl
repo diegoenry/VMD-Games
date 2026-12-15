@@ -27,7 +27,7 @@ namespace eval ::foldpark {
     # (subcommands go to cmd_<name>: pause and seek would be named like
     # VMD's and Tcl's commands, T-NS2)
     variable SUBCOMMANDS {build pieces ride pause resume restart overview seek speed cruise camera color scenery
-        tour contacts clear status gui version}
+        pillars tour contacts clear status gui version}
     variable BUILD [vmdkit spec parse {
         name build
         title "Build a ride"
@@ -172,6 +172,18 @@ proc ::foldpark::cmd_scenery {{name ""}} {
     ::foldpark::scenery::show $name
 }
 
+# The website's support columns under the track: on or off (at first);
+# with no value, the choice.
+proc ::foldpark::cmd_pillars {{on ""}} {
+    if {$on ne ""} {
+        if {![string is boolean -strict $on]} {
+            return -code error -errorcode {FOLDPARK USAGE} "foldpark pillars \"$on\": must be on or off"
+        }
+        ::foldpark::scene::pillars $on
+    }
+    expr {[::foldpark::scene::pillars] ? "on" : "off"}
+}
+
 # The track drawn in another colour mode.
 proc ::foldpark::cmd_color {mode} {
     if {$mode ni [::foldpark::colors::modes]} {
@@ -220,6 +232,9 @@ proc ::foldpark::cmd_clear {} {
 proc ::foldpark::cmd_status {} {
     set st [::foldpark::player::status]
     dict set st color [::foldpark::scene::mode]
+    dict set st pillars [::foldpark::scene::pillars]
+    dict set st scenery [::foldpark::scenery::shown]
+    dict set st sky [::foldpark::scenery::sky]
     dict set st tour [::foldpark::guide::state]
     return $st
 }

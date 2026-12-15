@@ -80,6 +80,32 @@ ${S}::draw_track $track
 testkit same scene_spine_default_again [kinds $t cylinder] [expr {3 * $segments + 3 * $ties}]
 testkit err scene_spine_refused {${S}::draw_track $track -spine maybe} *maybe* {FOLDPARK VALUE*}
 
+# the pillars: off at first; on, a gray column from the ground to each site
+# and a black foot; off, the track's graphics as they were; a recolour and
+# a rebuild keep them
+testkit same scene_pillars_default [${S}::pillars] 0
+set plain [drawn $t]
+set sites [${S}::pillar_sites $track]
+testkit check scene_pillars_sites {[llength $sites] > 3}
+testkit same scene_pillars_on [${S}::pillars 1] 1
+set columns [cylinders $t [expr {0.2 / 1.65}]]
+set feet [cylinders $t [expr {0.725 / 1.65}]]
+testkit same scene_pillars_drawn [list [llength $columns] [llength $feet]] [list [llength $sites] [llength $sites]]
+lassign [lindex $sites 0] ax ay az
+testkit near scene_pillars_drawn_column [::fptest::maxdiff [lindex $columns 0] \
+    [list [::foldpark::track::to_angstrom $track [list $ax 0 $az]] [::foldpark::track::to_angstrom $track [lindex $sites 0]]]] 0 1e-3
+testkit near scene_pillars_drawn_foot [::fptest::maxdiff [lindex $feet 0] \
+    [list [::foldpark::track::to_angstrom $track [list $ax 0 $az]] [::foldpark::track::to_angstrom $track [list $ax 0.35 $az]]]] 0 1e-3
+set kinds_coloured [lmap d [drawn $t] { if {[lindex $d 0] ne "color"} continue; lindex $d 1 }]
+testkit check scene_pillars_drawn_colours {[colorinfo index gray] in $kinds_coloured && [colorinfo index black] in $kinds_coloured}
+${S}::recolor ss
+testkit same scene_pillars_recolor_keeps [llength [cylinders $t [expr {0.2 / 1.65}]]] [llength $sites]
+${S}::draw_track $track
+testkit same scene_pillars_rebuild_keeps [llength [cylinders $t [expr {0.2 / 1.65}]]] [llength $sites]
+testkit same scene_pillars_off [${S}::pillars 0] 0
+testkit same scene_pillars_off_as_before [drawn $t] $plain
+testkit err scene_pillars_refused {${S}::pillars maybe} *maybe* {FOLDPARK VALUE*}
+
 # the cart, in a molecule of its own; the pair line in the track's
 set frames [::foldpark::ride::seat_frames $track]
 set cart ""
@@ -108,4 +134,4 @@ sandbox check scene_clear_leaves_vmd_as_found {
 testkit same scene_set_views_back [${S}::set_views $views] ""
 mol delete $other
 mol delete $m
-testkit done -min 31
+testkit done -min 43
