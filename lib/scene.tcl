@@ -24,6 +24,8 @@ namespace eval ::foldpark::scene {
     variable Track ""
     # the car drawn in each car molecule
     variable Car {foldpark/cart "" foldpark/cart2 ""}
+    # the rails' view the cars were last seated in (scene::moved)
+    variable Seen ""
     # VMD's materials for the website's finishes (Opaque where a VMD lacks one)
     variable FINISH_MATERIAL {paint Glossy accent Glossy metal Steel graphite HardPlastic rubber Diffuse
         headlamp Opaque taillamp Opaque}
@@ -257,9 +259,39 @@ proc ::foldpark::scene::CarItems {name lead} {
 
 proc ::foldpark::scene::F4 {v} { lmap x $v { format %.4f $x } }
 
+# The molecule whose view the cars ride in: the rails' (the cars stay on
+# them when the user fixes the source), else the source's; "" when neither.
+proc ::foldpark::scene::CarView {} {
+    variable HOST
+    variable Track
+    set src [vmdkit vmd owned foldpark/track -host $HOST]
+    if {$src eq ""} { set src [Source $Track] }
+    if {$src ne "" && $src in [molinfo list]} { return $src }
+    return ""
+}
+
+# Whether that view, or the cars' own, has changed since the cars were last
+# seated (a display resetview while paused gives every molecule one view).
+proc ::foldpark::scene::moved {} {
+    variable Seen
+    set src [CarView]
+    expr {$src ne "" && [SeenNow $src] ne $Seen}
+}
+
+# The rails' view and the cars' views, as seat_car leaves them.
+proc ::foldpark::scene::SeenNow {src} {
+    variable HOST
+    set ids [list $src]
+    foreach key {foldpark/cart foldpark/cart2} {
+        set c [vmdkit vmd owned $key -host $HOST]
+        if {$c ne ""} { lappend ids $c }
+    }
+    vmdkit vmd views $ids
+}
+
 # seat_car: a car (lead or second) placed at a frame {position right up forward} (Å),
-# size Å to the website's unit, as seen in the source molecule's view: the
-# source's matrices composed with the frame (VMD keeps only a center
+# size Å to the website's unit, as seen in the rails' view (CarView): its
+# matrices composed with the frame (VMD keeps only a center
 # matrix's translation, so the turn goes into the rotate matrix: rotate
 # R·Rc, scale S·size, center the frame's point brought into the car's
 # frame). Shows the car.
@@ -267,11 +299,15 @@ proc ::foldpark::scene::seat_car {which frame size} {
     variable HOST
     variable Track
     if {$which eq "lead"} { set key foldpark/cart } else { set key foldpark/cart2 }
+    variable Seen
     set c [vmdkit vmd owned $key -host $HOST]
     if {$c eq ""} return
-    set src [Source $Track]
-    if {$src eq "" || $src ni [molinfo list]} { set src $c }
-    lassign [lindex [dict values [vmdkit vmd views [list $src]]] 0] C R S G
+    set src [CarView]
+    if {$src eq ""} {
+        hide $which
+        return
+    }
+    lassign [dict get [vmdkit vmd views [list $src]] $src] C R S G
     set right [dict get $frame right]
     set up [dict get $frame up]
     set back [mul [dict get $frame forward] -1]
@@ -288,6 +324,7 @@ proc ::foldpark::scene::seat_car {which frame size} {
     set k [expr {[lindex $S 0 0] * $size}]
     set scale [list [list $k 0 0 0] [list 0 $k 0 0] [list 0 0 $k 0] {0 0 0 1}]
     set_views [dict create $c [list $center $rotate $scale $G]]
+    set Seen [SeenNow $src]
     # (only when hidden: mol on rebuilds the molecule's drawing)
     if {![molinfo $c get drawn]} { mol on $c }
 }

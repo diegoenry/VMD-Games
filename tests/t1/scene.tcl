@@ -145,6 +145,21 @@ foreach {u size} {0.25 0.6 0.30 0.3} {
     set car [lindex [dict values [vmdkit vmd views [list $cart]]] 0]
     testkit near scene_cars_placed_$u [::foldpark::vec::dist [xform $car $local] [xform $src $world]] 0 1e-4
 }
+# the cars ride the rails: placed in the track molecule's view, even when
+# it differs from the source's (the source fixed, the track turned and scaled)
+set tv [lindex [dict values [vmdkit vmd views [list $t]]] 0]
+set a [expr {37 * acos(-1) / 180}]
+molinfo $t set rotate_matrix [list [list {1 0 0 0} [list 0 [expr {cos($a)}] [expr {-sin($a)}] 0] [list 0 [expr {sin($a)}] [expr {cos($a)}] 0] {0 0 0 1}]]
+molinfo $t set scale_matrix [list [lmap row [lindex $tv 2] { lmap x $row { expr {$x == 0 ? 0 : ($x == 1 ? 1 : $x * 1.3)} } }]]
+set fr [::foldpark::ride::cart_frame $track 0.4]
+${S}::seat_car lead $fr 0.6
+set world [dict get $fr position]
+foreach x {0.3 0.5 -1.0} axis [list [dict get $fr right] [dict get $fr up] [::foldpark::vec::mul [dict get $fr forward] -1]] {
+    set world [::foldpark::vec::addscaled $world $axis [expr {$x * 0.6}]]
+}
+set car [lindex [dict values [vmdkit vmd views [list $cart]]] 0]
+testkit near scene_cars_follow_the_track [::foldpark::vec::dist [xform $car {0.3 0.5 -1.0}] [xform [lindex [dict values [vmdkit vmd views [list $t]]] 0] $world]] 0 1e-4
+${S}::set_views [dict create $t $tv]
 testkit same scene_cars_placing_not_redrawn [graphics $cart list] $g0
 testkit same scene_cars_placed_shown [molinfo $cart get drawn] 1
 ${S}::hide
@@ -161,6 +176,13 @@ testkit same scene_pair_erased [kinds $t sphere] $before
 testkit same scene_top_still [molinfo top] $m
 
 mol delete $t
+# no rails and no source to be seen in: the car hidden, not left in its own view
+set kept [set ${S}::Track]
+set ${S}::Track {}
+set cv [vmdkit vmd views [list $cart]]
+${S}::seat_car lead [::foldpark::ride::cart_frame $track 0.5] 0.6
+testkit same scene_cars_nowhere_hidden [list [molinfo $cart get drawn] [expr {[vmdkit vmd views [list $cart]] eq $cv}]] {0 1}
+set ${S}::Track $kept
 mol delete $cart
 mol delete $cart2
 sandbox check scene_clear_leaves_vmd_as_found {
@@ -173,4 +195,4 @@ sandbox check scene_clear_leaves_vmd_as_found {
 testkit same scene_set_views_back [${S}::set_views $views] ""
 mol delete $other
 mol delete $m
-testkit done -min 43
+testkit done -min 45

@@ -230,6 +230,21 @@ for {set k 1} {$k <= 120} {incr k} {
 }
 ${P}::overview
 testkit near player_cruise_steady $worst 0 1e-9
+# paused, the view reset (display resetview, the = key): the watch seats the
+# cars again in the track's new view, as a tick would
+${P}::board
+${P}::camera overview
+${P}::tick 0.1
+${P}::pause_ride
+proc carviews {} { vmdkit vmd views [lmap k {foldpark/cart foldpark/cart2} { vmdkit vmd owned $k -host FoldPark }] }
+display resetview
+set reset [carviews]
+${P}::Watch
+set watched [carviews]
+${P}::Cars [dict get [${P}::status] u]
+testkit check player_paused_reset_cars_moved {$reset ne [carviews]}
+testkit same player_paused_watch_seats_cars $watched [carviews]
+${P}::camera cockpit
 testkit same player_cruise_off [${P}::cruise 0] 0
 testkit same player_cruise_off_status [dict get [${P}::status] cruise] 0
 testkit err player_cruise_refused {${P}::cruise maybe} *maybe* {FOLDPARK VALUE*}
@@ -238,4 +253,4 @@ ${P}::unload_track
 testkit same player_cruise_views_back [dict get [views_all] $m] $viewBeforeCruise
 testkit same player_cruise_display_back [display_state] $disp0
 mol delete $m
-testkit done -min 54
+testkit done -min 56

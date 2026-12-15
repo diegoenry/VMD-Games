@@ -24,6 +24,9 @@ namespace eval ::foldpark::player {
     # 0: no timer, ticks driven by hand (the tests)
     variable Timer 1
     variable PERIOD 30
+    # paused: the watch on the rails' view (Watch), every WATCH ms
+    variable WATCH 250
+    variable Watching ""
     variable SCALE 0.18
     variable NEARCLIP 0.035
     variable FARCLIP 60
@@ -157,6 +160,7 @@ proc ::foldpark::player::pause_ride {} {
     if {$State ne "riding"} return
     Stop
     SetState paused
+    Watch
     return ""
 }
 
@@ -495,10 +499,30 @@ proc ::foldpark::player::Start {} {
 
 proc ::foldpark::player::Stop {} {
     variable After
+    variable Watching
     if {$After ne ""} {
         after cancel $After
         set After ""
     }
+    if {$Watching ne ""} {
+        after cancel $Watching
+        set Watching ""
+    }
+}
+
+# Paused, nothing ticks: when the rails' view changes without the player
+# (display resetview, the = key), the cars are seated in it again. Looks
+# again every WATCH ms while paused (with the timer).
+proc ::foldpark::player::Watch {} {
+    variable State
+    variable Phys
+    variable Timer
+    variable WATCH
+    variable Watching
+    set Watching ""
+    if {$State ne "paused"} return
+    if {[::foldpark::scene::moved]} { Cars [dict get $Phys u] }
+    if {$Timer} { set Watching [after $WATCH ::foldpark::player::Watch] }
 }
 
 proc ::foldpark::player::Beat {} {
