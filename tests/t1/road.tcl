@@ -20,7 +20,8 @@ set views [vmdkit vmd views [list $ubq $other]]
 set road ""
 sandbox check "road_build_one_molecule: only the road molecule is new" {
     set road [racetrack build -mol $ubq]
-} -changes {molecules}
+} -changes {molecules traces}
+# (RaceTrack hears VMD's molecules once a stage is built: deleting the source ends it)
 testkit same "road_build_one_molecule: RaceTrack's own" [owned] [list racetrack/road $road]
 testkit same "road_build_one_molecule: named for the chain" [lindex [molinfo $road get name] 0] "RaceTrack road $ubq:chain A"
 testkit same "road_build_one_molecule: the top molecule kept" [molinfo top] $ubq

@@ -14,11 +14,12 @@ package require racetrack::stage 0.1
 package require racetrack::features 0.1
 package require racetrack::source 0.1
 package require racetrack::road 0.1
+package require racetrack::drive 0.1
 
 namespace eval ::racetrack {
     variable version 0.1.0
     # (subcommands go to cmd_<name>: some are named like Tcl's commands, T-NS2)
-    variable SUBCOMMANDS {build pieces clear version}
+    variable SUBCOMMANDS {build pieces drive pause stop reset camera car runs status input clear gui version}
     # the stage built: {mol label stage placement residues f stretches disp
     # gates flex mutations color road}; "" before a build
     variable State ""
@@ -86,6 +87,8 @@ proc ::racetrack::Build {P progress} {
     set call "racetrack build"
     set m [Molid [dict get $P mol] $call]
     vmdkit tick $progress 0 10
+    # (a drive going on stops first, so that the view put back is the user's)
+    ::racetrack::drive::stop
     set src [::racetrack::source::residues_of $m [dict get $P piece] $call]
     set residues [dict get $src residues]
     set muts [::racetrack::features::mutations [dict get $P mutations] $residues]
@@ -115,6 +118,7 @@ proc ::racetrack::Build {P progress} {
     set State [dict create mol $m label [dict get $src label] stage $stage placement [dict get $src placement] \
         residues $residues f $f stretches $stretches disp $disp gates $gates flex $flex \
         mutations [lmap x $muts {dict get $x label}] color [dict get $P color] road $road]
+    ::racetrack::drive::take $State
     vmdkit tick $progress 10 10
     return $road
 }
@@ -127,9 +131,68 @@ proc ::racetrack::cmd_pieces {{mol top}} {
 # Everything RaceTrack made deleted, VMD as it found it.
 proc ::racetrack::cmd_clear {} {
     variable State
+    ::racetrack::drive::forget
     ::racetrack::road::clear
     set State ""
     return ""
+}
+
+# The stage forgotten (its molecules gone).
+proc ::racetrack::Forget {} { variable State; set State "" }
+
+proc ::racetrack::NoArgs {call args} {
+    if {[llength $args]} {
+        return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack $call\""
+    }
+}
+
+# Drive: start, or go on after a pause.
+proc ::racetrack::cmd_drive {args} { NoArgs drive {*}$args; ::racetrack::drive::start }
+
+# Pause the drive; racetrack drive goes on.
+proc ::racetrack::cmd_pause {args} { NoArgs pause {*}$args; ::racetrack::drive::halt }
+
+# Stop: the user's view back.
+proc ::racetrack::cmd_stop {args} { NoArgs stop {*}$args; ::racetrack::drive::stop }
+
+# The car back on the starting grid, for a new run.
+proc ::racetrack::cmd_reset {args} { NoArgs reset {*}$args; ::racetrack::drive::reset }
+
+# The camera: chase, cockpit or overview; with none, the current one.
+proc ::racetrack::cmd_camera {args} {
+    if {[llength $args] > 1} {
+        return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack camera ?chase|cockpit|overview?\""
+    }
+    ::racetrack::drive::camera {*}$args
+}
+
+# The car: one of FoldPark's five; with none, the current one.
+proc ::racetrack::cmd_car {args} {
+    if {[llength $args] > 1} {
+        return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack car ?name?\""
+    }
+    ::racetrack::drive::car {*}$args
+}
+
+# The last runs and the best.
+proc ::racetrack::cmd_runs {args} { NoArgs runs {*}$args; ::racetrack::drive::runs }
+
+# Where the drive is.
+proc ::racetrack::cmd_status {args} { NoArgs status {*}$args; ::racetrack::drive::status }
+
+# The driving actions held; an action and on|off sets one.
+proc ::racetrack::cmd_input {args} {
+    if {[llength $args] ni {0 2}} {
+        return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack input ?action on|off?\""
+    }
+    ::racetrack::drive::input {*}$args
+}
+
+# The window.
+proc ::racetrack::cmd_gui {args} {
+    NoArgs gui {*}$args
+    package require racetrack::gui 0.1
+    ::racetrack::gui::open
 }
 
 # The stage built, "" before a build (for the window and the tests).

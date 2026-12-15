@@ -12,6 +12,9 @@ A script builds a stage and clears it:
 ```tcl
 set m [mol new 1ubq.pdb waitfor all]
 racetrack build -mol $m -mutations "K48R I23K"   ;# the stage drawn under the structure
+racetrack drive                                   ;# the camera behind the car
+racetrack input throttle on                       ;# (the window's ↑ key)
+racetrack stop                                    ;# the view as it was
 racetrack clear                                   ;# VMD as it was
 ```
 
@@ -56,6 +59,77 @@ and a chain of fewer than 8 residues.
 The chains a molecule offers to race: a list of `{key label count
 isNucleic}`, one a chain or segment. A label is what `racetrack build
 -piece` takes.
+
+## `racetrack drive`
+
+Start driving, or go on after `racetrack pause`. The car waits on the
+starting grid, 10 m before the start line; the clock starts at the first
+throttle. Every molecule's view follows the car (the chase or cockpit
+camera); the views, the projection and the clips as they were are put back
+by `racetrack stop`. A FoldPark ride going on is left first: both move every
+molecule's view. `{RACETRACK STATE}` before a build.
+
+In the window, the keys drive: ↑ or W throttle, ↓ or S brake, ← → or A D
+steer, Space pause, C the next camera, R a new run, Esc stop. From a
+script, `racetrack input` holds them.
+
+The car: throttle 7 m/s² up to 32 m/s, brake 14, rolling 1.2 when the
+throttle is off. A bend asks v²/r of the road's grip (9 m/s², 40% less at
+the most flexible): a car too fast for it slides out. More than 3.6 m off
+the centre line, or short of a jump's landing: back on the road, stopped,
+2 s added. A gate driven through takes 1 s off; one passed outside its posts
+adds 2 s.
+
+## `racetrack pause`
+
+Pause the drive: the car and the clock stop, the camera stays.
+`racetrack drive` goes on.
+
+## `racetrack stop`
+
+Stop driving: the views, the projection and the clips as they were before
+`racetrack drive`. The car stays where it was; `racetrack drive` goes on
+from there.
+
+## `racetrack reset`
+
+The car back on the starting grid, stopped, the gates open again: a new
+run. The runs driven are kept.
+
+## `racetrack camera ?chase|cockpit|overview?`
+
+The camera: `chase` (behind and above the car), `cockpit` (the driver's
+eye) or `overview` (your own view: the car drives in it). With none, the
+current one.
+
+## `racetrack car ?name?`
+
+The car: one of FoldPark's five, `comet`, `pulse`, `nova`, `skylark`,
+`orbit`. With none, the current one.
+
+## `racetrack runs`
+
+The runs driven on this stage: `{last {t …} best t}`, the last five newest
+first, in seconds (the clock, the penalties, less the gate bonuses).
+Building again clears them.
+
+## `racetrack status`
+
+Where the drive is: a dict of `state` (`idle`, `ready`, `driving`,
+`paused`, `stopped`), `camera`, `car`, `s` (m along the road), `d` (m across,
++ right), `v` (m/s), `time` (s, the run's), `finished`, `best`, `flex` (the
+flexibility used: `bfactor`, `plddt`, `trajectory` or `none`), `mutations`
+and `length` (m).
+
+## `racetrack input ?action on|off?`
+
+The driving actions held: `throttle`, `brake`, `left`, `right`. With an
+action and `on` or `off`, holds or lets it go. The window's keys hold
+them; a script can too.
+
+## `racetrack gui`
+
+The window: build a stage, drive it, and the run board.
 
 ## `racetrack clear`
 
