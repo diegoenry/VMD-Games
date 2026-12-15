@@ -125,6 +125,86 @@ for {set k 1} {$k < [llength $off] - 1} {incr k} {
 }
 testkit same "stage_helix_weave: one weave every 3.6 residues" $peaks $nw
 
+
+# --- heights and gaps ---------------------------------------------------------------------------
+
+# Bumps: within ±2.5 m and 12% a metre, apart from the ramps and breaks.
+dict for {f st} $stages {
+    set worst 0.0; set steep 0.0
+    set prev ""
+    foreach h [dict get $st hs] k [dict get $st kind] {
+        if {$k in {ramp break}} { set prev ""; continue }
+        set worst [expr {max($worst, abs($h))}]
+        if {$prev ne ""} { set steep [expr {max($steep, abs($h - $prev))}] }
+        set prev $h
+    }
+    testkit check "stage_bumps $f: heights within ±2.5 m (got [format %.2f $worst])" {$worst <= 2.5 + 1e-9}
+    testkit check "stage_bumps $f: slopes within 12% (got [format %.3f $steep])" {$steep <= 0.12 + 1e-9}
+}
+set st [dict get $stages 1UBQ.pdb]
+set bur [${S}::burial $res(1UBQ.pdb)]
+set order [lsort -integer -indices $bur]
+set q [expr {[llength $order] / 4}]
+set low [lrange $order 0 [expr {$q - 1}]]
+set high [lrange $order end-[expr {$q - 1}] end]
+proc mean_h {st idx} {
+    set sum 0.0
+    foreach r $idx { set sum [expr {$sum + [::racetrack::stage::height $st [lindex [dict get $st rs] $r]]}] }
+    expr {$sum / [llength $idx]}
+}
+testkit check "stage_burial: the most buried residues sit lower than the most exposed" {[mean_h $st $high] < [mean_h $st $low]}
+testkit same "stage_burial: a count a residue" [llength $bur] 76
+
+# A gap: 1UBQ without residues 10–12.
+set u $res(1UBQ.pdb)
+set gapped [concat [lrange $u 0 8] [lrange $u 12 end]]
+testkit same "stage_gap_found: gap_after" [${S}::gap_after $gapped] 8
+set gs [${S}::layout $gapped]
+set gaps [dict get $gs gaps]
+testkit same "stage_gap_found: one gap" [llength $gaps] 1
+set g [lindex $gaps 0]
+testkit same "stage_gap_found: after residue index 8, 3 missing" [list [dict get $g after] [dict get $g missing]] {8 3}
+testkit near "stage_gap_found: the break 8 + 2.5 a missing residue" [dict get $g len] 15.5 1e-9
+testkit near "stage_gap_shape: the ramp 12 m" [expr {[dict get $g lip] - [dict get $g ramp]}] 12.0 1e-6
+testkit near "stage_gap_shape: the break its length" [expr {[dict get $g land] - [dict get $g lip]}] 15.5 1e-6
+set kinds [dict get $gs kind]
+set s0 [expr {int(ceil([dict get $g ramp]))}]; set s1 [expr {int(floor([dict get $g lip]))}]
+testkit same "stage_gap_shape: ramp kind on the ramp" [lsort -unique [lrange $kinds $s0 [expr {$s1 - 1}]]] ramp
+set b0 [expr {int(ceil([dict get $g lip]))}]; set b1 [expr {int(floor([dict get $g land])) - 1}]
+testkit same "stage_gap_shape: break kind on the break" [lsort -unique [lrange $kinds $b0 $b1]] break
+set hs [dict get $gs hs]
+testkit near "stage_gap_shape: the ramp rises tan 6° a metre" [expr {[lindex $hs [expr {$s0 + 5}]] - [lindex $hs [expr {$s0 + 4}]]}] [expr {tan(6 * acos(-1) / 180)}] 1e-6
+set kk 0.0
+for {set i [expr {$s0 + 1}]} {$i < $b1} {incr i} { set kk [expr {max($kk, abs([lindex [dict get $gs ks] $i]))}] }
+testkit check "stage_gap_shape: straight through the gap" {$kk < 1e-6}
+testkit same "stage_gap_shape: the residues beside the gap do not turn" [lrange [dict get $gs turns] 8 9] {0.0 0.0}
+testkit same "stage_far_apart gapped 1UBQ" [too_close $gs] 0
+set kmax 0.0
+foreach k [dict get $gs ks] { set kmax [expr {max($kmax, abs($k))}] }
+testkit check "stage_radius gapped 1UBQ" {$kmax <= 1 / 14.0}
+testkit near "height: ramp lip" [${S}::height $gs [dict get $g lip]] [expr {[${S}::height $gs [dict get $g ramp]] + 12 * tan(6 * acos(-1) / 180)}] 0.2
+
+# Synthetic chains: a zigzag of α carbons 3.8 Å apart.
+proc zigzag {nums {jumpAt -1} {jump 0}} {
+    set out {}
+    set x 0.0
+    set i 0
+    foreach n $nums {
+        if {$i == $jumpAt} { set x [expr {$x + $jump}] }
+        lappend out [dict create name ALA num $n ins "" xyz [list $x [expr {($i % 2) * 0.9}] 0.0] ss LOOP b 20.0]
+        set x [expr {$x + 3.69}]
+        incr i
+    }
+    return $out
+}
+set z [zigzag {1 2 3 4 5 6 7 8 9 10 11 12} 6 7.6]
+set g [lindex [dict get [${S}::layout $z] gaps] 0]
+testkit same "stage_gap_missing_by_distance: 11.3 Å between numbers in a row: 2 missing" [dict get $g missing] 2
+set z [zigzag [concat {1 2 3 4 5 6} [lmap k {1 2 3 4 5 6} {expr {$k + 26}}]] 6 72.0]
+testkit near "stage_gap_cap: at most 24 m" [dict get [lindex [dict get [${S}::layout $z] gaps] 0] len] 24.0 1e-9
+set z [zigzag {5 6 3 4 7 8 9 10 11 12}]
+testkit same "stage_numbers_backward: numbers going back make no gap" [dict get [${S}::layout $z] gaps] {}
+
 # Placement: the stage's plane under the protein.
 set xyzs [lmap r $res(1UBQ.pdb) {dict get $r xyz}]
 set pl [${S}::placement $xyzs]
@@ -156,4 +236,4 @@ testkit near "at: interpolated x on the grid" [dict get $at x] 10.5 1e-6
 testkit same "at: the kind" [dict get $at kind] grid
 testkit near "at: clamped below" [dict get [${S}::at $st -5] x] 0.0 1e-9
 testkit same "at: clamped above" [dict get [${S}::at $st 1e9] kind] runoff
-testkit done -min 75
+testkit done -min 105

@@ -11,8 +11,15 @@
 # A stage is a dict: length; xs ys ths ks bths res kind, one entry a metre
 # from s = 0 at the grid's start (x, y, heading, signed curvature with +
 # turning left, the stage's heading before the weave, the residue index or
-# -1, grid|road|runoff); rs, each residue's centre s; start, finish; gaps;
-# notes {mirrored N mirrored_at {r …}}.
+# -1, grid|road|ramp|break|runoff), hs the road's height (m, + up); rs,
+# each residue's centre s; start, finish; turns, each residue's; gaps, each
+# {after r missing n ramp s0 lip s1 land s2 len L}; notes {mirrored N
+# mirrored_at {r …}}.
+#
+# Heights: the road dips where the chain is buried (many α carbons within
+# 10 Å) and climbs where it is exposed, ±2.5 m, no slope over 12%. A gap
+# (α carbons more than 4.2 Å apart) is a straight 12 m ramp at 6° and a
+# break of 8 m and 2.5 m a missing residue, at most 24 m.
 
 package require Tcl 8.6-
 package require racetrack::fp::vec 0.1
@@ -30,6 +37,14 @@ namespace eval ::racetrack::stage {
     variable RADIUS_MIN 14.0
     variable HALF 3.3          ;# half the road's width
     variable DENSE 0.25        ;# m between the points the road is built from
+    variable BUMP 2.5          ;# m: the highest and lowest bump
+    variable SLOPE 0.12        ;# the steepest slope, a metre
+    variable GAP_DIST 4.2      ;# Å between α carbons: a gap beyond
+    variable BREAK0 8.0        ;# m: the shortest break
+    variable BREAK_PER 2.5     ;# m more a missing residue
+    variable BREAK_MAX 24.0    ;# m: the longest
+    variable RAMP 12.0         ;# m: the ramp before a break
+    variable RAMP_DEG 6.0      ;# its angle (10° let a car at 10 m/s clear 8 m)
 }
 
 # --- placement: the stage's plane under the protein ---------------------------------------------
@@ -167,19 +182,78 @@ proc ::racetrack::stage::Turns {residues straight} {
     return $turns
 }
 
-# The helix runs: {first count} each.
-proc ::racetrack::stage::HelixRuns {residues} {
+# The helix runs, not across a gap: {first count} each.
+proc ::racetrack::stage::HelixRuns {residues gaps} {
     set runs {}
     set first -1
     set i 0
     foreach r [concat $residues [list {ss END}]] {
         set h [expr {[dict get $r ss] eq "HELIX"}]
-        if {$h && $first < 0} { set first $i }
         if {!$h && $first >= 0} { lappend runs [list $first [expr {$i - $first}]]; set first -1 }
+        if {$h && $first < 0} { set first $i }
+        if {$h && $i in $gaps} { lappend runs [list $first [expr {$i - $first + 1}]]; set first -1 }
         incr i
     }
     return $runs
 }
+
+# --- burial, gaps -------------------------------------------------------------------------------
+
+# Each residue's burial: the α carbons within 10 Å of its own.
+proc ::racetrack::stage::burial {residues} {
+    set xyzs [lmap r $residues {dict get $r xyz}]
+    set out {}
+    foreach p $xyzs {
+        set c -1
+        foreach q $xyzs { if {[::racetrack::fp::vec::dist2 $p $q] <= 100.0} { incr c } }
+        lappend out $c
+    }
+    return $out
+}
+
+# The residues r after which the chain breaks: α carbons more than 4.2 Å apart.
+proc ::racetrack::stage::gap_after {residues} {
+    variable GAP_DIST
+    set out {}
+    for {set r 0} {$r < [llength $residues] - 1} {incr r} {
+        if {[::racetrack::fp::vec::dist [dict get [lindex $residues $r] xyz] [dict get [lindex $residues $r+1] xyz]] > $GAP_DIST} { lappend out $r }
+    }
+    return $out
+}
+
+# How many residues are missing after r: the jump in numbers when they go
+# up by more than one, else from the distance (3.8 Å a residue).
+proc ::racetrack::stage::Missing {residues r} {
+    set a [lindex $residues $r]; set b [lindex $residues $r+1]
+    set jump [expr {[dict get $b num] - [dict get $a num]}]
+    if {$jump > 1} { return [expr {$jump - 1}] }
+    set d [::racetrack::fp::vec::dist [dict get $a xyz] [dict get $b xyz]]
+    expr {max(0, int(round($d / 3.8)) - 1)}
+}
+
+# The nearest-rank percentile p (0..1) of numbers.
+proc ::racetrack::stage::Percentile {values p} {
+    set v [lsort -real $values]
+    lindex $v [expr {max(0, int(ceil($p * [llength $v])) - 1)}]
+}
+
+# Each residue's height (m): buried low, exposed high, smoothed over 3.
+proc ::racetrack::stage::ResidueHeights {residues} {
+    variable BUMP
+    set b [burial $residues]
+    set p10 [Percentile $b 0.1]; set p90 [Percentile $b 0.9]
+    set n [llength $b]
+    if {$p90 == $p10} { return [lrepeat $n 0.0] }
+    set raw [lmap x $b { expr {max(-$BUMP, min($BUMP, $BUMP - 2 * $BUMP * ($x - $p10) / double($p90 - $p10)))} }]
+    set out {}
+    for {set r 0} {$r < $n} {incr r} {
+        set q [lrange $raw [expr {max(0, $r - 1)}] [expr {min($n - 1, $r + 1)}]]
+        lappend out [expr {[tcl::mathop::+ {*}$q] / double([llength $q])}]
+    }
+    return $out
+}
+
+# --- the layout ---------------------------------------------------------------------------------
 
 # The road laid out from the residues (dicts {name num ins xyz ss b}).
 proc ::racetrack::stage::layout {residues} {
@@ -190,11 +264,20 @@ proc ::racetrack::stage::layout {residues} {
     variable WEAVE_A
     variable WEAVE_L
     variable DENSE
+    variable BREAK0
+    variable BREAK_PER
+    variable BREAK_MAX
+    variable RAMP
+    variable RAMP_DEG
+    variable SLOPE
     set n [llength $residues]
     set PI [expr {acos(-1)}]
+    set gapat [gap_after $residues]
 
     # the turns, mirrored to keep the stage's heading within ±45°
-    set turns [Turns $residues [list 0 [expr {$n - 1}]]]
+    set straight [list 0 [expr {$n - 1}]]
+    foreach r $gapat { lappend straight $r [expr {$r + 1}] }
+    set turns [Turns $residues $straight]
     set hstart {}
     set h 0.0
     set mirrored {}
@@ -206,29 +289,50 @@ proc ::racetrack::stage::layout {residues} {
     }
     set hend $h
 
+    # the segments of the base line: {kind T0 length residue heading0 turn}
+    set segs [list [list grid 0.0 $GRID -1 0.0 0.0]]
+    set T $GRID
+    set rT0 {}
+    set gapsegs {}
+    for {set r 0} {$r < $n} {incr r} {
+        lappend rT0 $T
+        lappend segs [list road $T $STEP $r [lindex $hstart $r] [lindex $turns $r]]
+        set T [expr {$T + $STEP}]
+        if {$r in $gapat} {
+            set miss [Missing $residues $r]
+            set L [expr {min($BREAK_MAX, $BREAK0 + $BREAK_PER * $miss)}]
+            set hh [expr {[lindex $hstart $r] + [lindex $turns $r]}]
+            lappend gapsegs [list $r $miss $T [expr {$T + $RAMP}] [expr {$T + $RAMP + $L}] $L]
+            lappend segs [list ramp $T $RAMP -1 $hh 0.0] [list break [expr {$T + $RAMP}] $L -1 $hh 0.0]
+            set T [expr {$T + $RAMP + $L}]
+        }
+    }
+    set roadend $T
+    lappend segs [list runoff $T $RUNOFF -1 $hend 0.0]
+    set Ttot [expr {$T + $RUNOFF}]
+
     # the weave of each helix run: {T0 T1 lambda a}
     set weaves {}
-    foreach run [HelixRuns $residues] {
+    foreach run [HelixRuns $residues $gapat] {
         lassign $run first count
         set L [expr {$STEP * $count}]
         set nw [expr {max(1, round($L / $WEAVE_L))}]
         set lambda [expr {$L / $nw}]
-        lappend weaves [list [expr {$GRID + $STEP * $first}] [expr {$GRID + $STEP * ($first + $count)}] $lambda \
-            [expr {min($WEAVE_A, $lambda ** 2 / (4 * $PI ** 2 * 15.0))}]]
+        set T0 [lindex $rT0 $first]
+        lappend weaves [list $T0 [expr {$T0 + $L}] $lambda [expr {min($WEAVE_A, $lambda ** 2 / (4 * $PI ** 2 * 15.0))}]]
     }
 
-    # the road built at every DENSE m of the base line (T), then measured
-    set roadend [expr {$GRID + $STEP * $n}]
-    set Ttot [expr {$roadend + $RUNOFF}]
+    # the road built at every DENSE m of the base line, then measured
     set m [expr {int(round($Ttot / $DENSE))}]
     set bx 0.0; set by 0.0
-    set Px {}; set Py {}; set Bh {}
-    set wi 0
+    set Px {}; set Py {}; set Bh {}; set Seg {}
+    set si 0
     for {set k 0} {$k <= $m} {incr k} {
         set T [expr {$k * $DENSE}]
-        set bth [BaseHeading $T $hstart $turns $hend]
+        while {$si < [llength $segs] - 1 && $T >= [lindex $segs $si+1 1] - 1e-9} { incr si }
+        set bth [SegHeading [lindex $segs $si] $T]
         if {$k > 0} {
-            set mid [BaseHeading [expr {$T - $DENSE / 2}] $hstart $turns $hend]
+            set mid [SegHeading [lindex $segs $si] [expr {$T - $DENSE / 2}]]
             set bx [expr {$bx + $DENSE * cos($mid)}]
             set by [expr {$by + $DENSE * sin($mid)}]
         }
@@ -240,16 +344,20 @@ proc ::racetrack::stage::layout {residues} {
         lappend Px [expr {$bx - sin($bth) * $w}]
         lappend Py [expr {$by + cos($bth) * $w}]
         lappend Bh $bth
+        lappend Seg $si
     }
-    # arc length along the built road
     set cum {0.0}
     for {set k 1} {$k <= $m} {incr k} {
         lappend cum [expr {[lindex $cum end] + hypot([lindex $Px $k] - [lindex $Px $k-1], [lindex $Py $k] - [lindex $Py $k-1])}]
     }
     set finish [ArcAt $cum [expr {$roadend / $DENSE}]]
     set length [expr {$finish + $RUNOFF}]
-    set rs {}
-    for {set r 0} {$r < $n} {incr r} { lappend rs [ArcAt $cum [expr {($GRID + $STEP * $r + $STEP / 2) / $DENSE}]] }
+    set rs [lmap T0 $rT0 { ArcAt $cum [expr {($T0 + $STEP / 2) / $DENSE}] }]
+    set gaps [lmap g $gapsegs {
+        lassign $g r miss T0 T1 T2 L
+        dict create after $r missing $miss ramp [ArcAt $cum [expr {$T0 / $DENSE}]] \
+            lip [ArcAt $cum [expr {$T1 / $DENSE}]] land [ArcAt $cum [expr {$T2 / $DENSE}]] len $L
+    }]
 
     # one sample a metre of road
     set xs {}; set ys {}; set bths {}; set res {}; set kind {}
@@ -258,36 +366,83 @@ proc ::racetrack::stage::layout {residues} {
     for {set i 0} {$i <= $ns} {incr i} {
         while {$k < $m - 1 && [lindex $cum $k+1] < $i} { incr k }
         set c0 [lindex $cum $k]; set c1 [lindex $cum $k+1]
-        set f [expr {$c1 > $c0 ? ($i - $c0) / ($c1 - $c0) : 0.0}]
+        set f 0.0
+        if {$c1 > $c0} { set f [expr {($i - $c0) / ($c1 - $c0)}] }
         set f [expr {max(0.0, min(1.0, $f))}]
         lappend xs [expr {[lindex $Px $k] + $f * ([lindex $Px $k+1] - [lindex $Px $k])}]
         lappend ys [expr {[lindex $Py $k] + $f * ([lindex $Py $k+1] - [lindex $Py $k])}]
-        set T [expr {($k + $f) * $DENSE}]
-        lappend bths [BaseHeading $T $hstart $turns $hend]
-        if {$T < $GRID - 1e-9} {
-            lappend res -1; lappend kind grid
-        } elseif {$T >= $roadend - 1e-9 || $i > $finish} {
-            lappend res -1; lappend kind runoff
-        } else {
-            lappend res [expr {min($n - 1, int(floor(($T - $GRID) / $STEP)))}]; lappend kind road
-        }
+        lappend bths [expr {[lindex $Bh $k] + $f * ([lindex $Bh $k+1] - [lindex $Bh $k])}]
+        set kk $k
+        if {$f >= 1.0} { incr kk }
+        set seg [lindex $segs [lindex $Seg $kk]]
+        lappend kind [lindex $seg 0]
+        lappend res [lindex $seg 3]
     }
     lassign [Headings $xs $ys] ths ks
-    dict create length $length xs $xs ys $ys ths $ths ks $ks bths $bths res $res kind $kind rs $rs \
-        start [expr {double($GRID)}] finish $finish gaps {} turns $turns \
+
+    # heights: the residues' between their centres, slopes kept within 12%,
+    # then the ramps and breaks
+    set H [ResidueHeights $residues]
+    set hs {}
+    set r 0
+    foreach i [lsearch -all [lrepeat [llength $xs] 0] 0] {
+        while {$r < $n - 1 && [lindex $rs $r+1] <= $i} { incr r }
+        if {$i <= [lindex $rs 0]} {
+            lappend hs [lindex $H 0]
+        } elseif {$r >= $n - 1} {
+            lappend hs [lindex $H end]
+        } else {
+            set a [lindex $rs $r]; set b [lindex $rs $r+1]
+            lappend hs [expr {[lindex $H $r] + ($i - $a) / ($b - $a) * ([lindex $H $r+1] - [lindex $H $r])}]
+        }
+    }
+    set last [expr {[llength $hs] - 1}]
+    for {set i 1} {$i <= $last} {incr i} {
+        set p [lindex $hs $i-1]
+        lset hs $i [expr {max($p - $SLOPE, min($p + $SLOPE, [lindex $hs $i]))}]
+    }
+    for {set i [expr {$last - 1}]} {$i >= 0} {incr i -1} {
+        set p [lindex $hs $i+1]
+        lset hs $i [expr {max($p - $SLOPE, min($p + $SLOPE, [lindex $hs $i]))}]
+    }
+    set tn [expr {tan($RAMP_DEG * $PI / 180)}]
+    set base $hs
+    foreach g $gaps {
+        set h0 [Interp $base [dict get $g ramp]]
+        set h1 [expr {$h0 + $tn * [dict get $g lip] - $tn * [dict get $g ramp]}]
+        set h2 [Interp $base [dict get $g land]]
+        for {set i [expr {int(ceil([dict get $g ramp]))}]} {$i <= $last && $i < [dict get $g land]} {incr i} {
+            if {$i < [dict get $g lip]} {
+                lset hs $i [expr {$h0 + $tn * ($i - [dict get $g ramp])}]
+            } else {
+                lset hs $i [expr {$h1 + ($i - [dict get $g lip]) / [dict get $g len] * ($h2 - $h1)}]
+            }
+        }
+    }
+
+    dict create length $length xs $xs ys $ys hs $hs ths $ths ks $ks bths $bths res $res kind $kind rs $rs \
+        start [expr {double($GRID)}] finish $finish gaps $gaps turns $turns \
         notes [dict create mirrored [llength $mirrored] mirrored_at $mirrored]
 }
 
-# The stage's heading at T m of the base line.
-proc ::racetrack::stage::BaseHeading {T hstart turns hend} {
-    variable GRID
-    variable STEP
-    if {$T < $GRID} { return 0.0 }
-    set r [expr {int(floor(($T - $GRID) / $STEP))}]
-    if {$r >= [llength $turns]} { return $hend }
-    set f [expr {($T - $GRID - $STEP * $r) / $STEP}]
-    expr {[lindex $hstart $r] + [lindex $turns $r] * $f}
+# The stage's heading at T m of the base line, in its segment.
+proc ::racetrack::stage::SegHeading {seg T} {
+    lassign $seg kind T0 len r h0 turn
+    if {$kind ne "road"} { return $h0 }
+    expr {$h0 + $turn * max(0.0, min(1.0, ($T - $T0) / $len))}
 }
+
+# A list of values a metre apart, at s.
+proc ::racetrack::stage::Interp {values s} {
+    set last [expr {[llength $values] - 1}]
+    set s [expr {max(0.0, min(double($last), double($s)))}]
+    set i [expr {min($last, int(floor($s)))}]
+    set j [expr {min($last, $i + 1)}]
+    expr {[lindex $values $i] + ($s - $i) * ([lindex $values $j] - [lindex $values $i])}
+}
+
+# The road's height at s (without sway).
+proc ::racetrack::stage::height {stage s} { Interp [dict get $stage hs] $s }
 
 # The arc length at a fractional index of the dense points.
 proc ::racetrack::stage::ArcAt {cum x} {
