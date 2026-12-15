@@ -78,6 +78,15 @@ testkit same scenery_draws_cuemode [display get cuemode] Exp2
 testkit check scenery_draws_background_borrowed {[colorinfo index [colorinfo category Display Background]] in $IDS}
 testkit near scenery_draws_background_rgb [off_by Background #437e8e] 0 [expr {0.5 / 255}]
 testkit check scenery_draws_reach {[${S}::reach] > 0}
+# matte, as the website's grounds and shapes: no highlight where the camera looks straight down
+set mats [lsort -unique [lmap id [graphics $sm list] {
+    set d [graphics $sm info $id]
+    if {[lindex $d 0] ne "material"} continue
+    # (graphics info gives a material by its place in material list)
+    lindex [material list] [lindex $d 1]
+}]]
+testkit same scenery_draws_matte $mats {Diffuse FoldParkFloor}
+testkit near scenery_draws_floor_matte [lindex [material settings FoldParkFloor] 1] 0 1e-6
 testkit same scenery_draws_top_kept [molinfo top] $m
 testkit same scenery_draws_views_kept [dict get [vmdkit vmd views [list $m]] $m] $view0
 
@@ -232,4 +241,4 @@ mol delete $m
 
 color change rgb 23 {*}$rgb23
 testkit same scenery_no_bgerror $::bgerrors {}
-testkit done -min 67
+testkit done -min 69

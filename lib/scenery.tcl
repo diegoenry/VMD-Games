@@ -210,11 +210,13 @@ proc ::foldpark::scenery::Keep {} {
     set Kept $k
 }
 
-# The translucent material of the floors, glows and cells.
+# The translucent material of the floors, glows and cells: matte (VMD's
+# Diffuse), as the shapes are, so that no highlight shows where the camera
+# looks straight down.
 proc ::foldpark::scenery::Material {name} {
     variable MATERIAL
     variable OPACITY
-    if {$MATERIAL ni [material list]} { material add $MATERIAL copy Transparent }
+    if {$MATERIAL ni [material list]} { material add $MATERIAL copy Diffuse }
     set opacity 0.5
     if {[dict exists $OPACITY $name]} { set opacity [dict get $OPACITY $name] }
     material change opacity $MATERIAL $opacity
@@ -326,7 +328,7 @@ proc ::foldpark::scenery::Reach {items park} {
 proc ::foldpark::scenery::Graphics {track items ids} {
     variable MATERIAL
     set W $::foldpark::track::WORLD_SCALE
-    set out [list {materials on} {material Opaque}]
+    set out [list {materials on} {material Diffuse}]
     set colour ""
     set material opaque
     foreach it $items {
@@ -340,7 +342,7 @@ proc ::foldpark::scenery::Graphics {track items ids} {
         if {$kind eq "sphere"} { set want [lindex $it 4] }
         if {$kind eq "disc"} { set want [lindex $it 5] }
         if {$want ne $material} {
-            if {$want eq "floor"} { lappend out [list material $MATERIAL] } else { lappend out {material Opaque} }
+            if {$want eq "floor"} { lappend out [list material $MATERIAL] } else { lappend out {material Diffuse} }
             set material $want
         }
         switch -- $kind {
