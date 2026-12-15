@@ -19,9 +19,11 @@ Newest first.
   no longer leaves those rails, out of place. The cars are seated again
   after a pause by a seek or at an open track's end, as after a pause.
 - **Fixed**: a free amino acid bound as a ligand (HETATM GLU 901 in chain
-  A) is no longer ridden as the chain's last residue. VMD's STRIDE reading
-  a whole big molecule as coil (above about 7,600 residues) is taken for
-  a failure: the website's geometric estimate is used. A STRIDE run that
+  A, after the chain and away from its end) is no longer ridden as the
+  chain's last residue; residues at the model's gaps still are. VMD's
+  STRIDE reading every residue of a molecule of 2,000 residues or more as
+  coil (it does above about 7,600) is taken for a failure: the website's
+  geometric estimate is used. A STRIDE run that
   failed once is no longer read in place of the run after it. STRIDE is
   not run on α-carbon traces (it printed five errors).
 - **Fixed**: the window opened again after it was closed mid-build has its

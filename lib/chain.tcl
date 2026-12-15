@@ -33,8 +33,13 @@ namespace eval ::foldpark::chain {
     variable MIN_RESIDUES 8
     # a molecule whose every protein residue STRIDE reads as coil, from this
     # many on, is taken for STRIDE failing (VMD's gives every residue coil
-    # above about 7,600 residues, measured)
-    variable STRIDE_COIL 30
+    # above about 7,600 residues, measured); fewer are believed (an unfolded
+    # or extended chain is coil throughout)
+    variable STRIDE_COIL 2000
+    # the farthest a chain's guide atom stands from the one before: α
+    # carbons (3.8 Å in a chain), else nucleotides (C4′)
+    variable STEP {CA 4.5 CA2 4.5}
+    variable STEP_NUCLEIC 8.0
 }
 
 # --- pure ---------------------------------------------------------------------------------------
@@ -128,7 +133,7 @@ proc ::foldpark::chain::structure {chains} {
 # The guide atoms of molecule m at a frame, one a residue, grouped into
 # pieces in atom order: a list of {key label id isNucleic rows}, a row
 # {index residue name resname resid insertion x y z beta}. Pieces under 8
-# residues are left out, and residues not bonded to the rest (Bonded).
+# residues are left out, and a ligand written in the chain (Bonded).
 proc ::foldpark::chain::Pieces {m frame} {
     variable GUIDE
     set rows [vmdkit vmd scope {
@@ -181,19 +186,42 @@ proc ::foldpark::chain::Group {rows} {
     return $out
 }
 
-# A piece's rows without the residues alone in their bonded fragment, when
-# the rest are bonded to each other (a fragment holding two or more): a
-# free amino acid or other ligand the file places in the chain, which the
-# website never reads (ATOM records only). A trace without bonds (CA only:
-# each residue alone) keeps them all, as does a piece mostly of lone
-# residues. The fragment (a row's last item; none from a caller that
-# gives none) left out of the rows returned.
+# A piece's rows without a ligand the file writes in the chain (a free
+# amino acid: HETATM GLU A 901, which the website never reads, as it reads
+# ATOM records only): residues alone in their bonded fragment after the
+# chain's last bonded residue (atom order), from the first that stands
+# farther from the residue before it than a chain's step (STEP). Residues
+# alone at the chain's gaps (between missing residues, without their C, α
+# carbons alone) are kept, as is every residue of a trace without bonds
+# (each alone) and of a piece mostly dropped. The fragment (a row's last
+# item; none from a caller that gives none) left out of the rows returned.
 proc ::foldpark::chain::Bonded {prows} {
     variable MIN_RESIDUES
+    variable STEP
+    variable STEP_NUCLEIC
     set count [dict create]
     foreach row $prows { dict incr count [lindex $row 10] }
-    set kept [lmap row $prows { if {[dict get $count [lindex $row 10]] < 2} continue; set row }]
-    if {[llength $kept] < $MIN_RESIDUES || 2 * [llength $kept] < [llength $prows]} { set kept $prows }
+    set n [llength $prows]
+    set last -1
+    for {set i 0} {$i < $n} {incr i} {
+        if {[dict get $count [lindex $prows $i 10]] >= 2} { set last $i }
+    }
+    set end $n
+    if {$last >= 0} {
+        for {set i [expr {$last + 1}]} {$i < $n} {incr i} {
+            set row [lindex $prows $i]
+            set step $STEP_NUCLEIC
+            if {[dict exists $STEP [lindex $row 2]]} { set step [dict get $STEP [lindex $row 2]] }
+            lassign [lrange $row 6 8] x y z
+            lassign [lrange [lindex $prows [expr {$i - 1}]] 6 8] px py pz
+            if {hypot(hypot($x - $px, $y - $py), $z - $pz) > $step} {
+                set end $i
+                break
+            }
+        }
+    }
+    set kept [lrange $prows 0 [expr {$end - 1}]]
+    if {[llength $kept] < $MIN_RESIDUES || 2 * [llength $kept] < $n} { set kept $prows }
     lmap row $kept { lrange $row 0 9 }
 }
 
@@ -257,8 +285,8 @@ proc ::foldpark::chain::structure_of {m args} {
 }
 
 # Whether STRIDE read every protein residue it could read (with N, C and O)
-# as coil, STRIDE_COIL of them or more: a folded protein is never all coil,
-# and VMD's STRIDE gives that when it fails on a big molecule.
+# as coil, STRIDE_COIL of them or more: VMD's STRIDE gives that when it
+# fails on a big molecule, and no molecule that big is coil throughout.
 proc ::foldpark::chain::AllCoil {pieces codes backbone} {
     variable STRIDE_COIL
     set n 0

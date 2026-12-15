@@ -135,6 +135,37 @@ mol delete $m
 set m [mol new [file join $data 1UBQ_CA.pdb] waitfor all]
 testkit same chain_ca_only_keeps_all [lmap p [${C}::pieces $m] { dict get $p count }] 76
 mol delete $m
+# a chain's own residues alone in their fragment, at gaps in the model, are
+# ridden as the website rides them (ATOM records): one between two missing
+# residues, the first without its C and O, a stretch of α carbons alone
+# inside the chain and at its end. 1UBQ's ATOM records, those keep says
+# yes to ({resid name}), in tests/out/file
+proc ubq_variant {file keep} {
+    set out {}
+    foreach l [lsearch -all -inline -regexp [split [vmdkit files read_text [file join $::data 1UBQ.pdb]] \n] {^ATOM}] {
+        if {[apply [list {resid name} $keep] [string trim [string range $l 22 25]] [string trim [string range $l 12 15]]]} {
+            lappend out $l
+        }
+    }
+    lappend out END
+    set path [file join $::plugintest::out $file]
+    set f [open $path w]; puts $f [join $out \n]; close $f
+    return $path
+}
+proc ridden {path} {
+    set m [mol new $path type pdb waitfor all]
+    set r [lmap x [dict get [lindex [dict get [${::C}::structure_of $m] chains] 0] residues] { dict get $x resSeq }]
+    mol delete $m
+    return $r
+}
+set r [ridden [ubq_variant 1UBQ_gap.pdb { expr {$resid ni {10 12}} }]]
+testkit same chain_gap_residue_ridden [list [llength $r] [expr {11 in $r}]] {74 1}
+set r [ridden [ubq_variant 1UBQ_nterm.pdb { expr {$resid != 1 || $name ni {C O}} }]]
+testkit same chain_first_without_c_ridden [list [llength $r] [lindex $r 0]] {76 1}
+set r [ridden [ubq_variant 1UBQ_castretch.pdb { expr {$resid < 20 || $resid > 29 || $name eq "CA"} }]]
+testkit same chain_ca_stretch_ridden [llength $r] 76
+set r [ridden [ubq_variant 1UBQ_caend.pdb { expr {$resid < 70 || $name eq "CA"} }]]
+testkit same chain_ca_end_ridden [list [llength $r] [lindex $r end]] {76 76}
 
 # VMD's STRIDE as measured: above about 7,600 residues it gives every
 # residue coil (its own assignment too); a run may fail once. mol ssrecalc
@@ -159,10 +190,19 @@ proc with_ssrecalc {body script} {
 proc ss_of {read} { lmap r [dict get [lindex [dict get $read chains] 0] residues] { dict get $r ss } }
 set m [mol new [file join $data 1UBQ.pdb] waitfor all]
 set truth [ss_of [${C}::structure_of $m]]
-# every residue coil from a folded protein: taken for a failure, the
-# geometric rule used
+# every residue coil: believed for a molecule under STRIDE_COIL residues
+# (an unfolded or extended chain is coil); from STRIDE_COIL on (2,000: far
+# below the failure, far above a chain coil throughout), taken for a
+# failure and the geometric rule used (the limit lowered here for 1UBQ)
 set read ""
-with_ssrecalc { set a [atomselect $m all]; $a set structure C; $a delete } { set read [${C}::structure_of $m] }
+set allcoil { set a [atomselect $m all]; $a set structure C; $a delete }
+with_ssrecalc $allcoil { set read [${C}::structure_of $m] }
+testkit same chain_stride_all_coil_believed [lsort -unique [ss_of $read]] LOOP
+set limit [set ${C}::STRIDE_COIL]
+testkit check chain_stride_coil_limit {$limit >= 2000 && $limit < 7600}
+set ${C}::STRIDE_COIL 50
+with_ssrecalc $allcoil { set read [${C}::structure_of $m] }
+set ${C}::STRIDE_COIL $limit
 set residues [dict get [lindex [dict get $read chains] 0] residues]
 testkit same chain_stride_all_coil_geometric [ss_of $read] [${C}::geometric_ss $residues 0]
 # the first run failing (the assignment left as it was), the next one read
@@ -174,4 +214,4 @@ set m [mol new [file join $data 1UBQ_CA.pdb] waitfor all]
 with_ssrecalc { ::fptest_mol ssrecalc $m } { ${C}::structure_of $m }
 testkit same chain_ca_only_no_stride $::ssrecalcs 0
 mol delete $m
-testkit done -min 49
+testkit done -min 55
