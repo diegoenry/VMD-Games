@@ -471,6 +471,7 @@ proc ::foldpark::track::Within {progress stage done total} {
 # -banking 1.15, -progress "" (a kit progress command).
 proc ::foldpark::track::build {structure chainId args} {
     variable PI
+    variable WORLD_SCALE
     set o [vmdkit opts FOLDPARK "foldpark track build" \
         {-smoothing 0.62 -loops 1.45 -closed 1 -banking 1.15 -progress ""} $args]
     set smoothing [expr {double([dict get $o -smoothing])}]
@@ -491,6 +492,14 @@ proc ::foldpark::track::build {structure chainId args} {
     set residues [dict get $chain residues]
     set nRes [llength $residues]
     set rawPoints [dict get $w rawPoints]
+    # residues all within 1 Å of the first (placeholder coordinates): no track
+    set p0 [lindex $rawPoints 0]
+    set far 0.0
+    foreach p $rawPoints { set far [expr {max($far, [::foldpark::vec::dist $p0 $p])}] }
+    if {$far < $WORLD_SCALE} {
+        return -code error -errorcode {FOLDPARK VALUE} \
+            "[dict get $chain label]: its residues all stand within 1 Å of each other: there is no track to ride"
+    }
     set yShift [dict get $w yShift]
     vmdkit tick $progress 0 10
 

@@ -226,7 +226,7 @@ proc ::foldpark::player::seek_to {u} {
     variable Chase
     variable Track
     NeedTrack seek
-    if {![string is double -strict $u]} {
+    if {![Finite $u]} {
         return -code error -errorcode {FOLDPARK VALUE} "seek \"$u\": must be a number from 0 to 1"
     }
     set u [expr {double($u)}]
@@ -250,7 +250,7 @@ proc ::foldpark::player::seek_to {u} {
 # The rider's speed multiplier, 0.2 to 3.5 (the website's slider).
 proc ::foldpark::player::speed {x} {
     variable Speed
-    if {![string is double -strict $x] || $x < 0.2 || $x > 3.5} {
+    if {![Finite $x] || $x < 0.2 || $x > 3.5} {
         return -code error -errorcode {FOLDPARK VALUE} "speed \"$x\": must be a number from 0.2 to 3.5"
     }
     set Speed [expr {double($x)}]
@@ -318,6 +318,13 @@ proc ::foldpark::player::tick {dt} {
     Apply $dt
     Tell tick
     return [status]
+}
+
+# Whether x is a finite number (not NaN, Inf or too big for a double).
+proc ::foldpark::player::Finite {x} {
+    if {![string is double -strict $x]} { return 0 }
+    if {[catch {expr {abs(double($x)) < Inf}} ok]} { return 0 }
+    return $ok
 }
 
 # Where the ride is: {state u v camera speed resIdx label}.

@@ -114,4 +114,64 @@ testkit same chain_stride_fails_geometric [lmap r $residues {dict get $r ss}] [$
 testkit same chain_stride_fails_structure_kept [lsort -unique [$all get structure]] C
 $all delete
 mol delete $m
-testkit done -min 42
+
+# a free amino acid in the chain's file (a ligand: HETATM GLU A 901, alone
+# in its bonded fragment) is not the chain's last residue, as on the
+# website (ATOM records only); a CA-only trace (no bonds) keeps every one
+set lines [split [vmdkit files read_text [file join $data 1UBQ.pdb]] \n]
+set lines [lsearch -all -inline -regexp $lines {^ATOM}]
+set k 700
+foreach {n x y z} {N 60.0 30.0 10.0 CA 61.4 30.0 10.0 C 62.0 31.4 10.0 O 61.3 32.4 10.0 CB 62.0 29.0 11.0} {
+    lappend lines [format "HETATM%5d  %-3s GLU A 901    %8.3f%8.3f%8.3f  1.00 20.00           %s" [incr k] $n $x $y $z [string index $n 0]]
+}
+lappend lines END
+set lig [file join $::plugintest::out 1UBQ_GLU.pdb]
+set f [open $lig w]; puts $f [join $lines \n]; close $f
+set m [mol new $lig type pdb waitfor all]
+testkit same chain_ligand_not_counted [lmap p [${C}::pieces $m] { dict get $p count }] 76
+set last [lindex [residues_of [${C}::structure_of $m]] 0 1 end]
+testkit same chain_ligand_not_ridden $last {GLY 76 {}}
+mol delete $m
+set m [mol new [file join $data 1UBQ_CA.pdb] waitfor all]
+testkit same chain_ca_only_keeps_all [lmap p [${C}::pieces $m] { dict get $p count }] 76
+mol delete $m
+
+# VMD's STRIDE as measured: above about 7,600 residues it gives every
+# residue coil (its own assignment too); a run may fail once. mol ssrecalc
+# replaced for a while by body (m: the molecule; ::ssrecalcs: the calls)
+proc with_ssrecalc {body script} {
+    set ::ssrecalcs 0
+    rename ::mol ::fptest_mol
+    proc ::mol {args} [string map [list @BODY@ $body] {
+        if {[lindex $args 0] eq "ssrecalc"} {
+            incr ::ssrecalcs
+            set m [lindex $args 1]
+            @BODY@
+            return
+        }
+        uplevel 1 [list ::fptest_mol {*}$args]
+    }]
+    try { uplevel 1 $script } finally {
+        rename ::mol {}
+        rename ::fptest_mol ::mol
+    }
+}
+proc ss_of {read} { lmap r [dict get [lindex [dict get $read chains] 0] residues] { dict get $r ss } }
+set m [mol new [file join $data 1UBQ.pdb] waitfor all]
+set truth [ss_of [${C}::structure_of $m]]
+# every residue coil from a folded protein: taken for a failure, the
+# geometric rule used
+set read ""
+with_ssrecalc { set a [atomselect $m all]; $a set structure C; $a delete } { set read [${C}::structure_of $m] }
+set residues [dict get [lindex [dict get $read chains] 0] residues]
+testkit same chain_stride_all_coil_geometric [ss_of $read] [${C}::geometric_ss $residues 0]
+# the first run failing (the assignment left as it was), the next one read
+with_ssrecalc { if {$::ssrecalcs > 1} { ::fptest_mol ssrecalc $m } } { set read [${C}::structure_of $m] }
+testkit same chain_stride_second_run_read [ss_of $read] $truth
+mol delete $m
+# a CA-only trace: STRIDE not run (it can read no backbone, and says so)
+set m [mol new [file join $data 1UBQ_CA.pdb] waitfor all]
+with_ssrecalc { ::fptest_mol ssrecalc $m } { ${C}::structure_of $m }
+testkit same chain_ca_only_no_stride $::ssrecalcs 0
+mol delete $m
+testkit done -min 49

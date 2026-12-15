@@ -18,6 +18,21 @@ Newest first.
   Building another track whose rails had as many atoms as the last ones'
   no longer leaves those rails, out of place. The cars are seated again
   after a pause by a seek or at an open track's end, as after a pause.
+- **Fixed**: a free amino acid bound as a ligand (HETATM GLU 901 in chain
+  A) is no longer ridden as the chain's last residue. VMD's STRIDE reading
+  a whole big molecule as coil (above about 7,600 residues) is taken for
+  a failure: the website's geometric estimate is used. A STRIDE run that
+  failed once is no longer read in place of the run after it. STRIDE is
+  not run on α-carbon traces (it printed five errors).
+- **Fixed**: the window opened again after it was closed mid-build has its
+  ride buttons; it keeps its build settings; its Speed slider and Colour
+  menu follow `foldpark speed` and `foldpark color` (its next Build no
+  longer undid the colour). A build reports its progress before it reads
+  the secondary structure.
+- **Fixed**: refused in FoldPark's words (`{FOLDPARK …}`): a molecule with
+  no coordinates, a name not loaded (`-mol` now finds names with spaces),
+  `seek` and `speed` given NaN or Inf, `tour start` given a word for its
+  stop or partner, a chain whose residues all stand at one point.
 - **Scenery** (`foldpark scenery ?name?`, the window's Scenery menu): the
   website's nine settings around the ride, from its own seeded shapes,
   fitted to the park, with their skies and fog. Aurora Fjord, Twilight Reef

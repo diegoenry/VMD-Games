@@ -40,6 +40,8 @@ namespace eval ::foldpark::gui {
     # the stops' places, for the bar's pins
     variable Stops {}
     variable Busy 0
+    # the build settings as the window last had them (kept when it closes)
+    variable Kept {smoothing 0.62 loops 1.45 closed 1 spine 1}
     variable PAD 8
     # the website's colours of the secondary structure (exporters.js SS_RGB)
     variable SS_RGB {HELIX #ff3d8c SHEET #ffb803 LOOP #21d4ed DNA #a854f7 LIFT #73859e}
@@ -98,6 +100,8 @@ proc ::foldpark::gui::Make {} {
     trace add variable ::foldpark::scenery::Name write ::foldpark::gui::SceneryShown
     trace add variable ::foldpark::scene::Pillars write ::foldpark::gui::PillarsShown
     trace add variable ::foldpark::player::Car write ::foldpark::gui::CartShown
+    trace add variable ::foldpark::player::Speed write ::foldpark::gui::SpeedShown
+    trace add variable ::foldpark::scene::Mode write ::foldpark::gui::ColorShown
     vmdkit window fit $w
     FillPieces [vmdkit molpick get $S(mol)]
     Buttons
@@ -114,15 +118,24 @@ proc ::foldpark::gui::Descendants {top} {
 }
 
 # Closed or destroyed: the ride left (the views as before it), the build
-# stopped, the track kept drawn.
+# stopped (the controls free when the window opens again), the track kept
+# drawn, the build settings kept.
 proc ::foldpark::gui::Destroyed {top} {
     variable Tokens
     variable S
+    variable Busy
+    variable Kept
+    foreach k [dict keys $Kept] {
+        if {[info exists S(v,$k)]} { dict set Kept $k $S(v,$k) }
+    }
+    set Busy 0
     foreach {kind token} $Tokens { catch {::foldpark::${kind}::off $token} }
     set Tokens {}
     trace remove variable ::foldpark::scenery::Name write ::foldpark::gui::SceneryShown
     trace remove variable ::foldpark::scene::Pillars write ::foldpark::gui::PillarsShown
     trace remove variable ::foldpark::player::Car write ::foldpark::gui::CartShown
+    trace remove variable ::foldpark::player::Speed write ::foldpark::gui::SpeedShown
+    trace remove variable ::foldpark::scene::Mode write ::foldpark::gui::ColorShown
     catch {vmdkit job stop -host FoldPark}
     catch {::foldpark::cmd_overview}
     catch {::foldpark::contactview::hide}
@@ -139,13 +152,11 @@ proc ::foldpark::gui::Status {text} {
 proc ::foldpark::gui::TrackPart {f} {
     variable S
     variable COLORS
+    variable Kept
     ttk::labelframe $f -text Track -padding 6
-    set S(v,smoothing) 0.62
-    set S(v,loops) 1.45
-    set S(v,closed) 1
-    set S(v,spine) 1
+    dict for {k v} $Kept { set S(v,$k) $v }
     set S(v,pillars) [::foldpark::scene::pillars]
-    set S(v,color) Structure
+    set S(v,color) [dict get $COLORS [::foldpark::scene::mode]]
     set S(v,piece) ""
     set S(v,info) ""
     ttk::label $f.lmol -text Molecule
@@ -263,6 +274,8 @@ proc ::foldpark::gui::BuildProgress {done total} {
 proc ::foldpark::gui::Built {status} {
     variable S
     variable w
+    variable Busy
+    set Busy 0
     if {![winfo exists $w]} return
     SetBusy 0
     vmdkit toolbar progress $S(tb) "" -text ""
@@ -288,8 +301,9 @@ proc ::foldpark::gui::RidePart {f} {
     variable S
     variable CAMERAS
     ttk::labelframe $f -text Ride -padding 6
-    set S(v,camera) Cockpit
-    set S(v,speed) 0.65
+    set st [::foldpark::player::status]
+    set S(v,camera) [dict get $CAMERAS [dict get $st camera]]
+    set S(v,speed) [dict get $st speed]
     set S(v,cruise) [::foldpark::player::cruise]
     set S(v,scenery) [dict get [::foldpark::landscape::labels] [::foldpark::scenery::shown]]
     set S(v,cart) [::foldpark::carts::title [::foldpark::player::car]]
@@ -313,7 +327,7 @@ proc ::foldpark::gui::RidePart {f} {
     set S(speed) [ttk::scale $f.speed -from 0.2 -to 3.5 -length 160 -variable ::foldpark::gui::S(v,speed) \
         -command ::foldpark::gui::Speed]
     ttk::label $f.vspeed -width 6 -textvariable ::foldpark::gui::S(t,speed)
-    set S(t,speed) 0.65×
+    set S(t,speed) [format %.2f× $S(v,speed)]
     set S(cruise) [ttk::checkbutton $f.cruise -text Cruise -variable ::foldpark::gui::S(v,cruise) \
         -command {::foldpark::gui::Do cmd_cruise [expr {$::foldpark::gui::S(v,cruise) ? "on" : "off"}]}]
     set colors [vmdkit theme colors Fp]
@@ -408,6 +422,24 @@ proc ::foldpark::gui::Fold {} {
         UpdateCard [::foldpark::guide::state]
         vmdkit window fit $w -size [list [winfo width $w] $S(v,tall)]
     }
+}
+
+# The speed slider and the Colour menu as the ride is (foldpark speed and
+# foldpark color in the console move them too).
+proc ::foldpark::gui::SpeedShown {args} {
+    variable S
+    if {![info exists S(speed)]} return
+    set x $::foldpark::player::Speed
+    if {$S(v,speed) != $x} { set S(v,speed) $x }
+    set S(t,speed) [format %.2f× $x]
+}
+
+proc ::foldpark::gui::ColorShown {args} {
+    variable S
+    variable COLORS
+    if {![info exists S(color)]} return
+    set label [dict get $COLORS $::foldpark::scene::Mode]
+    if {$S(v,color) ne $label} { set S(v,color) $label }
 }
 
 # The speed slider: steps of 0.05.

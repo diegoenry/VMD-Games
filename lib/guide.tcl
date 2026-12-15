@@ -50,6 +50,12 @@ proc ::foldpark::guide::start {{number 1} {partner 0}} {
     if {$track eq ""} {
         return -code error -errorcode {FOLDPARK STATE} "foldpark tour: no track is built: run foldpark build first"
     }
+    if {![string is integer -strict $number]} {
+        return -code error -errorcode {FOLDPARK USAGE} "foldpark tour start \"$number\": the stop's number, from 1"
+    }
+    if {![string is boolean -strict $partner]} {
+        return -code error -errorcode {FOLDPARK USAGE} "foldpark tour start $number \"$partner\": the partner, 1 or 0"
+    }
     set Stops [::foldpark::tour::stops $track]
     if {[llength $Stops] < 2} {
         end

@@ -61,11 +61,30 @@ proc ::foldpark::Rethrow {script} {
 }
 
 proc ::foldpark::Molid {spec call} {
-    Rethrow { set m [vmdkit vmd molid $spec] }
+    # a name as VMD gives it, spaces and all (VMDKit's lookup compares the
+    # name braced); else VMDKit's lookup, its errors named by FoldPark's call
+    set m ""
+    if {[string trim $spec] ni {"" top} && ![string is integer -strict [string trim $spec]]} {
+        foreach x [molinfo list] {
+            if {[lindex [molinfo $x get name] 0] eq $spec} { set m $x; break }
+        }
+    }
+    if {$m eq ""} {
+        try {
+            Rethrow { set m [vmdkit vmd molid $spec] }
+        } trap {FOLDPARK} {msg opts} {
+            return -options $opts [string map [list "vmdkit vmd molid:" "$call:"] $msg]
+        }
+    }
     # (FoldPark's rails are stand-in residues that look like protein)
     if {$m in [dict values [vmdkit vmd owned_all -host FoldPark]]} {
         return -code error -errorcode {FOLDPARK VALUE} \
             "$call: molecule $m is FoldPark's own (its track, rails or cars), not a structure to ride"
+    }
+    # (a PSF loaded before its trajectory)
+    if {[molinfo $m get numframes] == 0} {
+        return -code error -errorcode {FOLDPARK VALUE} \
+            "$call: [lindex [molinfo $m get name] 0]: no coordinates yet: load a coordinate file or trajectory into it first"
     }
     return $m
 }
@@ -82,6 +101,9 @@ proc ::foldpark::cmd_build {args} {
 proc ::foldpark::Build {P progress} {
     set m [Molid [dict get $P mol] "foldpark build"]
     set name [lindex [molinfo $m get name] 0]
+    # (a first report before the chain is read: STRIDE takes seconds on a
+    # big molecule, and the window's job shows its progress in the meantime)
+    vmdkit tick $progress 0 10
     set structure [::foldpark::chain::structure_of $m]
     set chains [dict get $structure chains]
     if {[llength $chains] == 0} {

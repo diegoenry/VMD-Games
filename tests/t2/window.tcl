@@ -203,7 +203,33 @@ testkit check window_close_midride_state {[dict get [foldpark status] state] in 
 testkit same window_close_midride_views [::foldpark::scene::views] $views0
 testkit same window_close_midride_no_bgerror $::bgerrors ""
 testkit same window_close_scenery_stays [foldpark scenery] night
+
+# closed mid-build and opened again: the controls free (the build stopped),
+# the build settings as they were; the speed and colour as the console set
+# them, while closed and while open (the next Build keeps the colour)
+foldpark gui
+settle 250
+set ::foldpark::gui::S(v,smoothing) 0.4
+set ::foldpark::gui::S(v,closed) 0
+[S build] invoke
+destroy $w
+for {set k 0} {$k < 100 && [vmdkit job running -host FoldPark] ne ""} {incr k} { settle 100 }
+foldpark speed 2
+foldpark color hydro
+foldpark gui
+settle 250
+testkit same window_reopen_controls_free [list [[S build] instate disabled] [[S board] instate disabled] [[S restart] instate disabled]] {0 0 0}
+testkit same window_reopen_settings_kept [list $::foldpark::gui::S(v,smoothing) $::foldpark::gui::S(v,closed) $::foldpark::gui::S(t,smoothing)] {0.4 0 0.40}
+testkit same window_reopen_speed [list [expr {double($::foldpark::gui::S(v,speed))}] $::foldpark::gui::S(t,speed)] {2.0 2.00×}
+testkit same window_reopen_color $::foldpark::gui::S(v,color) Hydrophobicity
+foldpark speed 1.5
+foldpark color rainbow
+settle
+testkit same window_speed_follows [list [expr {double($::foldpark::gui::S(v,speed))}] $::foldpark::gui::S(t,speed)] {1.5 1.50×}
+testkit same window_color_follows $::foldpark::gui::S(v,color) "Rainbow (N → C)"
+destroy $w
+settle
 foldpark clear
 testkit same window_no_bgerror $::bgerrors ""
 mol delete $m
-testkit done -min 44
+testkit done -min 50

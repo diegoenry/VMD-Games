@@ -52,7 +52,10 @@ to build on or list pieces of (`{FOLDPARK VALUE}`).
 The work runs at once and the call returns when the track is drawn (the
 window runs it in the background). A molecule with no chain to ride is
 refused: `<name>: no protein or nucleic-acid chain with at least 8
-residues. Chromosome rides are planned for a later version.` Building again
+residues. Chromosome rides are planned for a later version.` So is a
+molecule with no coordinates yet (a PSF before its trajectory), and a
+chain whose residues all stand within 1 Å of each other (`{FOLDPARK
+VALUE}`). Building again
 reuses the track's molecule; a ride going on is left first.
 
 ## `foldpark pieces ?mol?`

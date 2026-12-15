@@ -96,7 +96,14 @@ in the chase picture above, or hide the structure while you ride.
 ## What differs from the website
 
 - **Secondary structure** is VMD's (STRIDE), not the PDB file's HELIX and
-  SHEET records; when STRIDE fails the website's geometric estimate is used.
+  SHEET records. When STRIDE fails, cannot read the chain (α carbons
+  only), or reads a whole protein as coil (VMD's STRIDE does that above
+  about 7,600 residues), the website's geometric estimate is used: it
+  finds strands well and short helices poorly.
+- **Residues ridden.** A residue alone in its bonded fragment (a free
+  amino acid bound as a ligand, written in the chain) is left out, as the
+  website reads only a file's ATOM records; a trace of α carbons alone,
+  without bonds, keeps every residue.
 - **Colours** come from VMD's colour scale (the value modes) and VMD's
   colour names (the structure mode), so they are close to the website's
   colours, not the same.

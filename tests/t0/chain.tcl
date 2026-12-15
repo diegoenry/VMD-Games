@@ -45,12 +45,14 @@ proc fake_residues {n chain segname {resname ALA}} {
     }
     return $atoms
 }
-# A molecule of these atoms, 1.5 Å apart along x.
+# A molecule of these atoms, 1.5 Å apart along x (bonded in a line: one
+# fragment, as VMD finds them).
 proc fake_molecule {atoms} {
     if {!$::invmd} {
         set coords {}
         set i 0
         foreach a $atoms { lappend coords [list [expr {$i * 1.5}] 0 0]; incr i }
+        set atoms [lmap a $atoms { dict set a fragment 0 }]
         return [vmdkit stubs new_molecule [list name test atoms $atoms frames [list $coords]]]
     }
     set file [file join $::plugintest::out chain_fake_[incr ::fakes].pdb]

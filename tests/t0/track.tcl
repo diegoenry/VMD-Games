@@ -87,4 +87,14 @@ proc ticked {done total} {
 }
 ${T}::build [dict create center {0 0 0} chains [list $c]] A -progress ticked
 testkit check build_long_chain_ticks_often {$::gap < 250000}
-testkit done -min 135
+# a chain whose residues all stand within 1 Å (placeholder coordinates):
+# refused, open or closed (no track to ride: the chase camera's look ahead
+# is divided by the track's length)
+set R {resName ALA resSeq 1 iCode "" x 1.0 y 2.0 z 3.0 ss LOOP bFactor 0.0 index 0}
+set residues [lmap i {1 2 3 4 5 6 7 8} { dict set R resSeq $i; dict set R x [expr {1.0 + $i * 0.01}] }]
+set point [dict create center {1.0 2.0 3.0} chains [list [dict create id A key {chain A} label "chain A" \
+    isNucleic 0 isChromosome 0 residues $residues]]]
+foreach closed {0 1} {
+    testkit err track_one_point_refused_$closed {${T}::build $point A -closed $closed} "chain A: *" {FOLDPARK VALUE*}
+}
+testkit done -min 137

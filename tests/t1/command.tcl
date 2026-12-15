@@ -81,6 +81,15 @@ testkit check command_build_spine_default {$with > $without}
 set rails [::foldpark::scene::rails_mol]
 testkit err command_build_own_refused {foldpark build -mol $rails} "*FoldPark's own*" {FOLDPARK VALUE*}
 testkit err command_pieces_own_refused {foldpark pieces $rails} "*FoldPark's own*" {FOLDPARK VALUE*}
+# the build reports progress before it reads the chain (STRIDE takes
+# seconds on a big molecule: the window's job shows that it has begun)
+set ::order {}
+proc ::fptest_progress {done total} { lappend ::order tick }
+proc ::fptest_read {args} { lappend ::order read }
+trace add execution ::foldpark::chain::structure_of enter ::fptest_read
+::foldpark::Build [vmdkit spec values $::foldpark::BUILD [list -mol $m]] ::fptest_progress
+trace remove execution ::foldpark::chain::structure_of enter ::fptest_read
+testkit same command_build_ticks_before_reading [lrange $::order 0 1] {tick read}
 
 # pillars: off at first; on, asked, in the status; anything else refused; off
 testkit same command_pillars_default [foldpark pillars] off
@@ -124,5 +133,33 @@ testkit same command_cart_clear_removes [vmdkit vmd owned_all -host FoldPark] ""
 testkit same command_cart_kept_after_clear [foldpark cart] nova
 foldpark cart comet
 foldpark camera cockpit
+
+# the input refused in FoldPark's words: a molecule with no coordinates (a
+# PSF before its trajectory); a name with spaces found, an unknown one
+# named by FoldPark's call; numbers that are not finite; a tour's stop and
+# partner that are not a number and a yes or no
+set empty [mol new atoms 4]
+testkit err command_no_coordinates_pieces {foldpark pieces $empty} "foldpark pieces: *no coordinates*" {FOLDPARK VALUE*}
+testkit err command_no_coordinates_build {foldpark build -mol $empty} "foldpark build: *no coordinates*" {FOLDPARK VALUE*}
+mol delete $empty
+set was [lindex [molinfo $m get name] 0]
+mol rename $m "my protein"
+testkit same command_name_with_spaces [lmap p [foldpark pieces "my protein"] {dict get $p label}] {{chain A}}
+mol rename $m $was
+testkit err command_name_unknown {foldpark pieces "no such"} {foldpark pieces: *no such*} {FOLDPARK VALUE*}
+foldpark build -mol $m
+foldpark tour start
+foldpark tour end
+set u0 [dict get [foldpark status] u]
+foreach {name script} {
+    seek_nan {foldpark seek NaN} seek_inf {foldpark seek Inf} seek_huge {foldpark seek 1e400}
+    speed_nan {foldpark speed NaN}
+} {
+    testkit err command_${name}_refused $script * {FOLDPARK VALUE*}
+}
+testkit near command_seek_refused_kept [dict get [foldpark status] u] $u0 1e-9
+testkit err command_tour_start_word {foldpark tour start abc} *abc* {FOLDPARK USAGE*}
+testkit err command_tour_start_partner_word {foldpark tour start 1 abc} *abc* {FOLDPARK USAGE*}
+foldpark clear
 mol delete $m
-testkit done -min 44
+testkit done -min 56

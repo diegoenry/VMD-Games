@@ -31,6 +31,10 @@ namespace eval ::foldpark::chain {
         HIS -3.2 GLU -3.5 GLN -3.5 ASP -3.5 ASN -3.5 LYS -3.9 ARG -4.5
     }
     variable MIN_RESIDUES 8
+    # a molecule whose every protein residue STRIDE reads as coil, from this
+    # many on, is taken for STRIDE failing (VMD's gives every residue coil
+    # above about 7,600 residues, measured)
+    variable STRIDE_COIL 30
 }
 
 # --- pure ---------------------------------------------------------------------------------------
@@ -124,11 +128,11 @@ proc ::foldpark::chain::structure {chains} {
 # The guide atoms of molecule m at a frame, one a residue, grouped into
 # pieces in atom order: a list of {key label id isNucleic rows}, a row
 # {index residue name resname resid insertion x y z beta}. Pieces under 8
-# residues are left out.
+# residues are left out, and residues not bonded to the rest (Bonded).
 proc ::foldpark::chain::Pieces {m frame} {
     variable GUIDE
     set rows [vmdkit vmd scope {
-        [vmdkit vmd sel $m $GUIDE -frame $frame] get {index residue name resname resid insertion chain segname x y z beta}
+        [vmdkit vmd sel $m $GUIDE -frame $frame] get {index residue name resname resid insertion chain segname x y z beta fragment}
     }]
     Group $rows
 }
@@ -156,16 +160,17 @@ proc ::foldpark::chain::Group {rows} {
     set pieces [dict create]
     foreach residue $order {
         set row [dict get $pick $residue]
-        lassign $row index - name resname resid insertion chain segname x y z beta
+        lassign $row index - name resname resid insertion chain segname x y z beta fragment
         if {[string trim $chain] eq "" || [dict size [dict get $segs $chain]] > 1} {
             set key [list segname $segname]
         } else {
             set key [list chain $chain]
         }
-        dict lappend pieces $key [list $index $residue $name $resname $resid [string trim $insertion] $x $y $z $beta]
+        dict lappend pieces $key [list $index $residue $name $resname $resid [string trim $insertion] $x $y $z $beta $fragment]
     }
     set out {}
     dict for {key prows} $pieces {
+        set prows [Bonded $prows]
         if {[llength $prows] < $MIN_RESIDUES} continue
         set nucleic 0
         foreach row $prows { if {[lindex $row 2] in {C4' C4* P}} { incr nucleic } }
@@ -174,6 +179,22 @@ proc ::foldpark::chain::Group {rows} {
         lappend out [dict create key $key label $label id $id isNucleic [expr {$nucleic > [llength $prows] * 0.5}] rows $prows]
     }
     return $out
+}
+
+# A piece's rows without the residues alone in their bonded fragment, when
+# the rest are bonded to each other (a fragment holding two or more): a
+# free amino acid or other ligand the file places in the chain, which the
+# website never reads (ATOM records only). A trace without bonds (CA only:
+# each residue alone) keeps them all, as does a piece mostly of lone
+# residues. The fragment (a row's last item; none from a caller that
+# gives none) left out of the rows returned.
+proc ::foldpark::chain::Bonded {prows} {
+    variable MIN_RESIDUES
+    set count [dict create]
+    foreach row $prows { dict incr count [lindex $row 10] }
+    set kept [lmap row $prows { if {[dict get $count [lindex $row 10]] < 2} continue; set row }]
+    if {[llength $kept] < $MIN_RESIDUES || 2 * [llength $kept] < [llength $prows]} { set kept $prows }
+    lmap row $kept { lrange $row 0 9 }
 }
 
 # The pieces molecule m offers: a list of {key label count isNucleic}.
@@ -188,20 +209,26 @@ proc ::foldpark::chain::pieces {m args} {
 # Every piece of molecule m at a frame, as a structure: coordinates and
 # beta at that frame; the secondary structure STRIDE gives at that frame,
 # the user's own assignment put back at once; the website's geometric rule
-# for a piece STRIDE cannot read (no residue with N, C and O) or when
-# STRIDE fails.
+# for a piece STRIDE cannot read (no residue with N, C and O: STRIDE is not
+# run when no protein piece has one), when STRIDE fails, or when it reads
+# every residue coil (AllCoil).
 proc ::foldpark::chain::structure_of {m args} {
     set o [vmdkit opts FOLDPARK "foldpark::chain::structure_of" {-frame now} $args]
     set frame [dict get $o -frame]
     set pieces [Pieces $m $frame]
-    set codes [dict create]
+    set backbone [Backbone $m]
     set stride 0
-    foreach p $pieces { if {![dict get $p isNucleic]} { set stride 1 } }
+    foreach p $pieces {
+        if {[dict get $p isNucleic]} continue
+        foreach row [dict get $p rows] {
+            if {[dict exists $backbone [lindex $row 1]]} { set stride 1; break }
+        }
+    }
+    set codes [dict create]
     if {$stride} {
         set stride [expr {![catch {set codes [Stride $m $frame]}]}]
     }
-    set backbone [dict create]
-    if {$stride} { set backbone [Backbone $m] }
+    if {$stride && [AllCoil $pieces $codes $backbone]} { set stride 0 }
     set chains {}
     foreach p $pieces {
         set nucleic [dict get $p isNucleic]
@@ -227,6 +254,24 @@ proc ::foldpark::chain::structure_of {m args} {
     set s [structure $chains]
     dict set s mol $m
     return $s
+}
+
+# Whether STRIDE read every protein residue it could read (with N, C and O)
+# as coil, STRIDE_COIL of them or more: a folded protein is never all coil,
+# and VMD's STRIDE gives that when it fails on a big molecule.
+proc ::foldpark::chain::AllCoil {pieces codes backbone} {
+    variable STRIDE_COIL
+    set n 0
+    foreach p $pieces {
+        if {[dict get $p isNucleic]} continue
+        foreach row [dict get $p rows] {
+            set residue [lindex $row 1]
+            if {![dict exists $backbone $residue]} continue
+            if {[dict exists $codes $residue] && [ss_from_stride [dict get $codes $residue] 0] ne "LOOP"} { return 0 }
+            incr n
+        }
+    }
+    expr {$n >= $STRIDE_COIL}
 }
 
 # STRIDE's codes at a frame, residue → code; the molecule's frame shown and
@@ -268,7 +313,8 @@ proc ::foldpark::chain::Stride {m frame} {
 # One STRIDE run: the guide atoms' {residue code} pairs, or "" when it
 # failed. Every residue is set to C (coil) first, so that one STRIDE does
 # not assign reads as a loop; when only C comes back, a run from H tells a
-# coil from a failure (a failed run gives back H).
+# coil from a failure (a failed run gives back H), and is the one read (the
+# first may have failed).
 proc ::foldpark::chain::Recalc {m all guide} {
     $all set structure C
     mol ssrecalc $m
@@ -278,7 +324,7 @@ proc ::foldpark::chain::Recalc {m all guide} {
     mol ssrecalc $m
     set again [$guide get {residue structure}]
     if {[lsort -unique [lmap p $again {lindex $p 1}]] eq "H"} { return "" }
-    return $pairs
+    return $again
 }
 
 # The residues with all three backbone atoms N, C and O: residue → 1.
