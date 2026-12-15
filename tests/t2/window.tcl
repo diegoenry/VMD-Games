@@ -73,6 +73,17 @@ if {[focus] eq [S mutations]} {
 focus -force $w
 settle 40
 
+# the console's input kept: the window sends only what its keys change
+racetrack input brake on
+settle 80
+testkit same window_keeps_console_input [racetrack input] brake
+event generate $w <KeyPress> -keysym Up
+settle 50
+event generate $w <KeyRelease> -keysym Up
+settle 80
+testkit same window_keeps_console_input_after_keys [racetrack input] brake
+racetrack input brake off
+
 # following the console
 racetrack camera cockpit
 settle

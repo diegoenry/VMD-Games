@@ -69,6 +69,18 @@ set gone [lmap i $before { if {$i in $after} continue; set i }]
 set came [lmap i $after { if {$i in $before} continue; set i }]
 testkit same "road_redraw_flex_only: only the stretches' objects replaced" [list [llength $gone] [llength $came]] [list $nflex $nflex]
 testkit check "road_redraw_flex_only: some" {$nflex > 10}
+# the swaying stretch drawn from its kept edges: every corner where the
+# full computation puts it
+set D $::racetrack::road::Drawn
+set sw [::racetrack::features::sway [dict get $st stage] [dict get $st f] 0.7]
+set idx [dict get $D flex 0]
+set fast [::racetrack::road::FlexItems [dict get $D bases 0] [dict get $D placement] $sw]
+set full [::racetrack::road::SurfaceItems [dict get $D stage] [dict get $D placement] $idx [dict get $D mode] [dict get $D f] [dict get $D residues] $sw]
+proc numbers {items} { set out {}; foreach it $items { foreach w [concat {*}[lrange $it 1 end]] { if {[string is double -strict $w]} { lappend out $w } } }; return $out }
+set worst 0.0
+foreach a [numbers $fast] b [numbers $full] { set worst [expr {max($worst, abs($a - $b))}] }
+testkit same "road_flex_kept_edges: as many" [list [llength $fast] [llength [numbers $fast]]] [list [llength $full] [llength [numbers $full]]]
+testkit check "road_flex_kept_edges: the same corners (within 0.002 Å)" {$worst <= 0.002}
 testkit same "road_flex: -flex none" [dict get [racetrack::stage_built] flex] bfactor
 racetrack build -mol $flexy -flex none -color flex
 testkit same "road_flex: none, no stretch" [dict get [racetrack::stage_built] stretches] {}

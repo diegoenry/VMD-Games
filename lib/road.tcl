@@ -188,10 +188,12 @@ proc ::racetrack::road::paint {st pl label src opts} {
         vmdkit vmd overlay $r gate$k [GateItems $st $pl $g] -host $HOST
         incr k
     }
+    set bases [dict create]
     dict for {k idx} $flex {
-        vmdkit vmd overlay $r flex$k [SurfaceItems $st $pl $idx $mode $f $residues] -host $HOST
+        dict set bases $k [FlexBase $st $pl $idx $mode $f $residues]
+        vmdkit vmd overlay $r flex$k [FlexItems [dict get $bases $k] $pl {}] -host $HOST
     }
-    set Drawn [dict create stage $st placement $pl mode $mode f $f residues $residues flex $flex mol $r]
+    set Drawn [dict create stage $st placement $pl mode $mode f $f residues $residues flex $flex bases $bases mol $r]
     SameView $r $src
     return $r
 }
@@ -203,12 +205,62 @@ proc ::racetrack::road::redraw_flex {sway} {
     if {$Drawn eq ""} return
     set r [dict get $Drawn mol]
     if {$r ni [molinfo list]} return
-    dict with Drawn {
-        dict for {k idx} $flex {
-            vmdkit vmd overlay $r flex$k [SurfaceItems $stage $placement $idx $mode $f $residues $sway] -host $HOST
-        }
+    set pl [dict get $Drawn placement]
+    dict for {k base} [dict get $Drawn bases] {
+        vmdkit vmd overlay $r flex$k [FlexItems $base $pl $sway] -host $HOST
     }
     return ""
+}
+
+# A flexible stretch's segments idx, kept to be drawn each tick: the
+# samples' edges at rest (Å) and the segments' colours. {samples {i …}
+# left {xyz …} right {xyz …} segs {{a b colour} …}}, a and b positions in
+# samples.
+proc ::racetrack::road::FlexBase {st pl idx mode f residues} {
+    variable HALF
+    set samples [lsort -integer -unique [concat $idx [lmap i $idx {expr {$i + 1}}]]]
+    set at [dict create]
+    set n 0
+    set left {}; set right {}
+    foreach i $samples {
+        dict set at $i $n
+        lappend left [P $st $pl $i -$HALF 0]
+        lappend right [P $st $pl $i $HALF 0]
+        incr n
+    }
+    set segs [lmap i $idx {
+        list [dict get $at $i] [dict get $at [expr {$i + 1}]] [SegColor $st $i $mode $f $residues]
+    }]
+    dict create samples $samples left $left right $right segs $segs
+}
+
+# A flexible stretch drawn swaying: each sample's edges raised by its sway
+# (m, along the stage's up). (The edges are kept: SurfaceItems would place
+# every corner again, 4 a segment.)
+proc ::racetrack::road::FlexItems {base pl sway} {
+    set S $::racetrack::stage::SCALE
+    lassign [lindex $pl 3] zx zy zz
+    set up [F4 [lindex $pl 3]]
+    set L {}; set R {}
+    foreach i [dict get $base samples] l [dict get $base left] r [dict get $base right] {
+        if {[dict exists $sway $i]} {
+            set o [expr {[dict get $sway $i] / $S}]
+            lassign $l x y z
+            set l [list [format %.3f [expr {$x + $zx * $o}]] [format %.3f [expr {$y + $zy * $o}]] [format %.3f [expr {$z + $zz * $o}]]]
+            lassign $r x y z
+            set r [list [format %.3f [expr {$x + $zx * $o}]] [format %.3f [expr {$y + $zy * $o}]] [format %.3f [expr {$z + $zz * $o}]]]
+        }
+        lappend L $l
+        lappend R $r
+    }
+    set items [list {material Opaque}]
+    set last ""
+    foreach seg [dict get $base segs] {
+        lassign $seg a b c
+        if {$c ne $last} { lappend items [list color $c]; set last $c }
+        lappend items {*}[Quad [lindex $L $a] [lindex $R $a] [lindex $R $b] [lindex $L $b] $up]
+    }
+    return $items
 }
 
 # Gate k drawn again in its state.

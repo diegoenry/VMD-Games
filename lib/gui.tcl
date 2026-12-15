@@ -26,6 +26,8 @@ namespace eval ::racetrack::gui {
     variable S
     array set S {}
     variable Keys ""
+    # the actions the keys held at the last push
+    variable Pushed {}
     # the command keys (Space C R Escape) down: keysym → 1, and released: keysym → ms
     variable Down [dict create]
     variable Up [dict create]
@@ -55,8 +57,10 @@ proc ::racetrack::gui::Make {} {
     variable S
     variable Keys
     variable Token
+    variable Pushed
     array unset S
     set Keys [::racetrack::keys::new]
+    set Pushed {}
     vmdkit theme init Rt
     vmdkit window make $w -title RaceTrack -prefix Rt -layout {toolbar main status} -minmain {440 120} \
         -ondestroy ::racetrack::gui::Destroyed
@@ -432,13 +436,15 @@ proc ::racetrack::gui::FocusOut {widget detail} {
     Push
 }
 
-# The keys held, given to racetrack input.
+# What the keys changed since the last push, given to racetrack input
+# (what a script or the console holds is left alone).
 proc ::racetrack::gui::Push {} {
     variable Keys
+    variable Pushed
     set want [::racetrack::keys::held $Keys [clock milliseconds]]
-    set have [racetrack input]
-    foreach a $have { if {$a ni $want} { racetrack input $a off } }
-    foreach a $want { if {$a ni $have} { racetrack input $a on } }
+    foreach a $Pushed { if {$a ni $want} { racetrack input $a off } }
+    foreach a $want { if {$a ni $Pushed} { racetrack input $a on } }
+    set Pushed $want
 }
 
 proc ::racetrack::gui::StartPoll {} {

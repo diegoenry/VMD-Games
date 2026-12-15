@@ -43,8 +43,43 @@ VMDKit, or another plugin, would give Tcl their copies of the kit too.)
 
 ## Use
 
-In VMD's console: `racetrack version`. `docs/commands.md` describes every
-command.
+Extensions → Visualization → RaceTrack opens the window: choose a molecule
+and a chain, name mutations if you like (`K48R I23K`), Build, then Drive.
+The keys drive while the window is in front: ↑ or W throttle, ↓ or S brake,
+← → or A D steer, Space pause, C the next camera (chase, cockpit, overview),
+R a new run, Esc stop. The run board keeps the last runs and the best.
+
+From the console or a script:
+
+```tcl
+set m [mol new 1ubq.pdb waitfor all]
+racetrack build -mol $m -mutations "K48R I23K"
+racetrack drive
+racetrack input throttle on
+racetrack stop            ;# your view back
+racetrack clear           ;# VMD as it was
+```
+
+`docs/commands.md` describes every command.
+
+What the road is made of:
+
+- **Strands** are straights; **helices** weave, one weave a helix turn;
+  **loops** bend the way the chain bends (at most 45°).
+- **Buried** residues dip the road, **exposed** ones raise it (2.5 m at most,
+  12% slopes at most).
+- **Gaps** in the model (α carbons more than 4.2 Å apart) are a ramp and a
+  jump: 8 m and 2.5 m a missing residue. Too slow and you fall short: back on
+  the road, 2 s added.
+- **Flexible** regions (the B-factor, a predicted model's pLDDT, or a
+  trajectory's RMSF) sway under the car and hold it less in the bends.
+- **Mutations** are gates: left lane when the new residue is more
+  hydrophobic, right lane when it is more polar. Through: 1 s off. Missed:
+  2 s on.
+
+The stage lies 10 Å under the protein, in its plane, and is drawn at the
+size of FoldPark's cars (1.65 m an ångström), so it is much longer than the
+protein: the overview camera shows it in your own view, which you may turn.
 
 One drive at a time: a RaceTrack drive and a FoldPark ride both move VMD's
 camera. Starting a drive ends a FoldPark ride first. Starting a FoldPark ride
