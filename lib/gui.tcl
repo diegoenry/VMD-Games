@@ -26,7 +26,7 @@ package require foldpark::guide 0.1
 
 namespace eval ::foldpark::gui {
     variable w .foldpark
-    # widgets and values: mol piece info smoothing loops closed color build
+    # widgets and values: mol piece info smoothing loops closed spine color build
     # board pause restart overview camera speed bar where tour contactmap
     # card tb …; the controls' variables under v,<name>
     variable S
@@ -128,6 +128,7 @@ proc ::foldpark::gui::TrackPart {f} {
     set S(v,smoothing) 0.62
     set S(v,loops) 1.45
     set S(v,closed) 1
+    set S(v,spine) 1
     set S(v,color) Structure
     set S(v,piece) ""
     set S(v,info) ""
@@ -146,6 +147,7 @@ proc ::foldpark::gui::TrackPart {f} {
         -command {::foldpark::gui::Shown loops 2}]
     ttk::label $f.vloops -width 5 -textvariable ::foldpark::gui::S(t,loops)
     set S(closed) [ttk::checkbutton $f.closed -text "Return to start" -variable ::foldpark::gui::S(v,closed)]
+    set S(spine) [ttk::checkbutton $f.spine -text "Central rail" -variable ::foldpark::gui::S(v,spine)]
     ttk::label $f.lcolor -text Colour
     set S(color) [ttk::combobox $f.color -state readonly -width 16 -values [dict values $COLORS] \
         -textvariable ::foldpark::gui::S(v,color)]
@@ -156,12 +158,14 @@ proc ::foldpark::gui::TrackPart {f} {
     grid $f.lmol $f.mol $f.lpiece $f.piece $f.info -sticky w -padx 3 -pady 2
     grid $f.lsmooth $f.smooth $f.vsmooth $f.lloops $f.loops $f.vloops -sticky w -padx 3 -pady 2
     grid $f.closed -row 2 -column 0 -columnspan 2 -sticky w -padx 3 -pady 2
-    grid $f.lcolor -row 2 -column 2 -sticky w -padx 3
-    grid $f.color -row 2 -column 3 -columnspan 2 -sticky w -padx 3
-    grid $f.build -row 2 -column 5 -sticky e -padx 3
+    grid $f.spine -row 2 -column 3 -columnspan 2 -sticky w -padx 3 -pady 2
+    grid $f.lcolor -row 3 -column 0 -sticky w -padx 3
+    grid $f.color -row 3 -column 1 -columnspan 2 -sticky w -padx 3
+    grid $f.build -row 3 -column 5 -sticky e -padx 3
     vmdkit tip add $f.smooth "How much the track rounds the chain's turns (0 to 1)." -prefix Fp
     vmdkit tip add $f.loops "The loops ridden around each α-helix, as a share of its radius (0 to 2.4)." -prefix Fp
     vmdkit tip add $f.closed "A scenic lift from the last position back to the first." -prefix Fp
+    vmdkit tip add $f.spine "The central rail under the track, as on the website. Off: two rails only, which read better from a distance." -prefix Fp
     vmdkit tip add $f.build "Build the track and draw it over the structure." -prefix Fp
 }
 
@@ -217,7 +221,7 @@ proc ::foldpark::gui::Build {} {
         return
     }
     set argv [list -mol $mol -piece $S(v,piece) -smoothing [format %.2f $S(v,smoothing)] \
-        -loops [format %.2f $S(v,loops)] -closed $S(v,closed) -color [Mode]]
+        -loops [format %.2f $S(v,loops)] -closed $S(v,closed) -spine $S(v,spine) -color [Mode]]
     SetBusy 1
     vmdkit toolbar progress $S(tb) busy -text "Building…"
     Status "Building the track…"
@@ -482,7 +486,7 @@ proc ::foldpark::gui::SetBusy {on} {
     variable S
     variable Busy
     set Busy $on
-    foreach k {build mol piece smoothing loops closed color} { Able $S($k) [expr {!$on}] }
+    foreach k {build mol piece smoothing loops closed spine color} { Able $S($k) [expr {!$on}] }
     Buttons
 }
 

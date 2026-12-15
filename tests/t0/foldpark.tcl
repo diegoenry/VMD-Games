@@ -13,6 +13,7 @@ testkit err foldpark_camera_refused {foldpark camera sideways} {*sideways*} {FOL
 testkit err foldpark_color_refused {foldpark color sideways} {*sideways*} {FOLDPARK VALUE*}
 testkit err foldpark_tour_refused {foldpark tour sideways} {*start*} {FOLDPARK USAGE*}
 testkit err foldpark_build_option_refused {foldpark build -smoothing 2} {foldpark build: -smoothing*} {FOLDPARK VALUE*}
+testkit err foldpark_build_spine_refused {foldpark build -spine maybe} {foldpark build: -spine*} {FOLDPARK VALUE*}
 testkit err foldpark_build_unknown_option {foldpark build -wobble 1} {foldpark build*} {FOLDPARK USAGE*}
 testkit err foldpark_ride_needs_track {foldpark ride} {*build*} {FOLDPARK STATE*}
-testkit done -min 9
+testkit done -min 10

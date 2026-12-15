@@ -3,7 +3,8 @@
 # 2026 Foldpark contributors (LICENSE-FoldPark).
 #
 # foldpark::scene — the track drawn in VMD: two rails and cross-ties as the
-# website's VMD exporter draws them (exporters.js, generateVMDScript), in a
+# website's VMD exporter draws them (exporters.js, generateVMDScript), the
+# website's central rail and its struts beneath (coasterScene.js), in a
 # graphics molecule FoldPark owns, over the user's structure; the cart in a
 # second one; the line between two residues in contact. The user's top
 # molecule and views are left as they were.
@@ -18,12 +19,20 @@ package require foldpark::colors 0.1
 namespace eval ::foldpark::scene {
     namespace import ::foldpark::vec::*
     variable HOST FoldPark
-    # the track drawn last and its colour mode, for recolor
+    # the track drawn last, its colour mode and its central rail, for recolor
     variable Track ""
     variable Mode ss
+    variable Spine 1
     # one rail segment every max(1, M / SEGMENTS) samples
     variable SEGMENTS 600
     variable HALF_GAUGE 0.52
+    # the website's central rail (coasterScene.js: the spine tube, SPINE_DEPTH
+    # 0.42 below the centre line, radius 0.125, and the V-struts, radius
+    # 0.032, from it to the rails at each tie), in the exporter's proportions:
+    # rails 0.068 → 0.11 at a half gauge 0.48 → 0.52
+    variable SPINE_DEPTH 0.455
+    variable SPINE_RADIUS 0.2
+    variable STRUT_RADIUS 0.05
 }
 
 # Every loaded molecule's view: a dict molid → its four matrices.
@@ -69,9 +78,12 @@ proc ::foldpark::scene::F3 {v} { lmap x $v { format %.3f $x } }
 # The graphics items of the rails and ties: the exporter's
 # extractPDBSpaceCoaster nodes, one every max(1, M / 600) samples, coloured
 # by the segment's start, a colour sent only when it changes.
-proc ::foldpark::scene::RailItems {track mode} {
+proc ::foldpark::scene::RailItems {track mode {spine 1}} {
     variable SEGMENTS
     variable HALF_GAUGE
+    variable SPINE_DEPTH
+    variable SPINE_RADIUS
+    variable STRUT_RADIUS
     set M [dict get $track M]
     set closed [dict get $track closeLoop]
     set step [expr {max(1, $M / $SEGMENTS)}]
@@ -81,28 +93,34 @@ proc ::foldpark::scene::RailItems {track mode} {
     set values [::foldpark::colors::values $track $mode]
     set points [dict get $track points]
     set binormals [dict get $track binormals]
+    set normals [dict get $track normals]
     set nodes {}
     foreach i $idx {
         set c [::foldpark::track::to_angstrom $track [lindex $points $i]]
         set b [lindex $binormals $i]
         lappend nodes [list [F3 [addscaled $c $b -$HALF_GAUGE]] [F3 [addscaled $c $b $HALF_GAUGE]] \
-            [::foldpark::colors::vmd [lindex $values $i] $mode]]
+            [::foldpark::colors::vmd [lindex $values $i] $mode] [F3 [addscaled $c [lindex $normals $i] -$SPINE_DEPTH]]]
     }
     if {$closed && [llength $nodes] > 2} { lappend nodes [lindex $nodes 0] }
     set items [list {material Glossy}]
     set last ""
     for {set k 0} {$k < [llength $nodes] - 1} {incr k} {
-        lassign [lindex $nodes $k] aL aR colour
-        lassign [lindex $nodes [expr {$k + 1}]] bL bR
+        lassign [lindex $nodes $k] aL aR colour aS
+        lassign [lindex $nodes [expr {$k + 1}]] bL bR - bS
         if {$colour ne $last} {
             lappend items [list color $colour]
             set last $colour
         }
         lappend items [list cylinder $aL $bL radius 0.11 resolution 10]
         lappend items [list cylinder $aR $bR radius 0.11 resolution 10]
+        if {$spine} { lappend items [list cylinder $aS $bS radius $SPINE_RADIUS resolution 10] }
         if {$k % 2 == 0} {
             lappend items {color white}
             lappend items [list cylinder $aL $aR radius 0.06 resolution 8]
+            if {$spine} {
+                lappend items [list cylinder $aS $aL radius $STRUT_RADIUS resolution 6]
+                lappend items [list cylinder $aS $aR radius $STRUT_RADIUS resolution 6]
+            }
             set last white
         }
     }
@@ -122,9 +140,15 @@ proc ::foldpark::scene::draw_track {track args} {
     variable HOST
     variable Track
     variable Mode
-    set o [vmdkit opts FOLDPARK "foldpark::scene::draw_track" {-color ss} $args]
+    variable Spine
+    set o [vmdkit opts FOLDPARK "foldpark::scene::draw_track" {-color ss -spine 1} $args]
     set mode [dict get $o -color]
     CheckMode $mode
+    set spine [dict get $o -spine]
+    if {![string is boolean -strict $spine]} {
+        return -code error -errorcode {FOLDPARK VALUE} "-spine \"$spine\": must be 1 or 0"
+    }
+    set spine [expr {$spine ? 1 : 0}]
     set src [Source $track]
     set label [dict get $track chain label]
     if {$src ne "" && $src in [molinfo list]} {
@@ -135,9 +159,10 @@ proc ::foldpark::scene::draw_track {track args} {
     set t [Molecule foldpark/track $name]
     SameView $t $src
     vmdkit vmd erase pair -mol $t -host $HOST
-    vmdkit vmd overlay $t rails [RailItems $track $mode] -host $HOST
+    vmdkit vmd overlay $t rails [RailItems $track $mode $spine] -host $HOST
     set Track $track
     set Mode $mode
+    set Spine $spine
     return $t
 }
 
@@ -151,7 +176,8 @@ proc ::foldpark::scene::recolor {mode} {
     if {$Track eq "" || $t eq ""} {
         return -code error -errorcode {FOLDPARK STATE} "colour: no track is drawn"
     }
-    vmdkit vmd overlay $t rails [RailItems $Track $mode] -host $HOST
+    variable Spine
+    vmdkit vmd overlay $t rails [RailItems $Track $mode $Spine] -host $HOST
     set Mode $mode
     return $t
 }

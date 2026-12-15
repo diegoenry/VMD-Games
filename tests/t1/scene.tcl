@@ -10,6 +10,7 @@ package require foldpark::chain
 package require foldpark::track
 package require foldpark::ride
 package require foldpark::scene
+source [file join $::plugintest::root tests fixtures.tcl]
 interp alias {} sandbox {} ::vmdkit::sandbox
 testkit begin scene
 set S ::foldpark::scene
@@ -34,7 +35,24 @@ set M [dict get $track M]
 set step [expr {max(1, $M / 600)}]
 set nodes [expr {($M + $step - 1) / $step}]
 set segments $nodes   ;# closed: the last node joins the first
-testkit same scene_draw_1mbn_cylinders [kinds $t cylinder] [expr {2 * $segments + ($segments + 1) / 2}]
+set ties [expr {($segments + 1) / 2}]
+# two rails, the central rail and a tie each two segments, two struts a tie
+testkit same scene_draw_1mbn_cylinders [kinds $t cylinder] [expr {3 * $segments + 3 * $ties}]
+# The cylinders of radius r: their two ends.
+proc cylinders {t r} {
+    set out {}
+    foreach d [drawn $t] {
+        if {[lindex $d 0] ne "cylinder"} continue
+        if {abs([lindex $d [expr {[lsearch -exact $d radius] + 1}]] - $r) < 1e-6} { lappend out [lrange $d 1 2] }
+    }
+    return $out
+}
+set spine [cylinders $t 0.2]
+testkit same scene_spine_segments [llength $spine] $segments
+set p0 [::foldpark::track::to_angstrom $track [lindex [dict get $track points] 0]]
+set n0 [lindex [dict get $track normals] 0]
+testkit near scene_spine_below_the_centre [::fptest::maxdiff [lindex $spine 0 0] [lmap c $p0 n $n0 { expr {$c - 0.455 * $n} }]] 0 1e-3
+testkit same scene_spine_struts [llength [cylinders $t 0.05]] [expr {2 * $ties}]
 # (graphics info gives a colour by its index)
 foreach c {magenta cyan white silver} { set idx($c) [colorinfo index $c] }
 set colours [lmap d [drawn $t] { if {[lindex $d 0] ne "color"} continue; lindex $d 1 }]
@@ -51,6 +69,16 @@ testkit check scene_recolor_bfactor_no_magenta {$idx(magenta) ni $colours}
 set ids [lmap c $colours { if {$c == $idx(white) || $c == $idx(silver)} continue; set c }]
 testkit check scene_recolor_bfactor_ids {[llength $ids] > 10 && [tcl::mathfunc::min {*}$ids] >= 33 && [tcl::mathfunc::max {*}$ids] <= 1056}
 testkit check scene_recolor_bfactor_lift {$idx(silver) in $colours}
+
+# the central rail left out with -spine 0 (it reads better from afar); a
+# recolour keeps the choice; anything but a boolean refused
+${S}::draw_track $track -spine 0
+testkit same scene_no_spine_cylinders [kinds $t cylinder] [expr {2 * $segments + $ties}]
+${S}::recolor rainbow
+testkit same scene_no_spine_recolor_keeps [kinds $t cylinder] [expr {2 * $segments + $ties}]
+${S}::draw_track $track
+testkit same scene_spine_default_again [kinds $t cylinder] [expr {3 * $segments + 3 * $ties}]
+testkit err scene_spine_refused {${S}::draw_track $track -spine maybe} *maybe* {FOLDPARK VALUE*}
 
 # the cart, in a molecule of its own; the pair line in the track's
 set frames [::foldpark::ride::seat_frames $track]
@@ -80,4 +108,4 @@ sandbox check scene_clear_leaves_vmd_as_found {
 testkit same scene_set_views_back [${S}::set_views $views] ""
 mol delete $other
 mol delete $m
-testkit done -min 24
+testkit done -min 31

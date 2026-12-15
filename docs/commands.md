@@ -21,7 +21,7 @@ foldpark overview               ;# the view as it was before the ride
 Errors are `{FOLDPARK USAGE}` (a call written wrong), `{FOLDPARK VALUE}`
 (a value refused) and `{FOLDPARK STATE}` (nothing built yet).
 
-## `foldpark build ?-mol top? ?-piece ""? ?-smoothing 0.62? ?-loops 1.45? ?-closed 1? ?-color ss?`
+## `foldpark build ?-mol top? ?-piece ""? ?-smoothing 0.62? ?-loops 1.45? ?-closed 1? ?-spine 1? ?-color ss?`
 
 **Build a ride.** Build a roller-coaster track along a chain of a molecule loaded in VMD, as the FoldPark website builds it, and draw it over the structure. Returns the number of the track's molecule.
 
@@ -32,6 +32,7 @@ Errors are `{FOLDPARK USAGE}` (a call written wrong), `{FOLDPARK VALUE}`
 | `-smoothing` | `0.62` | **Smoothing** (a number, 0 to 1). How much the track rounds the chain's turns: 0 follows every guide atom, 1 the smoothest. |
 | `-loops` | `1.45` | **Helix loops** (a number, 0 to 2.4). The size of the loops ridden around each α-helix's axis, as a share of the helix's radius; 0: none. |
 | `-closed` | `1` | **Return to start** (on or off, 1 or 0). A scenic lift from the last position back to the first, outside the structure. |
+| `-spine` | `1` | **Central rail** (on or off, 1 or 0). The central rail under the track and its struts, as on the website; 0: the two rails only, which read better from a distance. |
 | `-color` | `ss` | **Colour** (one of `ss` (Structure), `rainbow` (Rainbow (N → C)), `hydro` (Hydrophobicity), `bfactor` (B-factor / pLDDT)). The track's colours: secondary structure, position from N to C, hydrophobicity, or the B-factor (pLDDT for a predicted model). |
 
 

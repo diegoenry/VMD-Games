@@ -68,5 +68,12 @@ testkit same command_scenery_query [foldpark scenery] day
 testkit err command_scenery_refused {foldpark scenery mars} *mars* {FOLDPARK VALUE*}
 foldpark clear
 testkit same command_scenery_cleared [foldpark scenery] off
+
+# the central rail: built by default, left out with -spine 0
+proc cylinders_of {t} { llength [lsearch -all -index 0 [lmap id [graphics $t list] { graphics $t info $id }] cylinder] }
+set without [cylinders_of [foldpark build -mol $m -spine 0]]
+set with [cylinders_of [foldpark build -mol $m]]
+testkit check command_build_spine_default {$with > $without}
+foldpark clear
 mol delete $m
-testkit done -min 23
+testkit done -min 24

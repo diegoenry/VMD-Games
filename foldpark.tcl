@@ -39,6 +39,7 @@ namespace eval ::foldpark {
         param smoothing float 0.62 "Smoothing" {How much the track rounds the chain's turns: 0 follows every guide atom, 1 the smoothest.} min 0 max 1
         param loops float 1.45 "Helix loops" {The size of the loops ridden around each α-helix's axis, as a share of the helix's radius; 0: none.} min 0 max 2.4
         param closed bool 1 "Return to start" {A scenic lift from the last position back to the first, outside the structure.}
+        param spine bool 1 "Central rail" {The central rail under the track and its struts, as on the website; 0: the two rails only, which read better from a distance.}
         param color choice ss "Colour" {The track's colours: secondary structure, position from N to C, hydrophobicity, or the B-factor (pLDDT for a predicted model).} values {ss rainbow hydro bfactor} labels {ss Structure rainbow {Rainbow (N → C)} hydro Hydrophobicity bfactor {B-factor / pLDDT}}
     }]
     namespace ensemble create -command ::foldpark \
@@ -99,7 +100,7 @@ proc ::foldpark::Build {P progress} {
     # a ride going on is left first, so that the view put back is the one before it
     ::foldpark::guide::end
     ::foldpark::player::overview
-    set t [::foldpark::scene::draw_track $track -color [dict get $P color]]
+    set t [::foldpark::scene::draw_track $track -color [dict get $P color] -spine [dict get $P spine]]
     ::foldpark::player::load_track $track $m
     return $t
 }

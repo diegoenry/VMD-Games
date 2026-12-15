@@ -15,7 +15,9 @@ are carried as published (`LICENSE-FoldPark`, `LICENSE-three.js`).
   Catmull–Rom curve, helix loops, banking, the scenic return) for any
   protein or nucleic-acid chain of 8 or more residues, drawn over the
   structure in a molecule of its own, coloured by secondary structure,
-  rainbow, hydrophobicity or B-factor / pLDDT.
+  rainbow, hydrophobicity or B-factor / pLDDT; the website's central rail
+  under it by default (`-spine 0`, the window's Central rail, leaves it out:
+  the two rails read better from a distance).
 - The ride: cockpit, chase and overview cameras on VMD's views, the
   website's physics, speed 0.2–3.5; everything it sets (views, projection,
   clipping) put back exactly on Overview, on Clear, on closing the window

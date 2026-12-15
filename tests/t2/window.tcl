@@ -34,7 +34,7 @@ if {$::invmd} {
 testkit same window_shown [foldpark gui] $w
 settle 250
 set missing {}
-foreach part {mol piece info smoothing loops closed color build board pause restart overview camera speed bar where tour contactmap card} {
+foreach part {mol piece info smoothing loops closed spine color build board pause restart overview camera speed bar where tour contactmap card} {
     if {![info exists ::foldpark::gui::S($part)] || ![winfo exists [S $part]]} { lappend missing $part }
 }
 testkit same window_has_parts $missing ""
