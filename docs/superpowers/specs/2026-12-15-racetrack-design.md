@@ -201,16 +201,21 @@ only `stage` for now.
      - The bend is signed by the dihedral at the residue (α carbons i−1 to
        i+2), halved, and at most 45°.
      - The first and last residues do not turn.
-3. **No overlap, by construction.** The heading stays within ±70° of +x.
-   Where a loop's turn would take it beyond, that turn is mirrored. The
-   number of mirrored turns is kept in the stage's notes.
+3. **No overlap, by construction.**
+   - The stage's heading (before a helix's weave) stays within ±45° of +x.
+     Where a loop's turn would take it beyond, that turn is mirrored. A
+     mirrored turn of at most 45° always lands back inside ±45°.
+   - The number of mirrored turns is kept in the stage's notes.
+   - A helix's weave adds at most 24° (atan(3 m × 2π / 43 m)), so the
+     road's own heading stays within ±70°.
    - Any two points more than 40 m apart along the road are therefore at
      least 40 m × cos 70° ≈ 13.7 m apart. That is more than the road's
      width plus 3 m (9.6 m), so the stage never meets itself and needs no
      bridge.
    - A test checks this on every test structure, along with a tightest
-     radius of at least 14 m. The values above give at least 15.3 m for a
-     loop and 15.6 m for a chicane.
+     radius of at least 14 m. A loop's turn spread evenly over its 12 m
+     gives at least 15.3 m, and a chicane at least 15.7 m. Any other
+     spread must still keep 14 m.
 4. **Height.** The road dips where the chain is buried and climbs where it
    is exposed *(call: a teaching twist)*.
    - Burial is a residue's number of α carbons within 10 Å.
@@ -494,7 +499,7 @@ FoldPark files that do much else, so they are not copied whole.
   protein chain, 1UBQ_CA):
   - no two points more than 40 m apart along the road are within 9.6 m;
   - the tightest radius is at least 14 m;
-  - the heading stays within ±70°;
+  - the stage's heading stays within ±45°, and the road's within ±70°;
   - strands are straight (under 1° of turn a residue);
   - helices weave ±3 m (±1) with a period of 3.6 residues;
   - a loop's turn takes its dihedral's sign, unless mirrored;
@@ -552,7 +557,7 @@ a window:
 | road per residue | 12 m |
 | helix chicane | ±3 m, one weave every 3.6 residues |
 | loop turn | half the bend, signed by the dihedral, ≤ 45° a residue |
-| heading | within ±70° of the stage's direction; beyond, the turn is mirrored |
+| heading | the stage's within ±45° (beyond, the turn is mirrored); the road's, with the weave, within ±70° |
 | tightest turn | 14 m radius |
 | road | 3 lanes × 2.2 m |
 | height | burial: −2.5 m (buried) to +2.5 m (exposed); slope ≤ 12% |
@@ -597,7 +602,7 @@ must still hold.
 - The folder and repository, and the branch for the build.
 - Copying FoldPark's pieces renamed, rather than requiring FoldPark.
 - How the chain's shape becomes the road: helices weave, strands go
-  straight, loops take half their bend, and turns are mirrored at ±70°.
+  straight, loops take half their bend, and turns are mirrored at ±45°.
 - Height from burial.
 - The placement under the protein.
 - Every number above.
