@@ -110,7 +110,8 @@ Fjord), `reef` (Twilight Reef), `nebula` (Nebula Observatory), `night`
 its park, in a molecule named `FoldPark scenery`, with the setting's sky
 and fog (VMD's depth cueing). Aurora, Reef and Nebula show the website's
 panorama behind the scene where the VMD shows background pictures (the
-branch `feature/background-images`), else its two colours. The scenery
+branch `feature/background-images`), else its two colours; pictures
+rendered to files show the panorama's average colour. The scenery
 lends VMD's named colours 17–26 and 28–32 and adds the material
 `FoldParkFloor`; `off`, `foldpark clear`, or the scenery's molecule
 deleted put back the colours, the background, the depth cueing and the

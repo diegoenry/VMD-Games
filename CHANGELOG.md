@@ -2,6 +2,30 @@
 
 Newest first.
 
+## Unreleased
+
+- **Scenery** (`foldpark scenery ?name?`, the window's Scenery menu): the
+  website's nine settings around the ride, from its own seeded shapes,
+  fitted to the park, with their skies and fog. Aurora Fjord, Twilight Reef
+  and Nebula Observatory show the website's panoramas in a VMD that shows
+  background pictures (the branch `feature/background-images`), their two
+  colours elsewhere. Off, `foldpark clear` or the scenery's molecule
+  deleted put back the colours, the background, the depth cueing and the
+  material exactly. The ride's far clip reaches the scenery.
+- **Cruise** (`foldpark cruise ?on|off?`, the window's Cruise box): the
+  cart at its cruise speed all the way round, as the website's Cruise.
+- **Pillars** (`foldpark pillars ?on|off?`, the window's Pillars box): the
+  website's support columns, off at first.
+- **Central rail** (`foldpark build -spine`, the window's Central rail
+  box): the website's central rail and its struts under the track, on by
+  default; `-spine 0` leaves it out (the two rails read better from a
+  distance).
+- **Keys** in the window: 1 2 3 the cameras, C the next one, H folds the
+  window to its Ride part.
+- `foldpark status` says `pillars`, `scenery` and `sky`.
+- **Credits and licences**: FoldPark's MIT licence and three.js's carried
+  as published; the README and every Tcl file name the code's origin.
+
 ## 0.1.0 — 2026-12-14
 
 The first version: FoldPark's protein and nucleic-acid rides in VMD.
@@ -15,9 +39,7 @@ are carried as published (`LICENSE-FoldPark`, `LICENSE-three.js`).
   Catmull–Rom curve, helix loops, banking, the scenic return) for any
   protein or nucleic-acid chain of 8 or more residues, drawn over the
   structure in a molecule of its own, coloured by secondary structure,
-  rainbow, hydrophobicity or B-factor / pLDDT; the website's central rail
-  under it by default (`-spine 0`, the window's Central rail, leaves it out:
-  the two rails read better from a distance).
+  rainbow, hydrophobicity or B-factor / pLDDT.
 - The ride: cockpit, chase and overview cameras on VMD's views, the
   website's physics, speed 0.2–3.5; everything it sets (views, projection,
   clipping) put back exactly on Overview, on Clear, on closing the window
