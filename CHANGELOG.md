@@ -12,6 +12,11 @@ Newest first.
   colours elsewhere. Off, `foldpark clear` or the scenery's molecule
   deleted put back the colours, the background, the depth cueing and the
   material exactly. The ride's far clip reaches the scenery.
+- **Cars** (`foldpark cart ?name?`, the window's Cart menu): the website's
+  five cars, Comet, Pulse, Nova, Skylark and Orbit, built from its own
+  shapes, with the second car behind the first, in place of the plugin's
+  capsule; in the cockpit you sit in the lead car's seat. Each car is drawn
+  once and moved by its molecule's view, so a tick draws nothing.
 - **Cruise** (`foldpark cruise ?on|off?`, the window's Cruise box): the
   cart at its cruise speed all the way round, as the website's Cruise.
 - **Pillars** (`foldpark pillars ?on|off?`, the window's Pillars box): the

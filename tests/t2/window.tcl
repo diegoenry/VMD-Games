@@ -34,7 +34,7 @@ if {$::invmd} {
 testkit same window_shown [foldpark gui] $w
 settle 250
 set missing {}
-foreach part {mol piece info smoothing loops closed spine pillars color build board pause restart overview camera scenery speed cruise bar where tour contactmap card} {
+foreach part {mol piece info smoothing loops closed spine pillars color build board pause restart overview camera scenery cart speed cruise bar where tour contactmap card} {
     if {![info exists ::foldpark::gui::S($part)] || ![winfo exists [S $part]]} { lappend missing $part }
 }
 testkit same window_has_parts $missing ""
@@ -52,6 +52,14 @@ testkit same window_scenery_menu [foldpark scenery] reef
 foldpark scenery night
 settle
 testkit same window_scenery_menu_follows $::foldpark::gui::S(v,scenery) "Bioluminescent Night"
+testkit same window_cart_menu_titles [[S cart] cget -values] {Comet Pulse Nova Skylark Orbit}
+pick cart Orbit
+testkit same window_cart_menu [foldpark cart] orbit
+foldpark cart nova
+settle
+testkit same window_cart_menu_follows $::foldpark::gui::S(v,cart) Nova
+foldpark cart comet
+settle
 [S cruise] invoke
 settle
 testkit same window_cruise_switch [dict get [foldpark status] cruise] 1
@@ -99,7 +107,7 @@ if {!$::invmd} {
     testkit same window_close_scenery_stays [foldpark scenery] night
     foldpark scenery off
     testkit same window_no_bgerror $::bgerrors ""
-    testkit done -min 41
+    testkit done -min 44
     return
 }
 
@@ -198,4 +206,4 @@ testkit same window_close_scenery_stays [foldpark scenery] night
 foldpark clear
 testkit same window_no_bgerror $::bgerrors ""
 mol delete $m
-testkit done -min 41
+testkit done -min 44

@@ -53,7 +53,9 @@ VMD's console):
    Solar Eclipse, Aurora Fjord, Twilight Reef, Nebula Observatory,
    Bioluminescent Night, Black studio, Sunny Theme Park or Clean Lab, each
    with its sky and fog, fitted to the park (Off puts your display back
-   exactly). **Cruise** keeps the cart at its cruise speed all the way
+   exactly). **Cart** chooses the website's car: Comet, Pulse, Nova,
+   Skylark or Orbit, with its second car behind it; in the cockpit you sit
+   in its seat. **Cruise** keeps the cart at its cruise speed all the way
    round. The bar shows the track coloured by secondary structure with the
    guided stops marked: click or drag it to move the cart. **Overview**
    leaves the ride and gives back your view, projection and clipping
@@ -79,9 +81,9 @@ Everything the window does is a command too (`foldpark build -mol top`,
 |---|---|---|
 | ![Cockpit](docs/gallery/cockpit.png) | ![Chase](docs/gallery/chase.png) | ![Overview](docs/gallery/overview.png) |
 
-| Twilight Reef (its panorama) | Bioluminescent Night |
-|---|---|
-| ![Twilight Reef, chase camera: the website's reef panorama behind the cart](docs/gallery/scenery-reef.png) | ![Bioluminescent Night, chase camera: the dark ground and its grid](docs/gallery/scenery-night.png) |
+| Twilight Reef (its panorama) | Bioluminescent Night | Comet and its second car |
+|---|---|---|
+| ![Twilight Reef, chase camera: the website's reef panorama behind the cart](docs/gallery/scenery-reef.png) | ![Bioluminescent Night, chase camera: the dark ground and its grid](docs/gallery/scenery-night.png) | ![The website's Comet car and its second car on the rails, chase camera, Sunny Theme Park](docs/gallery/cart-comet.png) |
 
 **Your representations stay yours.** FoldPark never changes how your
 structure is drawn, so an opaque cartoon can hide the cart in the chase

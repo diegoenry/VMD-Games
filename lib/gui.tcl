@@ -25,6 +25,7 @@ package require foldpark::tour 0.1
 package require foldpark::guide 0.1
 package require foldpark::landscape 0.1
 package require foldpark::scenery 0.1
+package require foldpark::carts 0.1
 
 namespace eval ::foldpark::gui {
     variable w .foldpark
@@ -96,6 +97,7 @@ proc ::foldpark::gui::Make {} {
     set Tokens [list player [::foldpark::player::on ::foldpark::gui::Heard] guide [::foldpark::guide::on ::foldpark::gui::Toured]]
     trace add variable ::foldpark::scenery::Name write ::foldpark::gui::SceneryShown
     trace add variable ::foldpark::scene::Pillars write ::foldpark::gui::PillarsShown
+    trace add variable ::foldpark::player::Car write ::foldpark::gui::CartShown
     vmdkit window fit $w
     FillPieces [vmdkit molpick get $S(mol)]
     Buttons
@@ -120,6 +122,7 @@ proc ::foldpark::gui::Destroyed {top} {
     set Tokens {}
     trace remove variable ::foldpark::scenery::Name write ::foldpark::gui::SceneryShown
     trace remove variable ::foldpark::scene::Pillars write ::foldpark::gui::PillarsShown
+    trace remove variable ::foldpark::player::Car write ::foldpark::gui::CartShown
     catch {vmdkit job stop -host FoldPark}
     catch {::foldpark::cmd_overview}
     catch {::foldpark::contactview::hide}
@@ -289,6 +292,7 @@ proc ::foldpark::gui::RidePart {f} {
     set S(v,speed) 0.65
     set S(v,cruise) [::foldpark::player::cruise]
     set S(v,scenery) [dict get [::foldpark::landscape::labels] [::foldpark::scenery::shown]]
+    set S(v,cart) [::foldpark::carts::title [::foldpark::player::car]]
     set S(board) [ttk::button $f.board -text Board -command {::foldpark::gui::Do cmd_ride}]
     set S(pause) [ttk::button $f.pause -text Pause -command {::foldpark::gui::Key space}]
     set S(restart) [ttk::button $f.restart -text Restart -command {::foldpark::gui::Do cmd_restart}]
@@ -301,6 +305,10 @@ proc ::foldpark::gui::RidePart {f} {
     set S(scenery) [ttk::combobox $f.scenery -state readonly -width 20 \
         -values [dict values [::foldpark::landscape::labels]] -textvariable ::foldpark::gui::S(v,scenery)]
     bind $f.scenery <<ComboboxSelected>> ::foldpark::gui::Scenery
+    ttk::label $f.lcart -text Cart
+    set S(cart) [ttk::combobox $f.cart -state readonly -width 9 \
+        -values [lmap n [::foldpark::carts::names] { ::foldpark::carts::title $n }] -textvariable ::foldpark::gui::S(v,cart)]
+    bind $f.cart <<ComboboxSelected>> ::foldpark::gui::Cart
     ttk::label $f.lspeed -text Speed
     set S(speed) [ttk::scale $f.speed -from 0.2 -to 3.5 -length 160 -variable ::foldpark::gui::S(v,speed) \
         -command ::foldpark::gui::Speed]
@@ -320,11 +328,14 @@ proc ::foldpark::gui::RidePart {f} {
     grid $f.speed -row 1 -column 1 -columnspan 3 -sticky ew -padx 3
     grid $f.vspeed -row 1 -column 4 -sticky w -padx 3
     grid $f.cruise -row 1 -column 5 -sticky w -padx 3
+    grid $f.lcart -row 1 -column 6 -sticky w -padx 3
+    grid $f.cart -row 1 -column 7 -sticky w -padx 3
     grid $f.bar -row 2 -column 0 -columnspan 6 -sticky ew -padx 3 -pady {4 2}
     grid $f.where -row 2 -column 6 -columnspan 2 -sticky w -padx 3
     grid columnconfigure $f 3 -weight 1
     vmdkit tip add $f.camera "The camera: 1 Cockpit, 2 Chase, 3 Overview; C the next one. H folds the window to this part and back." -prefix Fp
     vmdkit tip add $f.scenery "The scenery around the ride, as on the website: its shapes, its sky and its fog." -prefix Fp
+    vmdkit tip add $f.cart "The car, as on the website: Comet, Pulse, Nova, Skylark or Orbit, with its second car behind it." -prefix Fp
     vmdkit tip add $f.cruise "Cruise: the cart at its cruise speed all the way, without gravity, lifts or slowing for bends." -prefix Fp
     vmdkit tip add $f.bar "Where the cart is. Click or drag to move it; the marks are the tour's stops." -prefix Fp
 }
@@ -345,6 +356,22 @@ proc ::foldpark::gui::Camera {} {
 proc ::foldpark::gui::Scenery {} {
     variable S
     dict for {name label} [::foldpark::landscape::labels] { if {$label eq $S(v,scenery)} { Do cmd_scenery $name } }
+}
+
+# The cart menu: the car titled so.
+proc ::foldpark::gui::Cart {} {
+    variable S
+    foreach name [::foldpark::carts::names] {
+        if {[::foldpark::carts::title $name] eq $S(v,cart)} { Do cmd_cart $name }
+    }
+}
+
+# The car changed (the menu or the console): the menu says it.
+proc ::foldpark::gui::CartShown {args} {
+    variable S
+    if {![info exists S(cart)]} return
+    set title [::foldpark::carts::title $::foldpark::player::Car]
+    if {$S(v,cart) ne $title} { set S(v,cart) $title }
 }
 
 # The scenery's name changed (the menu, the console, its molecule deleted): the menu says it.
