@@ -22,7 +22,8 @@ interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
 proc display_state {} { list [display get projection] [display get nearclip] [display get farclip] }
 # the views of every molecule but FoldPark's two cars (placed by their own views)
 proc views_all {} {
-    set cars [list [vmdkit vmd owned foldpark/cart -host FoldPark] [vmdkit vmd owned foldpark/cart2 -host FoldPark]]
+    # (FoldPark's cars and rails, made again when the car or the track's size changes)
+    set cars [lmap k {foldpark/cart foldpark/cart2 foldpark/rails} { vmdkit vmd owned $k -host FoldPark }]
     vmdkit vmd views [lmap x [molinfo list] { if {$x in $cars} continue; set x }]
 }
 # FoldPark's cars deleted (the sections below start without them)

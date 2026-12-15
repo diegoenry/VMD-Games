@@ -36,6 +36,14 @@ Errors are `{FOLDPARK USAGE}` (a call written wrong), `{FOLDPARK VALUE}`
 | `-color` | `ss` | **Colour** (one of `ss` (Structure), `rainbow` (Rainbow (N → C)), `hydro` (Hydrophobicity), `bfactor` (B-factor / pLDDT)). The track's colours: secondary structure, position from N to C, hydrophobicity, or the B-factor (pLDDT for a predicted model). |
 
 
+The rails are VMD NewTubes, smooth along the track, drawn through a
+molecule of their own (`FoldPark rails …`): stand-in residues (N, CA, C,
+O; at most 1,800 a rail) along the left rail (chain L), the right (R)
+and the central rail (S), as VMD draws tubes only through what it sees as
+protein. The ties and struts are graphics in the track's molecule
+(`FoldPark track …`). FoldPark's own molecules are refused as a structure
+to build on or list pieces of (`{FOLDPARK VALUE}`).
+
 The work runs at once and the call returns when the track is drawn (the
 window runs it in the background). A molecule with no chain to ride is
 refused: `<name>: no protein or nucleic-acid chain with at least 8
@@ -98,7 +106,10 @@ bends. Off at first. With no value, `on` or `off`.
 
 The track drawn again in `ss` (secondary structure), `rainbow` (N to C),
 `hydro` (hydrophobicity) or `bfactor` (B-factor, pLDDT for a predicted
-model), without building it again. The value modes use VMD's colour scale.
+model), without building it again. Secondary structure is VMD's Structure
+colouring (VMD's colours: α-helix purple, β-strand yellow, coil white);
+the value modes are Beta along VMD's colour scale; the return lift is
+silver.
 
 ## `foldpark scenery ?name?`
 

@@ -76,6 +76,11 @@ proc cylinders_of {t} { llength [lsearch -all -index 0 [lmap id [graphics $t lis
 set without [cylinders_of [foldpark build -mol $m -spine 0]]
 set with [cylinders_of [foldpark build -mol $m]]
 testkit check command_build_spine_default {$with > $without}
+# FoldPark's own molecules (its rails' stand-in residues look like protein)
+# are not a structure to ride
+set rails [::foldpark::scene::rails_mol]
+testkit err command_build_own_refused {foldpark build -mol $rails} "*FoldPark's own*" {FOLDPARK VALUE*}
+testkit err command_pieces_own_refused {foldpark pieces $rails} "*FoldPark's own*" {FOLDPARK VALUE*}
 
 # pillars: off at first; on, asked, in the status; anything else refused; off
 testkit same command_pillars_default [foldpark pillars] off
@@ -120,4 +125,4 @@ testkit same command_cart_kept_after_clear [foldpark cart] nova
 foldpark cart comet
 foldpark camera cockpit
 mol delete $m
-testkit done -min 42
+testkit done -min 44

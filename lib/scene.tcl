@@ -4,10 +4,12 @@
 #
 # foldpark::scene — the track drawn in VMD: two rails and cross-ties as the
 # website's VMD exporter draws them (exporters.js, generateVMDScript), the
-# website's central rail and its struts beneath (coasterScene.js), in a
-# graphics molecule FoldPark owns, over the user's structure; the cart in a
-# second one; the line between two residues in contact. The user's top
-# molecule and views are left as they were.
+# website's central rail and its struts beneath (coasterScene.js). The ties
+# and struts are graphics in a molecule FoldPark owns, over the user's
+# structure; the rails are VMD NewTubes, smooth along the track, through a
+# molecule of stand-in residues of their own; the cars in two more; the
+# line between two residues in contact. The user's top molecule and views
+# are left as they were.
 
 package require Tcl 8.6-
 package require vmdkit
@@ -34,6 +36,10 @@ namespace eval ::foldpark::scene {
     # one rail segment every max(1, M / SEGMENTS) samples
     variable SEGMENTS 600
     variable HALF_GAUGE 0.52
+    # the rails' NewTubes: at most RAIL_POINTS stand-in residues a rail, the
+    # exporter's rail radius
+    variable RAIL_POINTS 1800
+    variable RAIL_RADIUS 0.11
     # the website's central rail (coasterScene.js: the spine tube, SPINE_DEPTH
     # 0.42 below the centre line, radius 0.125, and the V-struts, radius
     # 0.032, from it to the rails at each tie), in the exporter's proportions:
@@ -98,7 +104,6 @@ proc ::foldpark::scene::RailItems {track mode {spine 1}} {
     variable SEGMENTS
     variable HALF_GAUGE
     variable SPINE_DEPTH
-    variable SPINE_RADIUS
     variable STRUT_RADIUS
     set M [dict get $track M]
     set closed [dict get $track closeLoop]
@@ -106,7 +111,6 @@ proc ::foldpark::scene::RailItems {track mode {spine 1}} {
     set idx {}
     for {set i 0} {$i < $M} {incr i $step} { lappend idx $i }
     if {!$closed && [lindex $idx end] != $M - 1} { lappend idx [expr {$M - 1}] }
-    set values [::foldpark::colors::values $track $mode]
     set points [dict get $track points]
     set binormals [dict get $track binormals]
     set normals [dict get $track normals]
@@ -115,32 +119,174 @@ proc ::foldpark::scene::RailItems {track mode {spine 1}} {
         set c [::foldpark::track::to_angstrom $track [lindex $points $i]]
         set b [lindex $binormals $i]
         lappend nodes [list [F3 [addscaled $c $b -$HALF_GAUGE]] [F3 [addscaled $c $b $HALF_GAUGE]] \
-            [::foldpark::colors::vmd [lindex $values $i] $mode] [F3 [addscaled $c [lindex $normals $i] -$SPINE_DEPTH]]]
+            [F3 [addscaled $c [lindex $normals $i] -$SPINE_DEPTH]]]
     }
     if {$closed && [llength $nodes] > 2} { lappend nodes [lindex $nodes 0] }
-    set items [list {material Glossy}]
-    set last ""
-    for {set k 0} {$k < [llength $nodes] - 1} {incr k} {
-        lassign [lindex $nodes $k] aL aR colour aS
-        lassign [lindex $nodes [expr {$k + 1}]] bL bR - bS
-        if {$colour ne $last} {
-            lappend items [list color $colour]
-            set last $colour
-        }
-        lappend items [list cylinder $aL $bL radius 0.11 resolution 10]
-        lappend items [list cylinder $aR $bR radius 0.11 resolution 10]
-        if {$spine} { lappend items [list cylinder $aS $bS radius $SPINE_RADIUS resolution 10] }
-        if {$k % 2 == 0} {
-            lappend items {color white}
-            lappend items [list cylinder $aL $aR radius 0.06 resolution 8]
-            if {$spine} {
-                lappend items [list cylinder $aS $aL radius $STRUT_RADIUS resolution 6]
-                lappend items [list cylinder $aS $aR radius $STRUT_RADIUS resolution 6]
-            }
-            set last white
+    # the ties (and struts) of the segments between nodes, one each two
+    set items [list {material Glossy} {color white}]
+    for {set k 0} {$k < [llength $nodes] - 1} {incr k 2} {
+        lassign [lindex $nodes $k] aL aR aS
+        lappend items [list cylinder $aL $aR radius 0.06 resolution 8]
+        if {$spine} {
+            lappend items [list cylinder $aS $aL radius $STRUT_RADIUS resolution 6]
+            lappend items [list cylinder $aS $aR radius $STRUT_RADIUS resolution 6]
         }
     }
     return $items
+}
+
+# The rails' molecule, "" when none.
+proc ::foldpark::scene::rails_mol {} {
+    variable HOST
+    vmdkit vmd owned foldpark/rails -host $HOST
+}
+
+# The rails as NewTubes (a molecule FoldPark owns, made again only when the
+# track's size changes): a stand-in residue (N CA C O, bonded along its rail
+# only) at each of at most RAIL_POINTS samples of the left rail (chain L),
+# the right (R) and the central rail (S, with spine), ending where it began
+# on a closed track. VMD draws tubes through residues it sees as protein
+# only. The colour: VMD's Structure colours for secondary structure (the
+# structure set on the stand-ins), else Beta along the colour scale (the
+# mode's value 0–1 in beta, as the track's colour ids); the lift silver.
+proc ::foldpark::scene::Rails {track mode spine} {
+    variable HOST
+    variable RAIL_POINTS
+    variable RAIL_RADIUS
+    variable HALF_GAUGE
+    variable SPINE_DEPTH
+    variable SPINE_RADIUS
+    set M [dict get $track M]
+    set step [expr {max(1, $M / $RAIL_POINTS)}]
+    set idx {}
+    for {set i 0} {$i < $M} {incr i $step} { lappend idx $i }
+    if {[dict get $track closeLoop]} {
+        lappend idx 0
+    } elseif {[lindex $idx end] != $M - 1} {
+        lappend idx [expr {$M - 1}]
+    }
+    set chains {L R}
+    if {$spine} { lappend chains S }
+    set n [llength $idx]
+    set count [expr {[llength $chains] * $n * 4}]
+    set values [::foldpark::colors::values $track $mode]
+    set ss [::foldpark::colors::values $track ss]
+    set points [dict get $track points]
+    set binormals [dict get $track binormals]
+    set normals [dict get $track normals]
+    set tangents [dict get $track tangents]
+    set xyz {}
+    set beta {}
+    set user {}
+    set structure {}
+    foreach chain $chains {
+        foreach i $idx {
+            set c [::foldpark::track::to_angstrom $track [lindex $points $i]]
+            set nrm [lindex $normals $i]
+            switch -- $chain {
+                L { set p [addscaled $c [lindex $binormals $i] -$HALF_GAUGE] }
+                R { set p [addscaled $c [lindex $binormals $i] $HALF_GAUGE] }
+                S { set p [addscaled $c $nrm -$SPINE_DEPTH] }
+            }
+            set tg [lindex $tangents $i]
+            set v [lindex $values $i]
+            set lift [expr {$v eq "LIFT"}]
+            if {$lift || $mode eq "ss"} { set b 0 } else { set b [expr {min(1.0, max(0.0, $v))}] }
+            set st [dict get {HELIX H SHEET E LOOP C DNA C LIFT C} [lindex $ss $i]]
+            # N CA C O within 0.02 Å of the rail's point, the CA on it
+            foreach d {-0.02 0 0.02 0.02} h {0 0 0 0.02} {
+                lappend xyz [addscaled [addscaled $p $tg $d] $nrm $h]
+            }
+            lappend beta $b $b $b $b
+            lappend user $lift $lift $lift $lift
+            lappend structure $st $st $st $st
+        }
+    }
+    set r [rails_mol]
+    if {$r ne "" && [molinfo $r get numatoms] != $count} {
+        vmdkit vmd remove_owned -key foldpark/rails -exact 1 -host $HOST
+        set r ""
+    }
+    set src [Source $track]
+    set label [dict get $track chain label]
+    if {$src ne "" && $src in [molinfo list]} {
+        set name "FoldPark rails [lindex [molinfo $src get name] 0]:$label"
+    } else {
+        set name "FoldPark rails $label"
+    }
+    set all ""
+    if {$r eq ""} {
+        set top [molinfo top]
+        set kept [views]
+        set r [mol new atoms $count]
+        animate dup $r
+        if {$top >= 0} { mol top $top }
+        set_views $kept
+        vmdkit vmd own foldpark/rails $r -host $HOST
+        set all [atomselect $r all]
+        set names {}
+        set chain_of {}
+        set resid {}
+        set bonds {}
+        set a 0
+        foreach chain $chains {
+            for {set k 1} {$k <= $n} {incr k} {
+                lappend names N CA C O
+                lappend chain_of $chain $chain $chain $chain
+                lappend resid $k $k $k $k
+                # N–CA, CA–C, C–O, and C to the next residue's N
+                set prev {}
+                if {$k > 1} { set prev [expr {$a - 2}] }
+                set next {}
+                if {$k < $n} { set next [expr {$a + 4}] }
+                lappend bonds [concat [expr {$a + 1}] $prev] [list $a [expr {$a + 2}]] \
+                    [concat [expr {$a + 1}] [expr {$a + 3}] $next] [list [expr {$a + 2}]]
+                incr a 4
+            }
+        }
+        $all set name $names
+        $all set type $names
+        $all set element [lrepeat $count C]
+        $all set resname [lrepeat $count ALA]
+        $all set chain $chain_of
+        $all set resid $resid
+        $all set {x y z} $xyz
+        $all setbonds $bonds
+        # (VMD crashes setting structure on atoms it has not seen as protein)
+        mol reanalyze $r
+    } else {
+        set all [atomselect $r all]
+        $all set {x y z} $xyz
+    }
+    if {[lindex [molinfo $r get name] 0] ne $name} { mol rename $r $name }
+    SameView $r $src
+    $all set beta $beta
+    $all set user $user
+    $all set structure $structure
+    $all delete
+    while {[molinfo $r get numreps] > 0} { mol delrep 0 $r }
+    if {$mode eq "ss"} { set colour Structure } else { set colour Beta }
+    set tubes [list "chain L R" $RAIL_RADIUS]
+    if {$spine} { lappend tubes "chain S" $SPINE_RADIUS }
+    foreach {sel radius} $tubes {
+        set i [Tube $r $radius $colour "$sel and user 0"]
+        if {$colour eq "Beta"} { mol scaleminmax $r $i 0 1 }
+        Tube $r $radius [list ColorID [colorinfo index silver]] "$sel and user 1"
+    }
+    return $r
+}
+
+# A NewTube added to molecule r, set on itself only (mol modstyle …, never
+# mol representation …: those change what the user's next representation
+# takes). Returns its index.
+proc ::foldpark::scene::Tube {r radius colour sel} {
+    mol addrep $r
+    set i [expr {[molinfo $r get numreps] - 1}]
+    mol modstyle $i $r NewTube $radius 12
+    mol modcolor $i $r {*}$colour
+    mol modselect $i $r $sel
+    mol modmaterial $i $r Glossy
+    return $i
 }
 
 proc ::foldpark::scene::CheckMode {mode} {
@@ -177,6 +323,7 @@ proc ::foldpark::scene::draw_track {track args} {
     vmdkit vmd erase pair -mol $t -host $HOST
     vmdkit vmd overlay $t rails [RailItems $track $mode $spine] -host $HOST
     DrawPillars $t $track
+    Rails $track $mode $spine
     set Track $track
     set Mode $mode
     set Spine $spine
@@ -194,7 +341,7 @@ proc ::foldpark::scene::recolor {mode} {
         return -code error -errorcode {FOLDPARK STATE} "colour: no track is drawn"
     }
     variable Spine
-    vmdkit vmd overlay $t rails [RailItems $Track $mode $Spine] -host $HOST
+    Rails $Track $mode $Spine
     set Mode $mode
     return $t
 }

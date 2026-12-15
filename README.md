@@ -42,9 +42,11 @@ VMD's console):
    (0–1), the loops around each helix (0–2.4), whether the ride returns
    to the start and whether the website's **Central rail** runs under the
    track (on at first; the two rails alone read better from a distance),
-   then **Build**. The track is drawn over your structure, in a molecule of
-   its own (`FoldPark track …`). **Colour** recolours it without building
-   again: secondary structure, rainbow from N to C, hydrophobicity, or
+   then **Build**. The track is drawn over your structure: its rails as
+   smooth VMD NewTubes in a molecule of their own (`FoldPark rails …`),
+   its ties and struts in another (`FoldPark track …`). **Colour**
+   recolours it without building again: secondary structure (in VMD's
+   own structure colours), rainbow from N to C, hydrophobicity, or
    B-factor / pLDDT. **Pillars** draws the website's support columns under
    it.
 2. **Ride.** **Board** rides from the front seat; **Camera** changes to the

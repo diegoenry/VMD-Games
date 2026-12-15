@@ -62,6 +62,11 @@ proc ::foldpark::Rethrow {script} {
 
 proc ::foldpark::Molid {spec call} {
     Rethrow { set m [vmdkit vmd molid $spec] }
+    # (FoldPark's rails are stand-in residues that look like protein)
+    if {$m in [dict values [vmdkit vmd owned_all -host FoldPark]]} {
+        return -code error -errorcode {FOLDPARK VALUE} \
+            "$call: molecule $m is FoldPark's own (its track, rails or cars), not a structure to ride"
+    }
     return $m
 }
 

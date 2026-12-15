@@ -29,15 +29,13 @@ set t ""
 sandbox check scene_draw_1mbn_only_adds_a_molecule { set t [${S}::draw_track $track] } -changes {molecules}
 testkit same scene_draw_1mbn_name [lindex [molinfo $t get name] 0] "FoldPark track 1MBN.pdb:chain A"
 testkit same scene_draw_1mbn_top [molinfo top] $m
-testkit same scene_draw_1mbn_views [dict remove [${S}::views] $t] $views
+testkit same scene_draw_1mbn_views [dict remove [${S}::views] $t [${S}::rails_mol]] $views
 testkit same scene_draw_1mbn_view_copied [dict get [${S}::views] $t] [dict get $views $m]
 set M [dict get $track M]
 set step [expr {max(1, $M / 600)}]
 set nodes [expr {($M + $step - 1) / $step}]
 set segments $nodes   ;# closed: the last node joins the first
 set ties [expr {($segments + 1) / 2}]
-# two rails, the central rail and a tie each two segments, two struts a tie
-testkit same scene_draw_1mbn_cylinders [kinds $t cylinder] [expr {3 * $segments + 3 * $ties}]
 # The cylinders of radius r: their two ends.
 proc cylinders {t r} {
     set out {}
@@ -47,37 +45,70 @@ proc cylinders {t r} {
     }
     return $out
 }
-set spine [cylinders $t 0.2]
-testkit same scene_spine_segments [llength $spine] $segments
-set p0 [::foldpark::track::to_angstrom $track [lindex [dict get $track points] 0]]
-set n0 [lindex [dict get $track normals] 0]
-testkit near scene_spine_below_the_centre [::fptest::maxdiff [lindex $spine 0 0] [lmap c $p0 n $n0 { expr {$c - 0.455 * $n} }]] 0 1e-3
+# the track's graphics: a tie each two segments and two struts a tie (the
+# rails are the rails molecule's NewTubes)
+testkit same scene_draw_1mbn_cylinders [kinds $t cylinder] [expr {3 * $ties}]
 testkit same scene_spine_struts [llength [cylinders $t 0.05]] [expr {2 * $ties}]
-# (graphics info gives a colour by its index)
-foreach c {magenta cyan white silver} { set idx($c) [colorinfo index $c] }
-set colours [lmap d [drawn $t] { if {[lindex $d 0] ne "color"} continue; lindex $d 1 }]
-testkit same scene_draw_1mbn_ss_colours [lsort -unique -integer $colours] [lsort -integer [list $idx(magenta) $idx(cyan) $idx(white) $idx(silver)]]
-testkit check scene_draw_1mbn_colours_change {[lsearch -all [lmap a [lrange $colours 0 end-1] b [lrange $colours 1 end] {expr {$a eq $b}}] 1] eq ""}
+testkit same scene_no_rail_cylinders [list [llength [cylinders $t 0.11]] [llength [cylinders $t 0.2]]] {0 0}
+
+# the rails: a molecule of their own, NewTubes through stand-in residues (N
+# CA C O, so that VMD sees them as protein and draws tubes through them)
+# along the left rail, the right rail and the central rail
+set r [${S}::rails_mol]
+testkit same scene_rails_name [lindex [molinfo $r get name] 0] "FoldPark rails 1MBN.pdb:chain A"
+testkit same scene_rails_view [dict get [${S}::views] $r] [dict get $views $m]
+testkit same scene_rails_top [molinfo top] $m
+proc sel {r s what} { set a [atomselect $r $s]; set v [$a get $what]; $a delete; return $v }
+testkit same scene_rails_chains [lsort -unique [sel $r all chain]] {L R S}
+set nL [llength [sel $r "chain L and name CA" index]]
+testkit check scene_rails_points {$nL > 500 && $nL == [llength [sel $r "chain R and name CA" index]] && $nL == [llength [sel $r "chain S and name CA" index]]}
+testkit same scene_rails_protein [llength [sel $r protein index]] [molinfo $r get numatoms]
+testkit same scene_rails_residues [lsort -unique [sel $r "chain L and resid 1" name]] {C CA N O}
+set p0 [::foldpark::track::to_angstrom $track [lindex [dict get $track points] 0]]
+set b0 [lindex [dict get $track binormals] 0]
+set n0 [lindex [dict get $track normals] 0]
+testkit near scene_rails_left [::fptest::maxdiff [lindex [sel $r "chain L and resid 1 and name CA" {x y z}] 0] [lmap c $p0 b $b0 { expr {$c - 0.52 * $b} }]] 0 1e-3
+testkit near scene_rails_right [::fptest::maxdiff [lindex [sel $r "chain R and resid 1 and name CA" {x y z}] 0] [lmap c $p0 b $b0 { expr {$c + 0.52 * $b} }]] 0 1e-3
+testkit near scene_spine_below_the_centre [::fptest::maxdiff [lindex [sel $r "chain S and resid 1 and name CA" {x y z}] 0] [lmap c $p0 n $n0 { expr {$c - 0.455 * $n} }]] 0 1e-3
+# closed: each rail ends where it began
+testkit near scene_rails_closed [::fptest::maxdiff [lindex [sel $r "chain L and resid $nL and name CA" {x y z}] 0] [lindex [sel $r "chain L and resid 1 and name CA" {x y z}] 0]] 0 1e-3
+# (rep: name, style, colour, selection)
+proc reps {r} {
+    lmap i [lsearch -all [lrepeat [molinfo $r get numreps] x] x] {
+        lassign [molinfo $r get [list "rep $i" "color $i" "selection $i"]] rep colour sel
+        list $rep $colour $sel
+    }
+}
+set silver [colorinfo index silver]
+testkit same scene_rails_reps [reps $r] [list \
+    {{NewTube 0.11 12} Structure {chain L R and user 0}} [list {NewTube 0.11 12} "ColorID $silver" {chain L R and user 1}] \
+    {{NewTube 0.2 12} Structure {chain S and user 0}} [list {NewTube 0.2 12} "ColorID $silver" {chain S and user 1}]]
+testkit check scene_rails_ss {"H" in [sel $r "user 0" structure] && [lsort -unique [sel $r all structure]] in {{C H} {C E H}}}
+testkit check scene_rails_lift {[llength [sel $r "user 1" index]] > 0}
 
 set again ""
-sandbox check scene_rebuild_reuses_graphics_only { set again [${S}::draw_track $track -color rainbow] } -changes {graphics}
+sandbox check scene_rebuild_reuses_rails { set again [${S}::draw_track $track -color rainbow] } -changes {representations}
 testkit same scene_rebuild_reuses $again $t
+testkit same scene_rebuild_reuses_rails [${S}::rails_mol] $r
 
-sandbox check scene_recolor_bfactor_graphics_only { ${S}::recolor bfactor } -changes {graphics}
-set colours [lmap d [drawn $t] { if {[lindex $d 0] ne "color"} continue; lindex $d 1 }]
-testkit check scene_recolor_bfactor_no_magenta {$idx(magenta) ni $colours}
-set ids [lmap c $colours { if {$c == $idx(white) || $c == $idx(silver)} continue; set c }]
-testkit check scene_recolor_bfactor_ids {[llength $ids] > 10 && [tcl::mathfunc::min {*}$ids] >= 33 && [tcl::mathfunc::max {*}$ids] <= 1056}
-testkit check scene_recolor_bfactor_lift {$idx(silver) in $colours}
+sandbox check scene_recolor_bfactor_rails_only { ${S}::recolor bfactor } -changes {representations}
+testkit same scene_recolor_bfactor_beta [lsort -unique [lmap x [reps $r] { lindex $x 1 }]] [list Beta "ColorID $silver"]
+# the mode's values 0–1 in beta (the test's 1MBN has every B-factor 0: rainbow)
+${S}::recolor rainbow
+set betas [sel $r "user 0" beta]
+testkit check scene_recolor_rainbow_values {[tcl::mathfunc::min {*}$betas] >= 0 && [tcl::mathfunc::max {*}$betas] <= 1 && [llength [lsort -unique $betas]] > 10}
+testkit same scene_recolor_bfactor_scale [lmap i {0 2} { lmap x [mol scaleminmax $r $i] { expr {double($x)} } }] {{0.0 1.0} {0.0 1.0}}
 
 # the central rail left out with -spine 0 (it reads better from afar); a
 # recolour keeps the choice; anything but a boolean refused
 ${S}::draw_track $track -spine 0
-testkit same scene_no_spine_cylinders [kinds $t cylinder] [expr {2 * $segments + $ties}]
+testkit same scene_no_spine_cylinders [kinds $t cylinder] $ties
+testkit same scene_no_spine_rails [lsort -unique [sel [${S}::rails_mol] all chain]] {L R}
 ${S}::recolor rainbow
-testkit same scene_no_spine_recolor_keeps [kinds $t cylinder] [expr {2 * $segments + $ties}]
+testkit same scene_no_spine_recolor_keeps [lsort -unique [sel [${S}::rails_mol] all chain]] {L R}
 ${S}::draw_track $track
-testkit same scene_spine_default_again [kinds $t cylinder] [expr {3 * $segments + 3 * $ties}]
+testkit same scene_spine_default_again [list [kinds $t cylinder] [lsort -unique [sel [${S}::rails_mol] all chain]]] [list [expr {3 * $ties}] {L R S}]
+set r [${S}::rails_mol]
 testkit err scene_spine_refused {${S}::draw_track $track -spine maybe} *maybe* {FOLDPARK VALUE*}
 
 # the pillars: off at first; on, a gray column from the ground to each site
@@ -176,6 +207,7 @@ testkit same scene_pair_erased [kinds $t sphere] $before
 testkit same scene_top_still [molinfo top] $m
 
 mol delete $t
+mol delete $r
 # no rails and no source to be seen in: the car hidden, not left in its own view
 set kept [set ${S}::Track]
 set ${S}::Track {}
@@ -195,4 +227,4 @@ sandbox check scene_clear_leaves_vmd_as_found {
 testkit same scene_set_views_back [${S}::set_views $views] ""
 mol delete $other
 mol delete $m
-testkit done -min 45
+testkit done -min 60

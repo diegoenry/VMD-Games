@@ -4,6 +4,11 @@ Newest first.
 
 ## Unreleased
 
+- **Smooth rails**: the rails and the central rail are VMD NewTubes
+  through a molecule of stand-in residues of their own (`FoldPark rails
+  …`), in place of a cylinder a segment, so they bend without joints.
+  Secondary structure is now VMD's own Structure colours (α-helix purple,
+  coil white), the value modes VMD's colour scale as before.
 - **Scenery** (`foldpark scenery ?name?`, the window's Scenery menu): the
   website's nine settings around the ride, from its own seeded shapes,
   fitted to the park, with their skies and fog. Aurora Fjord, Twilight Reef
