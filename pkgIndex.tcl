@@ -12,6 +12,7 @@ package ifneeded racetrack::fp::carts 0.1.0 [list source -encoding utf-8 [file j
 package ifneeded racetrack::fp::chain 0.1.0 [list source -encoding utf-8 [file join $dir lib fp chain.tcl]]
 package ifneeded racetrack::stage    0.1.0 [list source -encoding utf-8 [file join $dir lib stage.tcl]]
 package ifneeded racetrack::features 0.1.0 [list source -encoding utf-8 [file join $dir lib features.tcl]]
+package ifneeded racetrack::physics  0.1.0 [list source -encoding utf-8 [file join $dir lib physics.tcl]]
 
 # >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]
