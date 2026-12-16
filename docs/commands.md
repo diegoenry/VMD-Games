@@ -128,18 +128,42 @@ The maps on the screen.
 
 ## `racetrack rival ?auto|flat-out|careful|expert|best|off?`
 
-The ghost to race.
+Whom you race: a see-through car that drives its whole race beside yours,
+from the same lights, and can be driven through. Three scripted drivers have
+your car and your rules, and no boost:
+
+- `flat-out` never brakes; beat it for bronze;
+- `careful` corners at 90% of what the grip allows; silver;
+- `expert` at all of it, on the inside line; gold.
+
+`auto` (at first) is the slowest of them you have not beaten on this circuit,
+then your own best race. A name chooses one, `best` your own best race, `off`
+nobody. With none, the current choice.
+
+Their races are worked out in the background after a build, in about a second.
+Until one is there, choosing it is `{RACETRACK STATE}`, and its medal cannot be
+won yet: it is given when the time comes in.
 
 ## `racetrack records ?clear?`
 
-This circuit's records.
+This circuit's records: `{best s lap s medal gold|silver|bronze|none rivals
+{flat-out s …}}`, the best race (from the lights to the line after the last
+lap), the best lap, the medal it won, and the rivals' times. `clear` forgets
+yours and keeps the rivals'.
+
+They are kept between sessions, in `RaceTrack/records` of VMDKit's folder
+(`~/.vmdkit`), and belong to the road raced: another crystal form, a mutant,
+another flexibility or number of laps has records of its own. When they cannot
+be written, the race goes on and a warning says so once.
 
 ## `racetrack status`
 
 Where the race is: a dict of `state` (`idle`, `ready`, `lights`, `racing`,
 `paused`, `finished`), `lap` and `laps`, `s` (m along the road since the start
 line), `d` (m across, + left), `v` (m/s), `time` (s, the race's; negative at
-the lights), `lap_time`, `best`, `medal`, `rival`, `charge` (the boost tank, 0
+the lights), `lap_time`, `best` and `medal` (this circuit's), `rival` (who is raced, or
+will be) and `gap` (s behind its ghost, negative ahead), `result` (at the
+finish: `{t lap medal new}`, new what it bettered), `charge` (the boost tank, 0
 to 1), `residue` and `element` (where the car is: `Lys 27`, `helix 1`),
 `camera`, `car`, `flex` (the flexibility used: `bfactor`, `plddt`,
 `trajectory` or `none`), `mutations`, `length` (m a lap), `loops` and `jumps`.

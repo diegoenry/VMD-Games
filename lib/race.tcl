@@ -167,13 +167,15 @@ proc ::racetrack::race::Checked {said} {
     return $rec
 }
 
-# A trace from the file's numbers, s phi d z each, phi −1 off the loops.
+# A trace as a file holds it: one string of numbers, s phi d z each, phi −1 off
+# the loops (a JSON number each took VMD a fifth of a second).
 proc ::racetrack::race::Points {numbers} {
     if {[llength $numbers] % 4} { error "a trace of [llength $numbers] numbers" }
     set out {}
     foreach {s phi d z} $numbers {
         foreach x [list $s $phi $d $z] { if {![string is double -strict $x]} { error "a trace with \"$x\"" } }
-        if {$phi < 0} { set phi "" }
+        set s [expr {double($s)}]; set d [expr {double($d)}]; set z [expr {double($z)}]
+        if {$phi < 0} { set phi "" } else { set phi [expr {double($phi)}] }
         lappend out [list $s $phi $d $z]
     }
     return $out
@@ -184,9 +186,9 @@ proc ::racetrack::race::Numbers {trace} {
     foreach p $trace {
         lassign $p s phi d z
         if {$phi eq ""} { set phi -1 }
-        foreach x [list $s $phi $d $z] { lappend out [expr {round($x * 1000) / 1000.0}] }
+        lappend out [format "%.2f %.3f %.2f %.2f" $s $phi $d $z]
     }
-    vmdkit json nums $out
+    vmdkit json str [join $out]
 }
 
 # Keep a record: 1, or 0 when it cannot be written (said once a session). What

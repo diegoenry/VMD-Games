@@ -589,18 +589,23 @@ proc ::racetrack::road::marker {m index} {
     return ""
 }
 
-# The molecules only a drive needs deleted.
-proc ::racetrack::road::drive_only {} {
+# One of the molecules only a race needs deleted (car ghost pickups marker).
+proc ::racetrack::road::gone {what} {
     variable HOST
     variable CarName
     variable Shown
     variable BallOn
-    foreach what {car ghost pickups marker} {
-        if {[mol_of $what] ne ""} { vmdkit vmd remove_owned -key racetrack/$what -exact 1 -host $HOST }
+    if {[mol_of $what] ne ""} { vmdkit vmd remove_owned -key racetrack/$what -exact 1 -host $HOST }
+    switch -- $what {
+        pickups { set Shown "" }
+        marker { set BallOn "" }
+        default { dict unset CarName $what }
     }
-    set CarName [dict create]
-    set Shown ""
-    set BallOn ""
+}
+
+# All of them.
+proc ::racetrack::road::drive_only {} {
+    foreach what {car ghost pickups marker} { gone $what }
     return ""
 }
 

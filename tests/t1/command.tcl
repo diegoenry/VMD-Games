@@ -34,7 +34,7 @@ testkit err "command_build: -flex trajectory on one frame" { racetrack build -mo
 testkit err "command_build: -piece not there" { racetrack build -mol $ubq -piece "chain Z" } "*not a piece*" {RACETRACK VALUE*}
 racetrack build -mol $ubq
 testkit same "command_status_flex: the B-factor for a crystal structure" [dict get [racetrack status] flex] bfactor
-testkit same "command_status: its keys" [lsort [dict keys [racetrack status]]] {best camera car charge d element flex jumps lap lap_time laps length loops medal mutations residue rival s state time v}
+testkit same "command_status: its keys" [lsort [dict keys [racetrack status]]] {best camera car charge d element flex gap jumps lap lap_time laps length loops medal mutations residue result rival s state time v}
 testkit same "command_input: none held" [racetrack input] {}
 racetrack input throttle on
 racetrack input left on

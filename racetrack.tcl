@@ -189,14 +189,28 @@ proc ::racetrack::cmd_car {args} {
     ::racetrack::drive::car {*}$args
 }
 
-# The maps on the screen, the rival to race, this circuit's records.
-foreach {name words} {map ?on|off? rival ?auto|flat-out|careful|expert|best|off? records ?clear?} {
-    proc ::racetrack::cmd_$name {args} [string map [list %n $name %w $words] {
-        if {[llength $args] > 1} {
-            return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack %n %w\""
-        }
-        return -code error -errorcode {RACETRACK STATE} "racetrack %n: not yet"
-    }]
+# The maps on the screen.
+proc ::racetrack::cmd_map {args} {
+    if {[llength $args] > 1} {
+        return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack map ?on|off?\""
+    }
+    return -code error -errorcode {RACETRACK STATE} "racetrack map: not yet"
+}
+
+# The rival to race; with none, the current choice.
+proc ::racetrack::cmd_rival {args} {
+    if {[llength $args] > 1} {
+        return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack rival ?auto|flat-out|careful|expert|best|off?\""
+    }
+    ::racetrack::drive::rival {*}$args
+}
+
+# This circuit's records; clear forgets yours.
+proc ::racetrack::cmd_records {args} {
+    if {[llength $args] > 1} {
+        return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack records ?clear?\""
+    }
+    ::racetrack::drive::records {*}$args
 }
 
 # Where the race is.

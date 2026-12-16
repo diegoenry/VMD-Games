@@ -10,6 +10,7 @@
 package require Tcl 8.6-
 package require vmdkit
 package require vmdkit::vmd
+package require vmdkit::job
 package require racetrack::fp::vec 0.1
 package require racetrack::circuit 0.1
 package require racetrack::features 0.1
@@ -49,6 +50,19 @@ namespace eval ::racetrack::drive {
     variable Now {}              ;# the sway this tick: metre → m (the soft road near the car)
     variable Places {}           ;# each segment's name: helix 1, strand 2, loop …
     variable Residue 0           ;# the last residue driven over
+    # the rivals: their races worked out in jobs of this host; this circuit's
+    # record; the one chosen; the ghost's race, its place now, and where in it
+    # the car is
+    variable RIVALS_HOST RaceTrackRivals
+    variable RivalsJob ""
+    variable Record {}
+    variable Choice auto
+    variable Ghost {}
+    variable GhostName ""
+    variable GhostSpot ""
+    variable GhostAt 0
+    variable Trace {}            ;# the player's race so far, ten places a second
+    variable Result {}           ;# the last race finished: {t lap medal new}
     variable Saved ""
     variable Chase ""
     variable After ""
@@ -73,6 +87,7 @@ proc ::racetrack::drive::take {built} {
     NewCar
     if {$Listening eq ""} { set Listening [vmdkit vmd listen ::racetrack::drive::Heard] }
     SetState ready
+    StartRivals
     return ""
 }
 
@@ -81,9 +96,12 @@ proc ::racetrack::drive::forget {} {
     variable Built
     variable Car
     variable Listening
+    variable Record
     stop
+    StopRivals
     set Built ""
     set Car ""
+    set Record {}
     if {$Listening ne ""} {
         vmdkit vmd unlisten $Listening
         set Listening ""
@@ -98,10 +116,16 @@ proc ::racetrack::drive::NewCar {} {
     variable Chase
     variable Now
     variable Residue
+    variable Trace
+    variable Result
+    variable GhostSpot
     set Car [::racetrack::car::new [dict get $Built laps]]
     set Chase ""
     set Now {}
     set Residue 0
+    set Trace {}
+    set Result {}
+    set GhostSpot ""
 }
 
 # VMD's molecules changed: the source or the road gone ends the race and
@@ -122,6 +146,168 @@ proc ::racetrack::drive::Need {call} {
     if {$Built eq ""} {
         return -code error -errorcode {RACETRACK STATE} "racetrack $call: no circuit: build one first (racetrack build)"
     }
+}
+
+# --- the rivals ---------------------------------------------------------------------------------
+
+# The rivals' races of this circuit, those its record does not have, worked out
+# one after the other in the background, the one wanted first first.
+proc ::racetrack::drive::StartRivals {} {
+    variable Built
+    variable Record
+    variable RIVALS_HOST
+    variable RivalsJob
+    StopRivals
+    set id [dict get $Built id]
+    set Record [::racetrack::race::read_record $id]
+    if {![dict exists $Record rivals]} { dict set Record rivals [dict create] }
+    foreach {k v} [list name [lindex [molinfo [dict get $Built mol] get name] 0] chain [dict get $Built label] \
+        mutations [join [dict get $Built mutations]]] { dict set Record $k $v }
+    set wanted [lmap who $::racetrack::driver::RIVALS { if {[dict exists $Record rivals $who]} { continue }; set who }]
+    if {![llength $wanted]} return
+    # (short slices: a race may be going on meanwhile)
+    set RivalsJob [vmdkit job start [list ::racetrack::drive::RivalsWork $id [dict get $Built circuit] [dict get $Built laps] $wanted] \
+        -host $RIVALS_HOST -label "RaceTrack's rivals" -slice 8 -done ::racetrack::drive::RivalsDone]
+}
+
+# (this job, not its host's: the next one may be there already)
+proc ::racetrack::drive::StopRivals {} {
+    variable RivalsJob
+    if {$RivalsJob ne ""} { catch {vmdkit job cancel $RivalsJob} }
+    set RivalsJob ""
+}
+
+proc ::racetrack::drive::RivalsWork {id c laps names} {
+    foreach who $names {
+        set r [::racetrack::driver::race $c $who $laps {vmdkit job tick}]
+        RivalCame $id $who [dict create t [dict get $r t] trace [dict get $r trace]]
+    }
+}
+
+proc ::racetrack::drive::RivalsDone {status} {
+    if {[dict get $status state] eq "failed"} { vmdkit log warning "RaceTrack: the rivals stay away: [dict get $status error]" }
+}
+
+# A rival's race worked out: into the record, when the circuit is still the one.
+proc ::racetrack::drive::RivalCame {id who race} {
+    variable Built
+    variable Record
+    variable State
+    if {$Built eq "" || [dict get $Built id] ne $id} return
+    dict set Record rivals $who $race
+    if {[dict exists $Record best]} {
+        dict set Record medal [::racetrack::race::medal [dict get $Record best] [::racetrack::race::times $Record]]
+    }
+    ::racetrack::race::keep_record $id $Record
+    if {$State eq "lights"} { PickGhost }
+    Tell rivals
+}
+
+# Who is to be raced now, "" for nobody.
+proc ::racetrack::drive::Target {} {
+    variable Record
+    variable Choice
+    set best ""
+    if {[dict exists $Record best]} { set best [dict get $Record best] }
+    ::racetrack::race::target $best [::racetrack::race::times $Record] $Choice
+}
+
+# The ghost of the one to be raced, its car made (or gone).
+proc ::racetrack::drive::PickGhost {} {
+    variable Record
+    variable Ghost
+    variable GhostName
+    variable GhostAt
+    variable CarName
+    set GhostName [Target]
+    set GhostAt 0
+    switch -- $GhostName {
+        "" { set Ghost {} }
+        best { set Ghost [dict get $Record trace] }
+        default { set Ghost [dict get $Record rivals $GhostName trace] }
+    }
+    if {[llength $Ghost]} { ::racetrack::road::ghost $CarName } else { ::racetrack::road::gone ghost }
+}
+
+# The rival to race: auto, a rival's name, best (your own best race) or off.
+proc ::racetrack::drive::rival {{name ""}} {
+    variable Choice
+    variable Record
+    variable Saved
+    variable Built
+    if {$name eq ""} { return $Choice }
+    set all [concat auto $::racetrack::driver::RIVALS best off]
+    if {$name ni $all} {
+        return -code error -errorcode {RACETRACK VALUE} "racetrack rival \"$name\": one of [join $all {, }]"
+    }
+    if {$Built ne ""} {
+        if {$name eq "best" && ![dict exists $Record best]} {
+            return -code error -errorcode {RACETRACK STATE} "racetrack rival best: there is no race of yours on this circuit yet"
+        }
+        if {$name in $::racetrack::driver::RIVALS && ![dict exists $Record rivals $name]} {
+            return -code error -errorcode {RACETRACK STATE} "racetrack rival $name: their race is still being worked out"
+        }
+    }
+    set Choice $name
+    if {$Saved ne ""} { PickGhost; Apply 0 }
+    Tell rival
+    return $Choice
+}
+
+# This circuit's records: {best lap medal rivals}, rivals name → s.
+proc ::racetrack::drive::records {{what ""}} {
+    variable Record
+    variable Built
+    variable Choice
+    Need records
+    if {$what ni {"" clear}} {
+        return -code error -errorcode {RACETRACK VALUE} "racetrack records \"$what\": clear, or nothing"
+    }
+    if {$what eq "clear"} {
+        ::racetrack::race::forget_record [dict get $Built id]
+        set Record [dict remove $Record best lap trace medal]
+        if {$Choice eq "best"} { set Choice auto }
+        Tell rival
+    }
+    dict merge {best "" lap "" medal none} [dict filter $Record key best lap medal] [list rivals [::racetrack::race::times $Record]]
+}
+
+# What the car has to show for it, at the finish.
+proc ::racetrack::drive::Finish {} {
+    variable Built
+    variable Car
+    variable Record
+    variable Trace
+    variable Result
+    set marks [dict get $Car marks]
+    set t [lindex $marks end]
+    set lap Inf
+    set from 0.0
+    foreach m $marks { set lap [expr {min($lap, $m - $from)}]; set from $m }
+    lappend Trace [dict values [::racetrack::car::spot $Car [dict get $Built circuit]]]
+    lassign [::racetrack::race::improve $Record [dict create t $t lap $lap trace $Trace]] Record new
+    set Result [dict create t $t lap $lap medal [::racetrack::race::medal $t [::racetrack::race::times $Record]] new $new]
+    ::racetrack::race::keep_record [dict get $Built id] $Record
+}
+
+# The seconds to the ghost, − when ahead of it: how long ago (or how soon) it
+# was where the car is. "" when there is none.
+proc ::racetrack::drive::Gap {} {
+    variable Ghost
+    variable GhostAt
+    variable Car
+    variable Built
+    if {![llength $Ghost] || $Built eq ""} { return "" }
+    set s [dict get [::racetrack::car::spot $Car [dict get $Built circuit]] s]
+    set last [expr {[llength $Ghost] - 1}]
+    while {$GhostAt < $last && [lindex $Ghost $GhostAt 0] < $s} { incr GhostAt }
+    while {$GhostAt > 0 && [lindex $Ghost $GhostAt-1 0] >= $s} { incr GhostAt -1 }
+    set there $GhostAt
+    if {$GhostAt > 0} {
+        set a [lindex $Ghost $GhostAt-1 0]; set b [lindex $Ghost $GhostAt 0]
+        if {$b > $a} { set there [expr {$GhostAt - 1 + min(1.0, ($s - $a) / double($b - $a))}] }
+    }
+    expr {[dict get $Car clock] / 60.0 - $there / 10.0}
 }
 
 # What each segment of a circuit is called.
@@ -184,6 +370,7 @@ proc ::racetrack::drive::Lights {} {
     ::racetrack::road::car $CarName
     ::racetrack::road::pickups_shown [dict get $Built circuit] {}
     NewCar
+    PickGhost
     set Wait $::racetrack::race::LIGHTS
     SetState lights
     Apply 0
@@ -236,6 +423,7 @@ proc ::racetrack::drive::step {dt} {
     variable State
     variable Clock
     variable Wait
+    variable Trace
     if {$Built eq "" || $State ni {lights racing finished}} { return "" }
     set c [dict get $Built circuit]
     set go $dt
@@ -249,10 +437,15 @@ proc ::racetrack::drive::step {dt} {
     }
     if {$go > 0} {
         set Car [::racetrack::car::advance $Car [Pedals] $c $go]
+        # (its race kept as a rival's is: ten places a second)
+        while {$State ne "finished" && [llength $Trace] <= [dict get $Car clock] / 6} {
+            lappend Trace [dict values [::racetrack::car::spot $Car $c]]
+        }
         foreach e [dict get $Car events] {
             switch -- [lindex $e 0] {
                 pickup - lap { ::racetrack::road::pickups_shown $c [dict get $Car taken] }
                 finish {
+                    Finish
                     SetState finished
                     Tell finish
                 }
@@ -406,6 +599,8 @@ proc ::racetrack::drive::Apply {dt} {
     variable Chase
     variable Car
     variable Residue
+    variable Ghost
+    variable GhostSpot
     if {$Saved eq "" || $Built eq ""} return
     set c [dict get $Built circuit]
     set spot [::racetrack::car::spot $Car $c]
@@ -418,7 +613,12 @@ proc ::racetrack::drive::Apply {dt} {
         View [Look [::racetrack::circuit::to_world $pl [dict get $Chase eye]] [::racetrack::circuit::to_world $pl [dict get $Chase target]] \
             [::racetrack::circuit::direction $pl [dict get $Chase up]]]
     }
-    ::racetrack::road::seat_at car [Framed $spot] [expr {1.0 / $::racetrack::circuit::SCALE}]
+    set size [expr {1.0 / $::racetrack::circuit::SCALE}]
+    ::racetrack::road::seat_at car [Framed $spot] $size
+    if {[llength $Ghost]} {
+        set GhostSpot [::racetrack::race::at $Ghost [expr {[dict get $Car clock] / 60.0}]]
+        ::racetrack::road::seat_at ghost [Framed $GhostSpot] $size
+    }
     display update
 }
 
@@ -490,7 +690,11 @@ proc ::racetrack::drive::status {} {
     variable CarName
     variable Built
     variable Wait
-    set out [dict create state $State lap 0 laps 0 s 0.0 d 0.0 v 0.0 time 0.0 lap_time 0.0 best "" medal none rival "" \
+    variable Record
+    variable Result
+    variable Saved
+    variable GhostName
+    set out [dict create state $State lap 0 laps 0 s 0.0 d 0.0 v 0.0 time 0.0 lap_time 0.0 best "" medal none rival "" gap "" result {} \
         charge 0.0 residue "" element "" camera $Camera car $CarName flex "" mutations {} length 0 loops 0 jumps 0]
     if {$Built eq ""} { return $out }
     set c [dict get $Built circuit]
@@ -508,6 +712,15 @@ proc ::racetrack::drive::status {} {
     set since 0.0
     if {[llength $marks]} { set since [lindex $marks end] }
     lassign [Where [dict get $spot s]] residue element
+    foreach k {best medal} { if {[dict exists $Record $k]} { dict set out $k [dict get $Record $k] } }
+    # (the one raced now, else the one to be raced next)
+    if {$Saved ne "" && $State ne "finished"} {
+        dict set out rival $GhostName
+        dict set out gap [Gap]
+    } else {
+        dict set out rival [Target]
+    }
+    dict set out result $Result
     dict replace $out lap $lap laps [dict get $Car laps] s [dict get $spot s] d [dict get $spot d] v [dict get $Car v] \
         time $time lap_time [expr {max(0.0, $time - $since)}] charge [dict get $Car charge] residue $residue element $element \
         flex [dict get $Built flex] mutations [dict get $Built mutations] length [dict get $c n] \
@@ -578,8 +791,8 @@ proc ::racetrack::drive::Beat {} {
 
 # --- listeners ----------------------------------------------------------------------------------
 
-# Call cmd with an event (tick, state, camera, car, finish, reset) and the
-# status; returns a token.
+# Call cmd with an event (tick, state, camera, car, rival, rivals, finish,
+# reset) and the status; returns a token.
 proc ::racetrack::drive::on {cmd} {
     variable Listeners
     variable NextListener
