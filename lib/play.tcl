@@ -107,6 +107,7 @@ proc ::virusassembler::play::begin {level mode {seed ""} {progress ""}} {
         Fresh
         Look 1
         SetState playing
+        Watch 1
         step 0.0
         variable Last
         set Last [clock milliseconds]
@@ -125,12 +126,26 @@ proc ::virusassembler::play::Others {} {
     if {[info commands ::foldpark] ne "" && ![catch {dict get [::foldpark status] state} st] && $st in {riding paused}} { catch {::foldpark overview} }
 }
 
+# And one of theirs begun in the middle of this one ends it first, while VMD is still
+# as this game has it: their commands are watched as long as it lasts.
+proc ::virusassembler::play::Watch {on} {
+    foreach command {::racetrack ::foldpark} {
+        if {[info commands $command] eq ""} { continue }
+        trace remove execution $command enter ::virusassembler::play::Theirs
+        if {$on} { trace add execution $command enter ::virusassembler::play::Theirs }
+    }
+}
+proc ::virusassembler::play::Theirs {call op} {
+    if {[lindex $call 1] in {drive reset ride restart resume tour}} { stop }
+}
+
 # The game over, VMD as it was.
 proc ::virusassembler::play::stop {} {
     variable G
     variable Moves
     variable Eye
     End
+    Watch 0
     set was $G
     set G ""; set Moves {}; set Eye ""
     ::virusassembler::mature::drop

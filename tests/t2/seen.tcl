@@ -61,6 +61,9 @@ steps 10
 lassign [::virusassembler::scene::seen] R
 set n [::virusassembler::vec::moved $R [lindex [dict get $::virusassembler::play::G level normal] [dict get [virusassembler status] site]]]
 testkit near "eye_seen: and the eye is back on the site" [lindex $n 2] 0.5 0.01
+display resetview
+settle 100
+testkit same "hud_seen: after the user reset the view" [panels reset] 0
 virusassembler stop
 mol delete $late
 virusassembler play 4 -mode calm
@@ -69,4 +72,4 @@ set t0 [clock milliseconds]
 while {![::virusassembler::mature::is_ready] && [clock milliseconds] - $t0 < 40000} { settle 20 }
 testkit same "hud_seen: after HK97's second state was worked out" [panels ready] 0
 virusassembler stop
-testkit done -min 4
+testkit done -min 5

@@ -27,7 +27,9 @@ lint.allow           what the kit's lint finds that was looked at, and why it st
    was edited.
 3. **Tests never touch the user's files**: `VMDKIT_HOME` is inside
    `tests/out` (`tests/setup.tcl`).
-4. **A window never calls `update`** (VMDKit trap T-TK4), and leaves VMD's
+4. **Nothing of CageMatch** (GPL-3): its sources are not opened for this game, its
+   code and files not used (`docs/decisions/0002`; a test looks for its name).
+5. **A window never calls `update`** (VMDKit trap T-TK4), and leaves VMD's
    look as it is: VirusAssembler's styles and fonts have its own prefix (VMDKit
    decision 0004).
 

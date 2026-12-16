@@ -31,6 +31,7 @@ namespace eval ::virusassembler::hud {
     variable At -1000.0        ;# when the words were last changed
     variable Message ""        ;# {text until}
     variable Now 0.0
+    variable Still {}          ;# the views both molecules have, while nothing disturbs them
 }
 
 # --- arithmetic and words ---------------------------------------------------------------------------
@@ -114,11 +115,13 @@ proc ::virusassembler::hud::mols {} {
 # last saw it, whatever its matrices say: it is let go while they are set.)
 proc ::virusassembler::hud::still {} {
     variable Z
+    variable Still
     foreach m [mols] {
         mol free $m
         vmdkit vmd set_views [dict create $m [::virusassembler::view::matrices $::virusassembler::vec::SAME {0.0 0.0 0.0} 1.0 [list 0.0 0.0 $Z]]]
         mol fix $m
     }
+    set Still [vmdkit vmd views [mols]]
 }
 
 proc ::virusassembler::hud::show {level} {
@@ -261,6 +264,9 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     set over [expr {$state in {closed lost}}]
     set Now $now
     set due [expr {$now - $At >= $WORDS || $now < $At}]
+    # (VMD's reset view, its = key, turns fixed molecules too)
+    variable Still
+    if {$due && [vmdkit vmd views [mols]] ne $Still} { still; set drew 1 }
     if {$due || $L eq ""} { Frames [dict get $g mode] $over }
     lassign $L hw hh k
 

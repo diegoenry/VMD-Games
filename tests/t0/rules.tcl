@@ -41,7 +41,7 @@ proc named {folder} {
         set ch [open $f rb]
         try { set text [read $ch] } finally { close $ch }
         if {[string match "\x1f\x8b*" $text]} { set text [zlib gunzip $text] }
-        if {[file tail $f] ni {rules.tcl 0002-nothing-of-cagematch.md} && [regexp -nocase {cagematch} $text]} { lappend out $f }
+        if {[file tail $f] ni {rules.tcl 0002-nothing-of-cagematch.md AGENTS.md} && [regexp -nocase {cagematch} $text]} { lappend out $f }
     }
     return $out
 }

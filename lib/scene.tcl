@@ -444,7 +444,7 @@ proc ::virusassembler::scene::whole {} {
     set far [expr {$far + [dict get $Level spacing]}]
     # (it may grow)
     if {[dict exists $Level then]} { set far [expr {1.25 * $far}] }
-    list [expr {0.8 * [full_scale] * ([dict get $Level depth] + [dict get $Level spacing]) / $far}] {0.0 0.3 0.0}
+    list [expr {0.64 * [full_scale] * ([dict get $Level depth] + [dict get $Level spacing]) / $far}] {0.0 0.66 0.0}
 }
 
 # Everything else seen with the shell: the piece held -out Å off its place; what
