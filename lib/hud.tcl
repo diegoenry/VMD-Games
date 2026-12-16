@@ -271,7 +271,7 @@ proc ::racetrack::hud::Panels {L} {
             incr i
         }
     }
-    lappend items {color white} [Words BOOST 0 [expr {$bottom + 0.011 * $k}] 0.7 middle]
+    lappend items {color white} [Words BOOST 0 [expr {$bottom + 0.022 * $k}] 0.7 middle]
     dict set Drawn marks $marks
     vmdkit vmd overlay $m panels $items -host $HOST
 }
