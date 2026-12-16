@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 0.2.0 — not released
+
+- Licensed MIT instead of BSD 3-Clause (the owner's decision for all the
+  games).
+
 ## 0.1.0 — not released
 
 - Made by VMDKit's `tools/scaffold.tcl` on 2026-12-15, on VMDKit 1.9.0

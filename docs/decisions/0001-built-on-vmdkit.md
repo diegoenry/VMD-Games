@@ -13,8 +13,8 @@
 2. What more than one plugin needs is the kit's. A fault found in the kit
    is fixed in VMDKit, released, and copied again; RaceTrack never changes its
    copy.
-3. Its licence is BSD 3-Clause, the kit's (change it here, and `LICENSE`,
-   if RaceTrack needs another).
+3. Its licence is MIT, as all the owner's games (2026-12-16; BSD 3-Clause
+   before). The kit's copy and the files in `lib/fp` keep their notices.
 
 ## Why
 

@@ -94,4 +94,5 @@ sh vendor/vmdkit/tools/ci.sh       # in a clean Linux (Apple's container): the c
 ```
 
 They end with `ALL GREEN` (the clean Linux with `ci: passed`). The licence
-is BSD 3-Clause (`LICENSE`).
+is MIT (`LICENSE`); the copy of VMDKit and the files in `lib/fp` keep their
+own notices.
