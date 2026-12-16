@@ -55,11 +55,23 @@ proc ::virusassembler::view::Bring {a b} {
     ::virusassembler::vec::turning [::virusassembler::vec::mul $x [expr {1.0 / $s}]] [expr {atan2($s, $c)}]
 }
 
-# The turn nearest to R that shows a site as it is always seen.
+# The turn nearest to R that shows a site as it is always seen. Where part of the
+# shell is built already, it is turned about the site's axis so that this body lies
+# behind the site, and does not stand before it.
 proc ::virusassembler::view::turned {R level site} {
     variable AXIS
     set now [::virusassembler::vec::unit [::virusassembler::vec::moved $R [lindex [dict get $level normal] $site]]]
-    ::virusassembler::vec::compose [Bring $now $AXIS] $R
+    set R [::virusassembler::vec::compose [Bring $now $AXIS] $R]
+    if {![llength [dict get $level body]]} { return $R }
+    set sum {0.0 0.0 0.0}
+    foreach c [dict get $level body] { set sum [::virusassembler::vec::add $sum [lindex [dict get $level centre] $c]] }
+    set middle [::virusassembler::vec::mul $sum [expr {1.0 / [llength [dict get $level body]]}]]
+    set d [::virusassembler::vec::unit [::virusassembler::vec::sub $middle [lindex [dict get $level centre] $site]]]
+    set d [::virusassembler::vec::flat [::virusassembler::vec::moved $R $d] $AXIS]
+    # (right under the site, no turn about its axis changes anything)
+    if {[::virusassembler::vec::len $d] < 0.05} { return $R }
+    set away [::virusassembler::vec::unit [::virusassembler::vec::flat {0.0 0.0 -1.0} $AXIS]]
+    ::virusassembler::vec::compose [Bring [::virusassembler::vec::unit $d] $away] $R
 }
 
 # The share u of the way from turn A to turn B.

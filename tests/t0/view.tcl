@@ -28,6 +28,15 @@ foreach e $vatest::ENTRIES {
     testkit check "view_angle: $e: every site seen from 60° off, on the right (within [format %.3f $worst]°)" {$worst < 0.1}
     testkit near "view_level: $e: from a site to itself nothing moves" [lindex [${V}::turn_of [${V}::compose [${W}::turned $R $l 3] [${V}::back [${W}::turned [${W}::turned $R $l 3] $l 3]]]] 1] 0 1e-6
 }
+# what is built already never stands between the eye and the site
+set l $level(3J3Y); set before 0; set middle [${V}::mean [lmap c [dict get $l body] {lindex [dict get $l centre] $c}]]
+foreach R [list $same [${V}::turning {0.0 0.6 0.8} 2.0]] {
+    foreach c [dict get $l open] {
+        set to [${V}::moved [${W}::turned $R $l $c] [${V}::unit [${V}::sub $middle [lindex [dict get $l centre] $c]]]]
+        if {[lindex $to 2] > -0.35} { incr before }
+    }
+}
+testkit same "view_body: the cone's body lies away from the eye" $before 0
 set l $level(1QGT)
 set A [${W}::turned $same $l 0]; set B [${W}::turned $A $l 20]
 testkit same "view_between: from the one to the other" [list [expr {[lindex [${V}::turn_of [${V}::compose [${W}::between $A $B 0] [${V}::back $A]]] 1] < 1e-6}] [expr {[lindex [${V}::turn_of [${V}::compose [${W}::between $A $B 1] [${V}::back $B]]] 1] < 1e-6}]] {1 1}
@@ -106,4 +115,4 @@ foreach key $KEYS axis {0 0 1 1} sign {-1 1 1 -1} {
 testkit same "view_step: to the neighbour that way on the screen" $bad 0
 testkit same "view_matrices: VMD's four" [${W}::matrices $same {1.0 2.0 3.0} 0.01 {0.1 0.0 -0.5}] \
     {{{1 0 0 -1.0} {0 1 0 -2.0} {0 0 1 -3.0} {0 0 0 1}} {{1.0 0.0 0.0 0} {0.0 1.0 0.0 0} {0.0 0.0 1.0 0} {0 0 0 1}} {{0.01 0 0 0} {0 0.01 0 0} {0 0 0.01 0} {0 0 0 1}} {{1 0 0 0.1} {0 1 0 0.0} {0 0 1 -0.5} {0 0 0 1}}}
-testkit done -min 31
+testkit done -min 32
