@@ -1,0 +1,589 @@
+# racetrack::way — a circuit, the cars and the rest drawn in VMD.
+#
+# Molecules of RaceTrack's own (VMDKit's register, host RaceTrack). Made by a
+# build: road, flex (the flexible stretches at rest) and sway (those near the
+# car, redrawn each tick). Only while driving: car, ghost, pickups, marker. The
+# road is drawn once from the circuit's frames, as overlays by part; a car is
+# drawn once in its own frame (FoldPark's cars, in m) and placed by its
+# molecule's view (seat_at), never redrawn.
+#
+# The road is seen in the source molecule's view, so that it lies under the
+# protein as the user turns it. Only VMD's own colours are used: its colour
+# table is the user's.
+
+package require Tcl 8.6-
+package require vmdkit
+package require vmdkit::vmd
+package require racetrack::fp::vec 0.1
+package require racetrack::fp::carts 0.1
+package require racetrack::circuit 0.1
+package require racetrack::features 0.1
+
+namespace eval ::racetrack::way {
+    variable HOST RaceTrack
+    # m from the middle: the asphalt, the band in the structure's colour, the
+    # kerb, the grass at the road's height, the fence, the rail round a loop
+    variable ASPHALT 2.5
+    variable BAND 3.3
+    variable KERB 3.8
+    variable VERGE 6.9
+    variable FENCE 6.8
+    variable RAIL 3.7
+    variable GROUND_PAD 900.0
+    # m: the flexible stretches redrawn swaying, behind and ahead of the car
+    # (the chase camera sees about 550 m ahead; the far ones barely move)
+    variable NEAR_BEHIND 40.0
+    variable NEAR_AHEAD 400.0
+    variable BALL 2.6          ;# Å: the ball on the protein
+    # (FoldPark's scene.tcl FINISH_MATERIAL)
+    variable FINISH_MATERIAL {paint Glossy accent Glossy metal Steel graphite HardPlastic rubber Diffuse
+        headlamp Opaque taillamp Opaque}
+    # what was drawn: {c placement runs samples bases near n}; the cars' names,
+    # the pickups shown, what the ball is on
+    variable Laid ""
+    variable CarName [dict create]
+    variable Shown ""
+    variable BallOn ""
+}
+
+proc ::racetrack::way::F3 {v} { lmap x $v { format %.3f $x } }
+proc ::racetrack::way::F3 {v} { lmap x $v { format %.3f $x } }
+proc ::racetrack::way::F4 {v} { lmap x $v { format %.4f $x } }
+
+# The molecule RaceTrack owns under key, made empty when there is none (the
+# user's top molecule and every view put back), named name. (Port of
+# FoldPark's lib/scene.tcl Molecule.)
+proc ::racetrack::way::Molecule {key name} {
+    variable HOST
+    set t [vmdkit vmd owned $key -host $HOST]
+    if {$t eq ""} {
+        set top [molinfo top]
+        set kept [vmdkit vmd views [molinfo list]]
+        set t [mol new]
+        if {$top >= 0} { mol top $top }
+        vmdkit vmd set_views $kept
+        vmdkit vmd own $key $t -host $HOST
+    }
+    if {[lindex [molinfo $t get name] 0] ne $name} { mol rename $t $name }
+    return $t
+}
+
+# A molecule of RaceTrack's by its short name (road, car, ghost …), "" when
+# there is none.
+proc ::racetrack::way::mol_of {what} {
+    variable HOST
+    vmdkit vmd owned racetrack/$what -host $HOST
+}
+
+# Molecule t seen as molecule src is (FoldPark's SameView).
+proc ::racetrack::way::SameView {t src} {
+    if {$src eq "" || $src ni [molinfo list] || $t ni [molinfo list]} return
+    vmdkit vmd set_views [dict create $t [dict get [vmdkit vmd views [list $src]] $src]]
+}
+
+# --- the road's geometry ------------------------------------------------------------------------
+
+# A frame of the circuit in VMD's space: {px py pz lx ly lz ux uy uz}, the point
+# in Å, left and up in Å a metre.
+proc ::racetrack::way::Station {pl frame} {
+    set per [expr {1.0 / $::racetrack::circuit::SCALE}]
+    lassign $frame pos - up left
+    concat [::racetrack::circuit::to_world $pl $pos] \
+        [::racetrack::fp::vec::mul [::racetrack::circuit::direction $pl $left] $per] \
+        [::racetrack::fp::vec::mul [::racetrack::circuit::direction $pl $up] $per]
+}
+
+# The point d m to the left and h m up from a station, written for VMD.
+proc ::racetrack::way::Pt {st d h} {
+    lassign $st px py pz lx ly lz ux uy uz
+    format "%.3f %.3f %.3f" [expr {$px + $d * $lx + $h * $ux}] [expr {$py + $d * $ly + $h * $uy}] [expr {$pz + $d * $lz + $h * $uz}]
+}
+
+# A strip of road between stations a and b, from d0 to d1 m across, h m up,
+# lit from above (or from below).
+proc ::racetrack::way::Strip {a b d0 d1 {h 0.0} {side 1}} {
+    set S [expr {$side * $::racetrack::circuit::SCALE}]
+    set na [format "%.4f %.4f %.4f" [expr {$S * [lindex $a 6]}] [expr {$S * [lindex $a 7]}] [expr {$S * [lindex $a 8]}]]
+    set nb [format "%.4f %.4f %.4f" [expr {$S * [lindex $b 6]}] [expr {$S * [lindex $b 7]}] [expr {$S * [lindex $b 8]}]]
+    set p [Pt $a $d0 $h]; set q [Pt $a $d1 $h]; set r [Pt $b $d1 $h]; set s [Pt $b $d0 $h]
+    # (a triangle is lit on the side its corners go round to the left)
+    if {$side > 0} { return [list [list trinorm $p $s $r $na $nb $nb] [list trinorm $p $r $q $na $nb $na]] }
+    list [list trinorm $p $q $r $na $na $nb] [list trinorm $p $r $s $na $nb $nb]
+}
+
+# The colour of a residue's road: its secondary structure in VMD's Structure
+# colours, or its flexibility on VMD's colour scale; gray off the chain.
+proc ::racetrack::way::BandColor {r opts} {
+    if {$r < 0} { return gray }
+    if {[dict get $opts color] eq "flex"} {
+        return [expr {33 + int(round(max(0.0, min(1.0, [lindex [dict get $opts f] $r])) * 1023))}]
+    }
+    switch -- [dict get [lindex [dict get $opts residues] $r] ss] {
+        HELIX { return [color Structure "Alpha Helix"] }
+        SHEET { return [color Structure Extended_Beta] }
+        default { return [color Structure Coil] }
+    }
+}
+
+# Items by colour as one list, the material first.
+proc ::racetrack::way::ByColor {groups {material Opaque}} {
+    set items [list [list material $material]]
+    dict for {c them} $groups { lappend items [list color $c] {*}$them }
+    return $items
+}
+
+# --- drawing ------------------------------------------------------------------------------------
+
+# Circuit c drawn at placement pl in the road's molecule (made or reused),
+# named for label, seen in molecule src's view. opts: color ss|flex, f (the
+# residues' flexibility), residues. Returns the molecule.
+proc ::racetrack::way::paint {c pl label src opts} {
+    variable HOST
+    variable Laid
+    variable ASPHALT
+    variable BAND
+    variable KERB
+    variable VERGE
+    variable FENCE
+    set r [Molecule racetrack/road "RaceTrack road $label"]
+    vmdkit vmd erase -mol $r -host $HOST
+    set n [dict get $c n]
+    set sways [::racetrack::features::sway_runs $c [::racetrack::features::stretches [dict get $opts f]]]
+    set swaying [dict create]
+    set k 0
+    foreach run [dict get $sways runs] {
+        for {set i [lindex $run 0]} {$i <= [lindex $run 1]} {incr i} { dict set swaying $i $k }
+        incr k
+    }
+    # where nothing is under the wheels
+    set breaks [dict create]
+    foreach o [dict get $c stands] {
+        if {[lindex $o 0] ne "jump"} { continue }
+        for {set i [expr {int([lindex $o 1])}]} {$i < int([lindex $o 1] + [lindex $o 2])} {incr i} { dict set breaks $i 1 }
+    }
+    set low [expr {[lindex [lsort -real [dict get $c height]] 0] - 0.8}]
+    set stations [lmap f [dict get $c frames] { Station $pl $f }]
+    set K [dict get $c K]; set res [dict get $c res]; set slope [dict get $c slope]
+
+    set asphalt [list {material Opaque} {color gray}]
+    set line [list {material Opaque} {color white}]
+    set grass [list {material Diffuse} {color green3}]
+    set fence [list {color silver}]
+    set bands [dict create]
+    set kerbs [dict create red {} white {}]
+    set bases [dict create]
+    set i 0
+    while {$i < $n} {
+        if {[dict exists $breaks $i]} { incr i; continue }
+        set next [expr {$i + 1}]
+        set a [lindex $stations $i]
+        set c0 [BandColor [lindex $res $i] $opts]
+        set run ""
+        if {[dict exists $swaying $i]} { set run [dict get $swaying $i] }
+        set foot [dict exists $c feet $i]
+        # straights by two metres
+        if {!$foot && $next < $n && [lindex $K $i] == 0 && [lindex $K $next] == 0 && ![dict exists $breaks $next]
+            && ![dict exists $c feet $next] && abs([lindex $slope $i] - [lindex $slope $next]) < 0.002
+            && [dict exists $swaying $next] == ($run ne "") && [BandColor [lindex $res $next] $opts] eq $c0} {
+            incr next
+        }
+        set b [lindex $stations [expr {$next % $n}]]
+        if {$run ne ""} {
+            dict lappend bases $run [list $i $next $a $b $c0]
+        }
+        if {$foot} {
+            # into the loop, and out of it
+            set around [dict get $c rounds [dict get $c feet $i]]
+            set pieces [list [list $a [Station $pl [lindex $around 0]]] [list [Station $pl [lindex $around end]] $b]]
+        } else {
+            set pieces [list [list $a $b]]
+        }
+        foreach piece $pieces {
+            lassign $piece p q
+            foreach side {-1 1} {
+                # (soft road has no kerbs: the grass comes up to it)
+                set edge $KERB
+                if {$run ne ""} { set edge $ASPHALT }
+                lappend grass {*}[Strip $p $q [expr {min($side * $edge, $side * $VERGE)}] [expr {max($side * $edge, $side * $VERGE)}] -0.05]
+                # the bank down to the ground
+                set e [expr {$side * $VERGE}]
+                set n1 [::racetrack::fp::vec::mul [lrange $p 3 5] [expr {$side * $::racetrack::circuit::SCALE}]]
+                set n1 [format "%.4f %.4f %.4f" {*}$n1]
+                set hp [expr {$low - [Height $c $i]}]; set hq [expr {$low - [Height $c $next]}]
+                set e2 [expr {$e + $side * 0.1}]
+                lappend grass [list trinorm [Pt $p $e -0.05] [Pt $q $e -0.05] [Pt $q $e2 $hq] $n1 $n1 $n1] \
+                    [list trinorm [Pt $p $e -0.05] [Pt $q $e2 $hq] [Pt $p $e2 $hp] $n1 $n1 $n1]
+                if {$i % 4 < $next - $i} {
+                    lappend fence [list line [Pt $p [expr {$side * $FENCE}] 0] [Pt $p [expr {$side * $FENCE}] 0.9] width 2]
+                }
+                lappend fence [list line [Pt $p [expr {$side * $FENCE}] 0.8] [Pt $q [expr {$side * $FENCE}] 0.8] width 2]
+            }
+            if {$run ne ""} { continue }
+            lappend asphalt {*}[Strip $p $q -$ASPHALT $ASPHALT]
+            set shade [lindex {red white} [expr {($i / 2) % 2}]]
+            foreach side {-1 1} {
+                dict lappend bands $c0 {*}[Strip $p $q [expr {min($side * $ASPHALT, $side * $BAND)}] [expr {max($side * $ASPHALT, $side * $BAND)}]]
+                dict lappend kerbs $shade {*}[Strip $p $q [expr {min($side * $BAND, $side * $KERB)}] [expr {max($side * $BAND, $side * $KERB)}] 0.06]
+            }
+            if {$i % 8 < 3} { lappend line {*}[Strip $p $q -0.08 0.08 0.03] }
+        }
+        set i $next
+    }
+    foreach {key items} [list asphalt $asphalt bands [ByColor $bands] kerbs [ByColor $kerbs] line $line grass $grass fence $fence \
+        start [StartItems $c $pl] ground [GroundItems $c $pl $low] loops [LoopItems $c $pl $opts] jumps [JumpItems $c $pl $stations]] {
+        if {[llength $items] > 1} { vmdkit vmd overlay $r $key $items -host $HOST }
+    }
+
+    # the flexible stretches: at rest in a molecule of their own, those near the
+    # car swaying in another (sway_road)
+    set Laid [dict create c $c placement $pl n $n runs [dict get $sways runs] samples [dict get $sways samples] \
+        bases $bases near ""]
+    if {[llength [dict get $sways runs]]} {
+        set rest [Molecule racetrack/flex "RaceTrack flex $label"]
+        set live [Molecule racetrack/sway "RaceTrack sway $label"]
+        foreach m [list $rest $live] { vmdkit vmd erase -mol $m -host $HOST }
+        vmdkit vmd overlay $rest flex [SoftItems [dict keys $bases] {}] -host $HOST
+        SameView $rest $src
+        SameView $live $src
+    } else {
+        foreach what {flex sway} {
+            set m [mol_of $what]
+            if {$m ne ""} { vmdkit vmd erase -mol $m -host $HOST }
+        }
+    }
+    SameView $r $src
+    return $r
+}
+
+proc ::racetrack::way::Height {c i} { lindex [dict get $c height] [expr {$i % [dict get $c n]}] }
+
+# Soft road: runs ks, each metre raised by its sway (a dict metre → m). It has
+# no kerbs: what moves is asphalt and its bands.
+proc ::racetrack::way::SoftItems {ks sway} {
+    variable Laid
+    variable ASPHALT
+    variable BAND
+    set asphalt [list {material Opaque} {color gray}]
+    set bands [dict create]
+    foreach k $ks {
+        foreach piece [dict get $Laid bases $k] {
+            lassign $piece i j a b shade
+            set a [Raised $a $sway $i]
+            set b [Raised $b $sway $j]
+            lappend asphalt {*}[Strip $a $b -$ASPHALT $ASPHALT]
+            dict lappend bands $shade {*}[Strip $a $b $ASPHALT $BAND] {*}[Strip $a $b -$BAND -$ASPHALT]
+        }
+    }
+    concat $asphalt [lrange [ByColor $bands] 1 end]
+}
+
+proc ::racetrack::way::Raised {station sway i} {
+    if {![dict exists $sway $i]} { return $station }
+    set h [dict get $sway $i]
+    lassign $station px py pz lx ly lz ux uy uz
+    list [expr {$px + $h * $ux}] [expr {$py + $h * $uy}] [expr {$pz + $h * $uz}] $lx $ly $lz $ux $uy $uz
+}
+
+# The runs of soft road near s (m, any lap): those from NEAR_BEHIND m behind to
+# NEAR_AHEAD m ahead, over the line too.
+proc ::racetrack::way::near {s} {
+    variable Laid
+    variable NEAR_BEHIND
+    variable NEAR_AHEAD
+    if {$Laid eq ""} { return {} }
+    set n [dict get $Laid n]
+    set s [expr {$s - $n * floor($s / double($n))}]
+    set out {}
+    set k 0
+    foreach run [dict get $Laid runs] {
+        lassign $run a b
+        foreach lap [list [expr {-$n}] 0 $n] {
+            if {$b + $lap >= $s - $NEAR_BEHIND && $a + $lap <= $s + $NEAR_AHEAD} { lappend out $k; break }
+        }
+        incr k
+    }
+    return $out
+}
+
+# The soft road near the car at s drawn swaying (sway: a dict metre → m), the
+# rest at rest; with no s, all of it swaying.
+proc ::racetrack::way::sway_road {sway {s ""}} {
+    variable HOST
+    variable Laid
+    if {$Laid eq ""} return
+    set rest [mol_of flex]; set live [mol_of sway]
+    if {$rest eq "" || $live eq ""} return
+    set all [dict keys [dict get $Laid bases]]
+    set ks $all
+    if {$s ne ""} { set ks [near $s] }
+    if {$ks ne [dict get $Laid near]} {
+        dict set Laid near $ks
+        vmdkit vmd overlay $rest flex [SoftItems [lmap k $all { if {$k in $ks} { continue }; set k }] {}] -host $HOST
+    }
+    vmdkit vmd overlay $live sway [SoftItems $ks $sway] -host $HOST
+    return ""
+}
+
+# The start line, chequered, under its gantry.
+proc ::racetrack::way::StartItems {c pl} {
+    variable BAND
+    set groups [dict create white {} black {}]
+    foreach row {0 1} {
+        set a [Station $pl [::racetrack::circuit::frame_at $c [expr {$row - 1}]]]
+        set b [Station $pl [::racetrack::circuit::frame_at $c $row]]
+        for {set col 0} {$col < 8} {incr col} {
+            set d [expr {-$BAND + $col * 2 * $BAND / 8}]
+            dict lappend groups [lindex {white black} [expr {($row + $col) % 2}]] {*}[Strip $a $b $d [expr {$d + 2 * $BAND / 8}] 0.05]
+        }
+    }
+    set at [Station $pl [::racetrack::circuit::frame_at $c 0]]
+    foreach d {-4.6 4.6} { dict lappend groups black [list cylinder [Pt $at $d 0] [Pt $at $d 5.6] radius 0.12 resolution 12 filled yes] }
+    foreach h {5.0 5.6} { dict lappend groups red [list cylinder [Pt $at -4.6 $h] [Pt $at 4.6 $h] radius 0.12 resolution 12 filled yes] }
+    ByColor $groups
+}
+
+# The loops: the road round, its underside, a rail either side.
+proc ::racetrack::way::LoopItems {c pl opts} {
+    variable ASPHALT
+    variable BAND
+    variable RAIL
+    set groups [dict create]
+    dict for {k around} [dict get $c rounds] {
+        set at [lindex [dict get $c stands] $k 1]
+        set shade [BandColor [lindex [dict get $c res] [expr {int($at)}]] $opts]
+        set a [Station $pl [lindex $around 0]]
+        set q 0
+        foreach frame [lrange $around 1 end] {
+            incr q
+            set b [Station $pl $frame]
+            dict lappend groups gray {*}[Strip $a $b -$ASPHALT $ASPHALT] {*}[Strip $a $b -$RAIL $RAIL -0.35 -1]
+            dict lappend groups $shade {*}[Strip $a $b $ASPHALT $RAIL] {*}[Strip $a $b -$RAIL -$ASPHALT]
+            foreach side {-1 1} {
+                set d [expr {$side * $RAIL}]
+                dict lappend groups silver [list cylinder [Pt $a $d 0.6] [Pt $b $d 0.6] radius 0.06 resolution 8]
+                if {$q % 4 == 1} { dict lappend groups silver [list cylinder [Pt $a $d 0] [Pt $a $d 0.6] radius 0.05 resolution 8] }
+            }
+            set a $b
+        }
+    }
+    ByColor $groups
+}
+
+# The jumps: chevrons up the ramp, a black lip either side of the break.
+proc ::racetrack::way::JumpItems {c pl stations} {
+    variable BAND
+    variable ASPHALT
+    set groups [dict create]
+    foreach o [dict get $c stands] {
+        lassign $o what lip size
+        if {$what ne "jump"} { continue }
+        set lip [expr {int($lip)}]
+        set land [expr {int($lip + $size)}]
+        for {set i [expr {$lip - 10}]} {$i < $lip} {incr i 2} {
+            dict lappend groups orange {*}[Strip [lindex $stations $i] [lindex $stations [expr {$i + 1}]] -$ASPHALT $ASPHALT 0.04]
+        }
+        foreach i [list $lip $land] {
+            set at [lindex $stations $i]
+            dict lappend groups black [list cylinder [Pt $at -$BAND -0.05] [Pt $at $BAND -0.05] radius 0.15 resolution 10 filled yes]
+        }
+    }
+    ByColor $groups
+}
+
+# The ground, one plane under it all, as far as the haze.
+proc ::racetrack::way::GroundItems {c pl low} {
+    variable GROUND_PAD
+    set xs [lmap p [dict get $c P] {lindex $p 0}]; set ys [lmap p [dict get $c P] {lindex $p 1}]
+    set x0 [expr {[tcl::mathfunc::min {*}$xs] - $GROUND_PAD}]; set x1 [expr {[tcl::mathfunc::max {*}$xs] + $GROUND_PAD}]
+    set y0 [expr {[tcl::mathfunc::min {*}$ys] - $GROUND_PAD}]; set y1 [expr {[tcl::mathfunc::max {*}$ys] + $GROUND_PAD}]
+    set up [F4 [lindex $pl 3]]
+    # (in tiles: the haze is worked out at their corners on some displays)
+    set items [list {material Diffuse} {color green3}]
+    set nx [expr {int(ceil(($x1 - $x0) / 150.0))}]; set ny [expr {int(ceil(($y1 - $y0) / 150.0))}]
+    for {set i 0} {$i < $nx} {incr i} {
+        for {set j 0} {$j < $ny} {incr j} {
+            set q {}
+            foreach {u v} [list $i $j [expr {$i + 1}] $j [expr {$i + 1}] [expr {$j + 1}] $i [expr {$j + 1}]] {
+                lappend q [F3 [::racetrack::circuit::to_world $pl \
+                    [list [expr {$x0 + ($x1 - $x0) * $u / $nx}] [expr {$y0 + ($y1 - $y0) * $v / $ny}] $low]]]
+            }
+            lassign $q p0 p1 p2 p3
+            lappend items [list trinorm $p0 $p1 $p2 $up $up $up] [list trinorm $p0 $p2 $p3 $up $up $up]
+        }
+    }
+    return $items
+}
+
+# --- only while driving -------------------------------------------------------------------------
+
+# The pickups not in taken (indices), in a molecule of their own; only what
+# changed is redrawn. Returns the molecule.
+proc ::racetrack::way::pickups_shown {c taken} {
+    variable HOST
+    variable Laid
+    variable Shown
+    set made [expr {[mol_of pickups] eq ""}]
+    set m [Molecule racetrack/pickups "RaceTrack pickups"]
+    if {$made} {
+        set Shown ""
+        SameView $m [mol_of road]
+    }
+    set want {}
+    set k 0
+    foreach p [dict get $c pickups] {
+        if {$k ni $taken} { lappend want $k }
+        incr k
+    }
+    foreach k $Shown { if {$k ni $want} { vmdkit vmd erase p$k -mol $m -host $HOST } }
+    set pl [dict get $Laid placement]
+    foreach k $want {
+        if {$k in $Shown} { continue }
+        lassign [lindex [dict get $c pickups] $k] s d
+        set at [Station $pl [::racetrack::circuit::frame_at $c $s]]
+        vmdkit vmd overlay $m p$k [list {material Glossy} {color orange} [list sphere [Pt $at $d 0.8] radius 0.3 resolution 14]] -host $HOST
+    }
+    set Shown $want
+    return $m
+}
+
+# FoldPark's car name drawn in the car's molecule (made or reused), once: the
+# same car again is not redrawn. Hidden until seated. Returns the molecule.
+# (Port of FoldPark's lib/scene.tcl cars.)
+proc ::racetrack::way::car {name} { Cart car "RaceTrack car" $name [CarItems $name] }
+
+# The same car see-through: the ghost.
+proc ::racetrack::way::ghost {name} {
+    set material Transparent
+    if {$material ni [material list]} { set material Opaque }
+    Cart ghost "RaceTrack ghost" $name [lmap item [CarItems $name] {
+        if {[lindex $item 0] eq "material"} { set item [list material $material] }
+        set item
+    }]
+}
+
+proc ::racetrack::way::Cart {which title name items} {
+    variable HOST
+    variable CarName
+    ::racetrack::fp::carts::title $name
+    set made [expr {[mol_of $which] eq ""}]
+    set m [Molecule racetrack/$which $title]
+    if {$made || ![dict exists $CarName $which] || [dict get $CarName $which] ne $name} {
+        vmdkit vmd overlay $m car $items -host $HOST
+        dict set CarName $which $name
+        mol off $m
+    }
+    return $m
+}
+
+# A car's parts as graphics items, by finish (FoldPark's CarItems).
+proc ::racetrack::way::CarItems {name} {
+    variable FINISH_MATERIAL
+    set colors [::racetrack::fp::carts::colors $name]
+    set have [material list]
+    set items {}
+    set by [dict create]
+    foreach p [::racetrack::fp::carts::parts $name 1] { dict lappend by [lindex $p 0] $p }
+    dict for {finish parts} $by {
+        set mat [dict get $FINISH_MATERIAL $finish]
+        if {$mat ni $have} { set mat Opaque }
+        lappend items [list color [dict get $colors $finish]] [list material $mat]
+        foreach p $parts {
+            switch -- [lindex $p 1] {
+                tri {
+                    lassign $p - - vs ns
+                    lappend items [list trinorm {*}[lmap v $vs { F4 $v }] {*}[lmap n $ns { F4 $n }]]
+                }
+                cyl {
+                    lassign $p - - a b r
+                    lappend items [list cylinder [F4 $a] [F4 $b] radius $r resolution 20 filled yes]
+                }
+                sph {
+                    lassign $p - - c r
+                    lappend items [list sphere [F4 $c] radius $r resolution 10]
+                }
+            }
+        }
+    }
+    return $items
+}
+
+# A car (which: car or ghost) placed at a frame {position right up forward} (Å,
+# unit vectors), size Å a car unit, as seen in the road's view, and shown.
+# (Port of FoldPark's lib/scene.tcl seat_car: VMD keeps only a center matrix's
+# translation, so the turn goes into the rotate matrix: rotate R·Rc, scale
+# S·size, center the frame's point brought into the car's frame.)
+proc ::racetrack::way::seat_at {which frame size} {
+    set c [mol_of $which]
+    set src [mol_of road]
+    if {$c eq "" || $src eq ""} return
+    lassign [dict get [vmdkit vmd views [list $src]] $src] C R S G
+    set right [dict get $frame right]
+    set up [dict get $frame up]
+    set back [::racetrack::fp::vec::mul [dict get $frame forward] -1]
+    set q [::racetrack::fp::vec::add [dict get $frame position] [lmap row [lrange $C 0 2] { lindex $row 3 }]]
+    set t [lmap axis [list $right $up $back] { expr {[::racetrack::fp::vec::dot $axis $q] / $size} }]
+    set center [list [list 1 0 0 [lindex $t 0]] [list 0 1 0 [lindex $t 1]] [list 0 0 1 [lindex $t 2]] {0 0 0 1}]
+    set rotate {}
+    foreach row [lrange $R 0 2] {
+        set r3 [lrange $row 0 2]
+        lappend rotate [list [::racetrack::fp::vec::dot $r3 $right] [::racetrack::fp::vec::dot $r3 $up] [::racetrack::fp::vec::dot $r3 $back] 0]
+    }
+    lappend rotate {0 0 0 1}
+    set k [expr {[lindex $S 0 0] * $size}]
+    set scale [list [list $k 0 0 0] [list 0 $k 0 0] [list 0 0 $k 0] {0 0 0 1}]
+    vmdkit vmd set_views [dict create $c [list $center $rotate $scale $G]]
+    if {![molinfo $c get drawn]} { mol on $c }
+}
+
+# A car hidden, its graphics kept.
+proc ::racetrack::way::unseat {which} {
+    set m [mol_of $which]
+    if {$m ne "" && [molinfo $m get drawn]} { mol off $m }
+}
+
+# The ball on atom index of molecule m, where it is in the frame VMD shows;
+# redrawn only when it is elsewhere.
+proc ::racetrack::way::marker {m index} {
+    variable HOST
+    variable BALL
+    variable BallOn
+    set made [expr {[mol_of marker] eq ""}]
+    set on [list $m $index [molinfo $m get frame]]
+    if {!$made && $on eq $BallOn} return
+    set t [Molecule racetrack/marker "RaceTrack you are here"]
+    if {$made} { SameView $t $m }
+    vmdkit vmd scope {
+        set at [lindex [[vmdkit vmd sel $m "index $index"] get {x y z}] 0]
+    }
+    vmdkit vmd overlay $t ball [list {material Glossy} {color orange} [list sphere [F3 $at] radius $BALL resolution 24]] -host $HOST
+    set BallOn $on
+    return ""
+}
+
+# The molecules only a drive needs deleted.
+proc ::racetrack::way::drive_only {} {
+    variable HOST
+    variable CarName
+    variable Shown
+    variable BallOn
+    foreach what {car ghost pickups marker} {
+        if {[mol_of $what] ne ""} { vmdkit vmd remove_owned -key racetrack/$what -exact 1 -host $HOST }
+    }
+    set CarName [dict create]
+    set Shown ""
+    set BallOn ""
+    return ""
+}
+
+# Everything RaceTrack drew and made deleted.
+proc ::racetrack::way::clear {} {
+    variable HOST
+    variable Laid
+    drive_only
+    vmdkit vmd erase -host $HOST
+    vmdkit vmd remove_owned -host $HOST
+    set Laid ""
+    return ""
+}
+
+package provide racetrack::way 0.1.0

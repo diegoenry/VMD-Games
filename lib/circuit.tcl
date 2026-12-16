@@ -14,8 +14,8 @@
 # A circuit is a dict: n (metres a lap), segs ({type length turn first last
 # ?break?}: grid, H, E, L a corner, G a gap), B (each segment's first metre);
 # one entry a metre: P ({x y}), K (curvature), kind (the segment's type), res
-# (the residue, -1 off the chain), slope, grip, frames ({pos forward up
-# left}); keep (the share of the turning kept), axes ({centre ex ey ez}, Å),
+# (the residue, -1 off the chain), height, slope, grip, level (1 where there are
+# no hills and the road never sways), frames ({pos forward up left}); keep (the share of the turning kept), axes ({centre ex ey ez}, Å),
 # stands ({loop|jump s radius|break a b}, on the straight from a to b),
 # pickups ({s d residue}), rounds (loop → its 64 frames).
 
@@ -863,6 +863,7 @@ proc ::racetrack::circuit::Hills {cVar residues f} {
         }
     }
     dict set c height $h
+    dict set c level $level
     dict set c slope $slope
     dict set c grip [lmap x $soft { expr {1.0 - $GRIP_LOSS * $x} }]
 }

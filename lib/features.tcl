@@ -30,6 +30,7 @@ namespace eval ::racetrack::features {
         ALA A ARG R ASN N ASP D CYS C GLN Q GLU E GLY G HIS H ILE I
         LEU L LYS K MET M PHE F PRO P SER S THR T TRP W TYR Y VAL V
     }
+    variable EASE 6.0          ;# m: the sway grows over, at a stretch's ends
 }
 
 # --- flexibility --------------------------------------------------------------------------------
@@ -173,6 +174,49 @@ proc ::racetrack::features::StretchSamples {stage f} {
     return $out
 }
 
+# Where a circuit's road sways: {runs samples}. runs are stretches of metres
+# {first last}, one after the other; samples a dict run → {metre residue place
+# share}…, place the residue's index with the metre's place along it, share
+# rising from 0 to 1 over EASE m at either end, so that the road stays whole.
+# Loops, jumps and the start straight never sway.
+proc ::racetrack::features::sway_runs {c stretches} {
+    variable EASE
+    set inside [dict create]
+    foreach st $stretches {
+        lassign $st a b
+        for {set r $a} {$r <= $b} {incr r} { dict set inside $r 1 }
+    }
+    set runs {}
+    set at [dict create]
+    set B [concat [dict get $c B] [dict get $c n]]
+    set j 0
+    foreach s [dict get $c segs] {
+        set m0 [lindex $B $j]; set m1 [lindex $B [incr j]]
+        lassign $s t - - first last
+        if {$t ni {H E L} || $last < $first || $first < 0} { continue }
+        for {set i $m0} {$i < $m1} {incr i} {
+            set r [lindex [dict get $c res] $i]
+            if {[lindex [dict get $c level] $i] || ![dict exists $inside $r]} { continue }
+            if {[llength $runs] && [lindex $runs end 1] == $i - 1} {
+                lset runs end 1 $i
+            } else {
+                lappend runs [list $i $i]
+            }
+            dict set at $i [list $i $r [expr {$first + ($last - $first + 1) * ($i + 0.5 - $m0) / double($m1 - $m0) - 0.5}]]
+        }
+    }
+    set samples [dict create]
+    set k 0
+    foreach run $runs {
+        lassign $run a b
+        for {set i $a} {$i <= $b} {incr i} {
+            dict lappend samples $k [concat [dict get $at $i] [list [expr {min(1.0, min($i - $a, $b - $i) / $EASE)}]]]
+        }
+        incr k
+    }
+    dict create runs $runs samples $samples
+}
+
 # The sway at time t (s): a dict sample → height offset (m), for the
 # flexible stretches' samples only (or those of samples, StretchSamples'
 # list or a part of it). Without a trajectory, a travelling wave; with one
@@ -189,16 +233,18 @@ proc ::racetrack::features::sway {stage f t {disp {}} {samples ""}} {
         set fr [lindex $disp [expr {int(floor($t * $FPS)) % [llength $disp]}]]
         set last [expr {[llength $fr] - 1}]
         foreach q $samples {
-            lassign $q i r x
+            lassign $q i r x w
+            if {$w eq ""} { set w 1.0 }
             set x [expr {max(0.0, min(double($last), $x))}]
             set a [expr {int(floor($x))}]; set b [expr {min($last, $a + 1)}]
-            dict set out $i [expr {[lindex $fr $a] + ($x - $a) * ([lindex $fr $b] - [lindex $fr $a])}]
+            dict set out $i [expr {$w * ([lindex $fr $a] + ($x - $a) * ([lindex $fr $b] - [lindex $fr $a]))}]
         }
         return $out
     }
     foreach q $samples {
-        lassign $q i r x
-        dict set out $i [expr {$SWAY * [lindex $f $r] * sin(2 * $PI * $t / $SWAY_PERIOD - $SWAY_PHASE * $x)}]
+        lassign $q i r x w
+        if {$w eq ""} { set w 1.0 }
+        dict set out $i [expr {$w * $SWAY * [lindex $f $r] * sin(2 * $PI * $t / $SWAY_PERIOD - $SWAY_PHASE * $x)}]
     }
     return $out
 }
