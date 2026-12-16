@@ -210,6 +210,12 @@ proc ::virusassembler::scene::shut {} {
     vmdkit vmd remove_owned -host $HOST
     set loaded [molinfo list]
     dict for {m drawn} $Theirs { if {$m in $loaded} { molinfo $m set drawn $drawn } }
+    # (one loaded meanwhile, as the user's others are seen)
+    if {[dict size $Views]} {
+        set like [lindex [dict values $Views] 0]
+        if {[dict exists $Views $Top]} { set like [dict get $Views $Top] }
+        foreach m [dict keys $Theirs] { if {![dict exists $Views $m]} { dict set Views $m $like } }
+    }
     vmdkit vmd set_views $Views
     if {$Top >= 0 && $Top in $loaded} { mol top $Top }
     set Theirs [dict create]; set Views {}; set Top -1

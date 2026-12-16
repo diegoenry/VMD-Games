@@ -110,6 +110,8 @@ virusassembler play 4 -mode calm
 set ::virusassembler::mature::Hold 1
 finish
 steps 100
+proc texts {} { concat {*}[lmap m [::virusassembler::hud::mols] { lmap i [graphics $m list] { set x [graphics $m info $i]; if {[lindex $x 0] ne "text"} continue; lindex $x 2 } }] }
+testkit check "mature: and says so" {[llength [lsearch -all [texts] "*a moment*"]] == 1}
 testkit same "mature: not ready at the end of the turn: it waits" [molinfo [${S}::mol_of shell] get drawn] 1
 set ::virusassembler::mature::Hold 0
 set t0 [clock milliseconds]
@@ -122,4 +124,18 @@ set on [working]
 virusassembler stop
 settle 60
 testkit same "mature_job: stopped with the game" [list $on [working] [molinfo list]] {1 0 {}}
-testkit done -min 22
+# the work fails: the end is the end
+virusassembler play 4 -mode calm
+rename ::virusassembler::shell::tween ::virusassembler::shell::tween_kept
+proc ::virusassembler::shell::tween {args} { error "a fault on purpose" }
+set ::heard {}
+vmdkit logto [list lappend ::heard]
+put; steps 2; settle 200
+finish
+steps 100
+testkit same "mature: it cannot be worked out: nothing is waited for, and it is said once" [list $::virusassembler::play::Moves [llength [lsearch -all $::heard "*will not grow up*"]]] {{} 1}
+vmdkit logto ""
+rename ::virusassembler::shell::tween {}
+rename ::virusassembler::shell::tween_kept ::virusassembler::shell::tween
+virusassembler stop
+testkit done -min 24

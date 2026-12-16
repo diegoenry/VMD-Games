@@ -31,6 +31,7 @@ namespace eval ::virusassembler::hud {
     variable At -1000.0        ;# when the words were last changed
     variable Message ""        ;# {text until}
     variable Now 0.0
+    variable State ""          ;# the state the words were drawn for
     variable Still {}          ;# the views both molecules have, while nothing disturbs them
 }
 
@@ -91,10 +92,11 @@ proc ::virusassembler::hud::marks_words {level mode} {
     }
     return "gold $gold  silver $silver"
 }
-proc ::virusassembler::hud::bonds_words {bonds holds} {
+proc ::virusassembler::hud::bonds_words {bonds holds {falling 0}} {
     if {!$bonds} { return "anywhere will do" }
     set said "$bonds bonds"
     if {$bonds == 1} { set said "1 bond" }
+    if {$falling} { append said ", $falling about to fall" }
     if {$holds} { return "$said: holds" }
     return "$said: will tremble"
 }
@@ -102,7 +104,7 @@ proc ::virusassembler::hud::bonds_words {bonds holds} {
 proc ::virusassembler::hud::place_words {g site spin} {
     set here [::virusassembler::game::here $g $site $spin]
     if {![dict get $here fits]} { return {{does not fit} red} }
-    list [bonds_words [dict get $here bonds] [dict get $here holds]] [lindex {yellow green} [dict get $here holds]]
+    list [bonds_words [dict get $here bonds] [dict get $here holds] [expr {[dict get $here bonds] - [dict get $here stays]}]] [lindex {yellow green} [dict get $here holds]]
 }
 
 # --- the molecules ------------------------------------------------------------------------------------
@@ -247,7 +249,8 @@ proc ::virusassembler::hud::Places {} {
 
 # Everything as a game, its cursor and the time have it. -state playing, paused,
 # settling (the last piece on its way), closed or lost; -best the best score in this
-# mode, or ""; -new what was bettered. 1 when something had to be drawn.
+# mode, or ""; -new what was bettered; -wait 1 when a shell that grows is not ready to.
+# 1 when something had to be drawn.
 proc ::virusassembler::hud::refresh {g site spin now args} {
     variable Level
     variable L
@@ -259,11 +262,14 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     variable Message
     if {$Level eq "" || [llength [mols]] < 2} { return 0 }
     set drew 0
-    set o [dict merge {-best "" -state playing -new {}} $args]
+    variable State
+    set o [dict merge {-best "" -state playing -new {} -wait 0} $args]
     set state [dict get $o -state]
     set over [expr {$state in {closed lost}}]
     set Now $now
-    set due [expr {$now - $At >= $WORDS || $now < $At}]
+    # (another state is said at once, the time ten times a second)
+    set due [expr {$now - $At >= $WORDS || $now < $At || $state ne $State}]
+    set State $state
     # (VMD's reset view, its = key, turns fixed molecules too)
     variable Still
     if {$due && [vmdkit vmd views [mols]] ne $Still} { still; set drew 1 }
@@ -376,8 +382,8 @@ proc ::virusassembler::hud::Said {g site spin o} {
         lassign $place x0 y0 x1 y1
         lassign [place_words $g $site $spin] text shade
         if {$state eq "paused"} { set text "paused"; set shade white }
-        lappend words [list color $shade] [Words $text [expr {$x0 + 0.05 * $k}] [expr {$y0 + 0.14 * $k}] 1.2]
-        set keys "arrows move  Q E turn  Space or F dock  "
+        lappend words [list color $shade] [Words $text [expr {$x0 + 0.05 * $k}] [expr {$y0 + 0.14 * $k}] 1.2 left [expr {$x1 - $x0 - 0.1 * $k}]]
+        set keys "arrows move  Q E turn  F dock  "
         append keys [lindex {{Z undo  H hint} {T calm  P pause}} [expr {$mode eq "clock"}]]
         lappend words {color silver} [Words $keys [expr {$x0 + 0.05 * $k}] [expr {$y0 + 0.05 * $k}] 0.75 left [expr {$x1 - $x0 - 0.1 * $k}]]
     }
@@ -396,7 +402,7 @@ proc ::virusassembler::hud::Said {g site spin o} {
                 bronze { lappend rows orange "BRONZE MEDAL" 1.5 }
             }
             if {"best" in [dict get $o -new]} { lappend rows green "your best" 1.0 }
-            if {[dict exists $Level then]} { lappend rows white "and it grows into the [dict get $Level then name]" 0.9 }
+            if {[dict exists $Level then]} { lappend rows white [lindex [list "and it grows into the [dict get $Level then name]" "a moment: it is getting ready to grow"] [dict get $o -wait]] 0.9 }
             lappend rows silver "R the same deal again    Esc leave" 0.8
         }
         lost {

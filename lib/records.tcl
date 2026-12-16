@@ -108,10 +108,16 @@ proc ::virusassembler::records::keep {sha rec name} {
     return 1
 }
 
-# A level's records set aside to nothing.
+# A level's records gone.
 proc ::virusassembler::records::forget {sha} {
     set f [file_of $sha]
     if {[file exists $f]} { file delete $f }
+    return ""
+}
+
+# All of them, the levels of one's own too.
+proc ::virusassembler::records::forget_all {} {
+    foreach f [glob -nocomplain -directory [file dirname [file_of x]] *.json] { file delete $f }
     return ""
 }
 

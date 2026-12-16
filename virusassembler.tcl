@@ -16,7 +16,7 @@ package require virusassembler::play 0.1
 namespace eval ::virusassembler {
     variable version 0.1.0
     variable SUBCOMMANDS {levels play calm pause resume restart stop move site turn dock undo hint status records gui clear version}
-    # the level files read, by path: they do not change while VMD runs
+    # the level files read, by path: {stamp level}, read again when the file is another
     variable Read [dict create]
     namespace ensemble create -command ::virusassembler \
         -map [dict create {*}[concat {*}[lmap c $SUBCOMMANDS {list $c ::virusassembler::cmd_$c}]]]
@@ -25,11 +25,15 @@ namespace eval ::virusassembler {
 proc ::virusassembler::Usage {text} { return -code error -errorcode {VIRUSASSEMBLER USAGE} "wrong # args: should be \"virusassembler $text\"" }
 proc ::virusassembler::NoArgs {name args} { if {[llength $args]} { Usage $name } }
 
-# A level's file read, once.
+# A level's file read, once as long as it stays as it is.
 proc ::virusassembler::Level {file} {
     variable Read
-    if {![dict exists $Read $file]} { dict set Read $file [::virusassembler::level::load_level $file] }
-    dict get $Read $file
+    set stamp ""
+    catch {set stamp [vmdkit files stamp $file]}
+    if {![dict exists $Read $file] || [lindex [dict get $Read $file] 0] ne $stamp} {
+        dict set Read $file [list $stamp [::virusassembler::level::load_level $file]]
+    }
+    lindex [dict get $Read $file] 1
 }
 
 # The file a level is called by: its number, its entry, its name or how that begins, or
@@ -98,7 +102,8 @@ proc ::virusassembler::cmd_records {args} {
     if {[llength $args] > 1} { Usage "records ?clear?" }
     set what [lindex $args 0]
     if {$what eq "clear"} {
-        foreach f [::virusassembler::level::shipped] { ::virusassembler::records::forget [dict get [Level $f] sha] }
+        ::virusassembler::records::forget_all
+        ::virusassembler::play::forgot
         return ""
     }
     if {$what ne ""} { return -code error -errorcode {VIRUSASSEMBLER VALUE} "virusassembler records \"$what\": clear, or nothing" }
@@ -116,8 +121,8 @@ proc ::virusassembler::cmd_gui {args} {
 # A key pressed in VMD's 3D window during a game. The game's window, when it is open,
 # has the keyboard from then on, so that the space bar docks too.
 proc ::virusassembler::from_display {keysym} {
-    if {[info commands ::virusassembler::gui::take_keyboard] ne ""} { ::virusassembler::gui::take_keyboard }
-    ::virusassembler::play::press $keysym
+    if {[info commands ::virusassembler::gui::take_keyboard] ne ""} { ::virusassembler::gui::take_keyboard $keysym }
+    ::virusassembler::play::press_display $keysym
 }
 
 package provide virusassembler 0.1.0

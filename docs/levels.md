@@ -30,7 +30,8 @@ What it can read: a PDB file with the matrices that build the shell (`REMARK
 350`), or an mmCIF file that holds every chain; gzipped or not.
 
 What it looks for: rings of five and six copies of one protein, making one
-closed surface. It says so when it finds none. A shell of rings of five with six
+closed surface, each ring with as many neighbours as it has chains. It says so when it
+finds none, and leaves a level that is there already as it was. A shell of rings of five with six
 neighbours (the papillomaviruses), a helical tube and a shell with a portal are
 such cases: they cannot be levels yet.
 

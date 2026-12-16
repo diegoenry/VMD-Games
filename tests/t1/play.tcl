@@ -172,6 +172,96 @@ lassign [${S}::seen] R
 testkit check "play_eye: and a key brings it back" {abs([lindex [::virusassembler::vec::moved $R [lindex [dict get [game] level normal] [st site]]] 2] - 0.5) < 0.01}
 virusassembler stop
 
+# --- what the review found
+proc texts {} { concat {*}[lmap m [::virusassembler::hud::mols] { lmap i [graphics $m list] { set x [graphics $m info $i]; if {[lindex $x 0] ne "text"} continue; lindex $x 2 } }] }
+# paused is said at once, and the window may be reshaped meanwhile
+set unsaid 0
+virusassembler play 3 -mode clock
+for {set i 0} {$i < 8} {incr i} { steps 3 0.03; virusassembler pause; if {"PAUSED" ni [texts]} { incr unsaid }; virusassembler resume; if {"PAUSED" in [texts]} { incr unsaid } }
+testkit same "play_pause: said at once, and unsaid" $unsaid 0
+virusassembler pause
+set ::virusassembler::hud::Window {600 900}
+steps 4
+testkit near "play_pause: the window reshaped meanwhile" [expr {[lindex $::virusassembler::hud::L 0] / [lindex $::virusassembler::hud::L 1]}] [expr {600 / 900.0}] 1e-6
+set ::virusassembler::hud::Window ""
+virusassembler stop
+
+# the last piece on its way: the game is won, whatever is pressed now
+proc to_the_last {level mode} { virusassembler play $level -mode $mode; while {[dict get [game] over] eq ""} { steps 8; put } ; steps 1 }
+set sha [dict get [::virusassembler::Level [::virusassembler::Find 1]] sha]
+foreach {what script} {
+    stop {virusassembler stop} Escape {::virusassembler::play::press Escape} R {::virusassembler::play::press r}
+    "another level" {virusassembler play 2}
+} {
+    ::virusassembler::records::forget $sha
+    to_the_last 1 calm
+    eval $script
+    testkit check "play_last_slide: $what: the record is kept" {[dict get [::virusassembler::records::fetch $sha] calm best] ne ""}
+    virusassembler stop
+}
+to_the_last 1 calm
+${A}::press p
+testkit same "play_last_slide: P: closed, not paused" [st state] closed
+virusassembler stop
+to_the_last 1 calm
+set m [${S}::mol_of piece]
+${A}::press Right; ${A}::press e
+testkit same "play_last_slide: an arrow: the piece goes on home" [list [mol showrep $m 0] [st state]] {1 playing}
+steps 10
+testkit same "play_last_slide: and closes it" [st state] closed
+virusassembler stop
+
+# a key held in the 3D window comes again and again, and VMD does not say it is held
+proc hold {key times} { for {set i 0} {$i < $times} {incr i} { ::virusassembler::from_display $key; after 45; steps 2 } }
+virusassembler play 3 -mode calm
+virusassembler hint
+hold f 30
+testkit same "play_held: F docks once" [st pieces] 1
+after 700
+virusassembler hint; ${A}::press f; steps 10
+hold z 10
+testkit same "play_held: Z takes one back" [st pieces] 1
+after 700
+hold p 11
+testkit same "play_held: P pauses" [st state] paused
+after 700
+hold p 1
+testkit same "play_held: pressed again, on it goes" [st state] playing
+set s [st site]; set seen {}
+for {set i 0} {$i < 4} {incr i} { ::virusassembler::from_display Right; lappend seen [st site] }
+testkit check "play_held: the arrows go on and on" {[llength [lsort -unique $seen]] > 1}
+
+# a key brings the whole view back, not only the turn
+lassign [${S}::seen] - - scale shift
+scale by 2.2; translate by 0.5 0.3 0
+${A}::press Left; steps 12
+lassign [${S}::seen] - - scale1 shift1
+testkit check "play_eye: its size and its place too" {abs($scale1 / $scale - 1) < 1e-3 && [::virusassembler::vec::dist $shift $shift1] < 1e-3}
+virusassembler stop
+
+# records cleared in the middle of a game stay cleared
+::virusassembler::records::keep $sha {clock {best {} medal none n 0 games 0} calm {best 1 medal gold n 1 games 9}} x
+virusassembler play 1 -mode calm
+virusassembler records clear
+while {[st state] eq "playing"} { put; steps 10 }
+testkit same "play_records: cleared during a game, only this one is there after it" [lmap k {best games} {dict get [::virusassembler::records::fetch $sha] calm $k}] [list [st score] 1]
+virusassembler stop
+
+# what costs or helps is said
+virusassembler play 3 -mode clock
+set fell 0
+for {set i 0} {$i < 60 && !$fell && [st state] eq "playing"} {incr i} {
+    lassign [::virusassembler::players::choose [game] anywhere] s k; virusassembler site $s; virusassembler turn [expr {$k - [st spin]}]; virusassembler dock; steps 2
+    set fell [st fell]
+}
+steps 3
+testkit check "play_says: a fall, and what it costs" {$fell && [llength [lsearch -all [texts] "*fell off: +*0 s"]] == 1}
+virusassembler play 3 -mode clock
+while {[st loose] <= 16} { steps 1 0.5 }
+steps 3
+testkit check "play_says: the way to calm, when there is too much" {[llength [lsearch -all [texts] "*T for calm*"]] >= 1}
+virusassembler stop
+
 # --- however it ends
 foreach how {stop clear level tick start shell weak piece frame loose hud hudlive all escape} {
     set ::logged {}
@@ -215,4 +305,4 @@ testkit same "play_on: heard" [lsort -unique $::heard] {game state}
 virusassembler clear
 mol delete $mine
 vmdkit logto ""
-testkit done -min 71
+testkit done -min 89

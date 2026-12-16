@@ -22,7 +22,8 @@ namespace eval ::virusassembler::gui {
     variable MODES {calm Calm clock "Against the clock"}
     variable Chosen {1 Calm}   ;# the level's number and the mode, kept when it closes
     variable Token ""
-    variable Down [dict create] ;# the keys held
+    variable Down [dict create] ;# the keys held: keysym → until when, ms
+    variable UNHEARD 700        ;# ms: a key of the 3D window counts as held so long
     variable Up [dict create]   ;# keysym → ms it was let go
     variable REPEAT 30          ;# ms: let go and pressed again within this, it was held
     variable GAMES {In life there are no outlines to fill. A shell grows as its pieces meet, and many beginnings come to nothing. Of these five shells only HK97 is known to be built from ready-made rings; the others grow from smaller pieces, mostly pairs of chains.
@@ -38,10 +39,15 @@ proc ::virusassembler::gui::show {} {
     return $w
 }
 
-# The keyboard to this window, when it is open.
-proc ::virusassembler::gui::take_keyboard {} {
+# The keyboard to this window, when it is open, for a key pressed in VMD's 3D window:
+# if it is held, the rest of it comes here, and is no new press.
+proc ::virusassembler::gui::take_keyboard {keysym} {
     variable w
-    if {[winfo exists $w]} { focus -force $w }
+    variable Down
+    variable UNHEARD
+    if {![winfo exists $w]} { return }
+    focus -force $w
+    dict set Down $keysym [expr {[clock milliseconds] + $UNHEARD}]
 }
 
 proc ::virusassembler::gui::Make {} {
@@ -73,7 +79,7 @@ proc ::virusassembler::gui::Make {} {
     vmdkit tip add $S(calm) "From the clock to calm, for good: the shell stays as it is"
     set S(undo) [ttk::button $f.undo -text Undo -command {::virusassembler::gui::Do undo}]
     set S(hint) [ttk::button $f.hint -text Hint -command {::virusassembler::gui::Do hint}]
-    vmdkit tip add $S(hint) "Shows a place with the most bonds, for the price of a piece"
+    vmdkit tip add $S(hint) "Shows a good place, for the price of a piece"
     set S(again) [ttk::button $f.again -text "Start again" -command {::virusassembler::gui::Do restart}]
     vmdkit tip add $S(again) "The same deal from the beginning"
     set S(stop) [ttk::button $f.stop -text Stop -command {::virusassembler::gui::Do stop}]
@@ -111,6 +117,10 @@ proc ::virusassembler::gui::Make {} {
 
     bind VirusAssemblerKeys <KeyPress> {::virusassembler::gui::KeyDown %K}
     bind VirusAssemblerKeys <KeyRelease> {::virusassembler::gui::KeyUp %K}
+    # (with Control or Command it is another key: ⌘H is no hint)
+    set others Control
+    if {[tk windowingsystem] eq "aqua"} { lappend others Command Option } else { lappend others Alt }
+    foreach m $others { bind VirusAssemblerKeys <$m-KeyPress> {# not the game's} }
     foreach x [Descendants $w] { bindtags $x [linsert [bindtags $x] 0 VirusAssemblerKeys] }
     # (a key let go elsewhere is not heard: nothing is held when the keyboard goes)
     bind $w <FocusOut> {if {"%W" eq $::virusassembler::gui::w && "%d" ne "NotifyInferior"} { set ::virusassembler::gui::Down [dict create] }}
@@ -171,6 +181,7 @@ proc ::virusassembler::gui::Heard {event} {
     variable S
     variable MODES
     if {![winfo exists $w] || ![info exists S(play)]} { return }
+    if {$event eq "records"} { Board; return }
     set st [virusassembler status]
     set state [dict get $st state]; set mode [dict get $st mode]
     set undo 0
@@ -232,8 +243,9 @@ proc ::virusassembler::gui::KeyDown {keysym} {
     variable REPEAT
     set what [lindex [::virusassembler::hotkeys::action $keysym] 0]
     if {$what eq "" || [dict get [virusassembler status] state] eq ""} { return }
-    set held [expr {[dict exists $Down $keysym] || ([dict exists $Up $keysym] && [clock milliseconds] - [dict get $Up $keysym] < $REPEAT)}]
-    dict set Down $keysym 1
+    set now [clock milliseconds]
+    set held [expr {([dict exists $Down $keysym] && $now < [dict get $Down $keysym]) || ([dict exists $Up $keysym] && $now - [dict get $Up $keysym] < $REPEAT)}]
+    dict set Down $keysym Inf
     dict unset Up $keysym
     if {!$held || $what in {move turn}} { ::virusassembler::play::press $keysym }
     return -code break

@@ -45,8 +45,9 @@ best on each shell, are kept between sessions.
 | 4 | HK97 (3E8K, 1OHG) | 12 + 60 | a shell with a hand; it matures when you close it |
 | 5 | HIV-1 (3J3Y) | 12 + 186 | no sphere but a cone: its body is built, both ends are yours |
 
-A bigger shell is always the same twelve rings of five, with more rings of six
-between them. `docs/levels.md` says how to make a level of another virus.
+In these shells a bigger one is the same twelve rings of five, with more rings of six
+between them. (Not in every virus: the papillomaviruses are built of rings of five
+alone.) `docs/levels.md` says how to make a level of another virus.
 
 ## What is the game's, and not nature's
 
@@ -86,8 +87,8 @@ Play.
 | Z, H | undo, hint (calm) |
 | P, R, Esc | pause, start again, stop |
 
-The keys work in the game's window and, while you play, in VMD's 3D window (F docks
-there). The mouse turns the shell freely; the next key brings the view back.
+The keys work in the game's window and, while you play, in VMD's 3D window. There F
+docks, not Space. The mouse turns the shell freely; the next key brings the view back.
 
 From the console or a script: `virusassembler play 3 -mode clock`.
 `docs/commands.md` describes every command.

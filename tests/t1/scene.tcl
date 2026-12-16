@@ -147,6 +147,7 @@ for {set i 0} {$i < 50 && [molinfo $late get drawn]} {incr i} { settle }
 testkit same "scene_theirs_hidden: nor one loaded meanwhile" [molinfo $late get drawn] 0
 ${S}::shut
 testkit same "scene_theirs_hidden: shown or not again as they were" [lmap x [list $mine $hidden $late] {molinfo $x get drawn}] {1 0 1}
+testkit same "scene_shut: one loaded meanwhile seen as the user's others" [dict get [vmdkit vmd views $late] $late] [dict get [vmdkit vmd views $mine] $mine]
 testkit same "scene_shut: no molecule of the game's left" [vmdkit vmd owned_all -host VirusAssembler] {}
 foreach x [list $mine $hidden $late] { mol delete $x }
-testkit done -min 45
+testkit done -min 46

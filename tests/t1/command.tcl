@@ -47,6 +47,14 @@ testkit same "play: by its entry, another instead" [list [dict get [virusassembl
 virusassembler play [file join $::plugintest::root levels 3-hepatitis-b.level]
 testkit same "play: a file" [dict get [virusassembler status] level] "Hepatitis B core"
 testkit same "status: all of it" [lsort [dict keys [virusassembler status]]] {best bonds entry fell fits hints holds left level loose medal mode par pieces score site spin state time}
+# a level made again is read again
+set own [file join $::plugintest::out own-[pid]-[clock clicks].level]
+file copy [file join $::plugintest::root levels 1-encapsulin.level] $own
+virusassembler play $own
+set first [dict get [virusassembler status] level]
+file copy -force [file join $::plugintest::root levels 2-ccmv.level] $own
+virusassembler play $own
+testkit same "play: a file written again is read again" [list $first [dict get [virusassembler status] level]] {Encapsulin {Cowpea chlorotic mottle virus}}
 testkit same "clear" [list [virusassembler clear] [dict get [virusassembler status] state] [vmdkit vmd owned_all -host VirusAssembler]] {{} {} {}}
 testkit same "records: of each level; cleared" [list [llength [virusassembler records]] [virusassembler records clear]] {5 {}}
-testkit done -min 31
+testkit done -min 32

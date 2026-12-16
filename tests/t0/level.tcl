@@ -61,6 +61,15 @@ refuse "no pace" [with {"pace": 0.25} {"pace": 0}] "*pace*"
 refuse "no par" [with {"par": 12} {"par": -1}] "*par*"
 refuse "a name of two lines" [with {"name": "A small shell"} {"name": "A\nB"}] "*name*"
 refuse "no name" [with {"name": "A small shell",} {}] "*name*"
+refuse "no depth" [with {"depth": 1000} {"depth": ""}] "*depth*"
+refuse "two depths" [with {"depth": 1000} {"depth": "1000 5"}] "*depth*"
+refuse "a depth above the shell" [with {"depth": 1000} {"depth": -500}] "*depth*"
+regexp {"normal": "([^"]*)"} $text normal
+refuse "a direction that is none" [with $normal {"normal": "0 0 0"}] "*normal*"
+refuse "a direction as long as three" [with $normal {"normal": "30000 0 0"}] "*normal*"
+regexp {"ring": 5} $text
+refuse "a ring of six with five neighbours" [with {"ring": 5} {"ring": 6}] "*neighbours*"
+refuse "text that is not UTF-8" [zlib gzip "\xff\xfe{\"format\": \"\xe9\"}"]
 refuse "a file that unpacks to 60 MB" [zlib gzip [string repeat " " 60000000]] "*large*"
 testkit err "level_refused: not there" [list ${L}::load_level [file join $out none.level]] "*" {VIRUSASSEMBLER VALUE*}
 
@@ -87,4 +96,10 @@ source [file join $root tools make_level.tcl]
 ::make_level::one 3DKT [file join $root tests data 3DKT_ca.pdb.gz] $again
 set same [expr {[zlib gunzip [vmdkit files read_bytes $again]] eq [zlib gunzip [vmdkit files read_bytes [lindex [${L}::shipped] 0]]]}]
 testkit same "level_again: encapsulin made again is the one shipped, to the byte" $same 1
-testkit done -min 40
+# a good level is not lost to a bad option
+set was [vmdkit files read_bytes $again]
+foreach {k v} {par 0 pace fast} {
+    testkit err "level_tool: -$k $v" [list ::make_level::one 3DKT [file join $root tests data 3DKT_ca.pdb.gz] $again "" [list $k $v]] "*$k*"
+}
+testkit same "level_tool: and the level there is as it was, alone" [list [expr {[vmdkit files read_bytes $again] eq $was}] [llength [glob -directory $out again*]]] {1 1}
+testkit done -min 50

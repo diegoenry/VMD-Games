@@ -21,6 +21,7 @@ testkit same "records_improve: a slower one counts as a game" [list [dict get $r
 lassign [${R}::improve $rec clock 90.25 gold 18] rec new
 testkit same "records_improve: faster, and gold" [list [dict get $rec clock] $new] {{best 90.25 medal gold n 18 games 3} {best medal}}
 testkit same "records_improve: calm is apart" [dict get $rec calm] [dict get $none calm]
+testkit same "records_improve: a later bronze takes no gold away" [dict get [lindex [${R}::improve $rec clock 95.0 bronze 30] 0] clock medal] gold
 lassign [${R}::improve $rec calm 18 gold 16] rec new
 
 testkit same "records_round_trip" [list [${R}::keep $sha $rec "Hepatitis B core"] [${R}::fetch $sha]] [list 1 $rec]
@@ -60,4 +61,4 @@ if {$::tcl_platform(platform) eq "unix" && $::tcl_platform(user) ne "root"} {
 ${R}::forget $sha
 testkit same "records_forget" [list [${R}::fetch $sha] [file exists $f]] [list $none 0]
 vmdkit logto ""
-testkit done -min 17
+testkit done -min 19

@@ -8,10 +8,10 @@ in `2026-12-16-capsid/prototype.py`, playing whole levels on the real
 lattices of the five shells. Where prose and prototype differ, the prototype is
 what was measured.
 
-![A piece coming in beside its place on the hepatitis B core](2026-12-16-capsid/mockup.png)
+![A piece coming in beside its place on the hepatitis B core](../../gallery/hepatitis-b.png)
 
-*A mock-up made in VMD from the PDB entry 1QGT. The counts on it are
-placeholders.*
+*The game as built. (A mock-up stood here while the design was written. It had been
+drawn with the help of CageMatch, so it was taken out.)*
 
 ## What it is, and why
 

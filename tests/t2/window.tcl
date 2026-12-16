@@ -111,6 +111,18 @@ key down p; key up p; settle 60
 testkit same "window_keys: once while held" [st state] paused
 key down p; key up p
 testkit same "window_keys: and goes on" [st state] playing
+# with Control (or Command) it is another key
+foreach how {Control-KeyPress} {
+    testkit check "window_keys: Control-H is no hint" {[bind VirusAssemblerKeys <$how>] ne ""}
+}
+# P held in the 3D window: the keyboard comes here, and the rest of it is no new press
+::virusassembler::from_display p
+key down p; key up p; key down p
+testkit same "window_from_display: P held pauses, and that is all" [st state] paused
+key up p
+settle 60
+key down p; key up p
+testkit same "window_from_display: pressed again it goes on" [st state] playing
 # a key of the 3D window gives this one the keyboard
 focus -force .
 uplevel #0 [lindex [lsearch -inline -index 0 -exact [user list keys] Right] 1]
@@ -125,6 +137,9 @@ testkit same "window_follows_console: its buttons" [lmap b {calm undo hint} {[S 
 while {[st state] eq "playing"} { lassign [::virusassembler::players::choose $::virusassembler::play::G best] s k; virusassembler site $s; virusassembler turn [expr {$k - [st spin]}]; virusassembler dock; steps 20 }
 settle
 testkit check "window_board: the game won" {[string match "0:0*.* gold" [S v,clock,1]] && [S v,calm,1] eq "–"}
+virusassembler records clear
+settle
+testkit same "window_board: the records cleared" [S v,clock,1] –
 testkit check "window_board: said" {[string match "*gold*" [vmdkit window status $w]]}
 testkit same "window_board: the play button starts another" [[S play] cget -text] "Play ▶"
 [S calm] instate disabled
@@ -140,4 +155,4 @@ settle 100
 testkit same window_closed_mid_game [list [st state] [theirs]] [list {} $before]
 testkit same "window_closed_mid_game: no background error" $::bgerrors {}
 mol delete $mine
-testkit done -min 30
+testkit done -min 34

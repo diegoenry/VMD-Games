@@ -20,17 +20,20 @@ namespace eval ::virusassembler::mature {
     variable STEPS 31
     variable Ready 0
     variable Job ""
+    variable Failed 0          ;# 1: it was tried, and cannot be done
     variable Hold 0            ;# 1: the work waits (for a test)
 }
 
 proc ::virusassembler::mature::is_ready {} { variable Ready; return $Ready }
+proc ::virusassembler::mature::is_coming {} { variable Job; expr {$Job ne ""} }
 
 # The work begun, when the level has a second state and it is not done or on its way.
 proc ::virusassembler::mature::prepare {level} {
     variable JOBS
     variable Ready
     variable Job
-    if {![dict exists $level then] || $Ready || $Job ne ""} { return }
+    variable Failed
+    if {![dict exists $level then] || $Ready || $Failed || $Job ne ""} { return }
     set Job [vmdkit job start [list ::virusassembler::mature::Work $level] -host $JOBS -label "Virus Assembler: the shell's second state" \
         -slice 8 -done ::virusassembler::mature::Done]
 }
@@ -41,7 +44,10 @@ proc ::virusassembler::mature::Done {status} {
     set Job ""
     switch -- [dict get $status state] {
         done { set Ready 1 }
-        failed { vmdkit log warning "Virus Assembler: the shell will not grow up: [dict get $status error]" }
+        failed {
+            variable Failed 1
+            vmdkit log warning "Virus Assembler: the shell will not grow up: [dict get $status error]"
+        }
     }
 }
 
@@ -130,6 +136,7 @@ proc ::virusassembler::mature::drop {} {
     if {$Job ne ""} { catch {vmdkit job cancel $Job} }
     set Job ""
     set Ready 0
+    variable Failed 0
 }
 
 package provide virusassembler::mature 0.1.0

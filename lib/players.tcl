@@ -41,6 +41,22 @@ proc ::virusassembler::players::choose {g who} {
     lindex [dict get $F [lindex $ties $k] at] 0
 }
 
+# Where to dock the piece in hand, as a hint says it: where it holds, with the most
+# bonds that stay.
+proc ::virusassembler::players::advise {g} {
+    set best ""; set top {-1 -1 -1}
+    foreach sites [lsort [dict keys [::virusassembler::game::places_of $g]]] {
+        set at [lindex [dict get [::virusassembler::game::places_of $g] $sites at] 0]
+        set here [::virusassembler::game::here $g {*}$at]
+        set rank [list [dict get $here holds] [dict get $here stays] [dict get $here bonds]]
+        foreach a $rank b $top {
+            if {$a > $b} { set top $rank; set best $at; break }
+            if {$a < $b} { break }
+        }
+    }
+    return $best
+}
+
 # A whole game: {over score medal n fell t}. seconds: a docking against the clock,
 # about that long (7 ± 2 for 7).
 proc ::virusassembler::players::whole {level mode who seconds seed} {

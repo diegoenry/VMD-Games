@@ -152,6 +152,53 @@ testkit same "game_switch: scored in pieces from then on" [${G}::score $d] 5
 testkit err "game_switch: there is no way back" { ${G}::calm $c } "*calm*" {VIRUSASSEMBLER STATE*}
 testkit err "game_switch: nor when it is lost" { ${G}::calm $lost } "*over*" {VIRUSASSEMBLER STATE*}
 
+# --- what the screen promises before a docking is what happens
+set wrong {}; set said 0
+foreach {e games} {1CWP 30 1QGT 30 3E8K 6 3J3Y 6} {
+    for {set s 1} {$s <= $games} {incr s} {
+        set g [${G}::start $level($e) calm $s]
+        for {set i 0} {$i < 60 && [dict get $g over] eq ""} {incr i} {
+            set to [${P}::choose $g [lindex {glance anywhere} [expr {$s % 2}]]]
+            set here [${G}::here $g {*}$to]
+            set id [dict get $g next]
+            set g [${G}::dock $g {*}$to]
+            incr said
+            set holds [expr {![dict exists $g weak $id]}]
+            if {[dict get $here holds] != $holds} { lappend wrong [list $e $s $i] }
+        }
+    }
+}
+testkit same "game_promise: $said dockings, holds or trembles as said before ([llength $wrong] not)" [lrange $wrong 0 2] {}
+# and the bonds that go with a piece about to fall are told apart
+set few 0; set odd 0
+for {set s 1} {$s <= 20} {incr s} {
+    set g [${G}::start $level(1QGT) calm $s]
+    for {set i 0} {$i < 12 && [dict get $g over] eq ""} {incr i} {
+        set to [${P}::choose $g anywhere]
+        set here [${G}::here $g {*}$to]
+        set id [dict get $g next]
+        set was $g
+        set g [${G}::dock $g {*}$to]
+        if {[dict get $g over] ne ""} break
+        set gone [concat {*}[lmap n [news $g fell] {lindex $n 0}]]
+        set lost 0
+        foreach c [dict get $g pieces $id] { foreach d [lindex [dict get $level(1QGT) nb] $c] { if {$d in $gone} { incr lost } } }
+        if {$lost} { incr few }
+        if {[dict get $here bonds] - [dict get $here stays] != $lost} { incr odd }
+    }
+}
+testkit check "game_promise: bonds that stay ($few times some were to fall)" {$few > 5 && $odd == 0}
+# a hint holds whenever some place does
+set poor 0
+for {set s 1} {$s <= 15} {incr s} {
+    set g [${G}::start $level(1QGT) calm $s]
+    for {set i 0} {$i < 8} {incr i} { set g [${G}::dock $g {*}[${P}::choose $g anywhere]] }
+    set any 0
+    dict for {sites x} [${G}::places_of $g] { if {[dict get [${G}::here $g {*}[lindex [dict get $x at] 0]] holds]} { set any 1 } }
+    if {$any && ![dict get [${G}::here $g {*}[dict get [${G}::hint $g] hinted]] holds]} { incr poor }
+}
+testkit same "game_hint: it holds whenever some place does" $poor 0
+
 # --- medals
 set l $level(1QGT)
 testkit same "game_medals: the clock: par × 6 and × 12 seconds" [lmap s {96 96.1 192 193} {${G}::medal $l clock $s}] {gold silver silver bronze}
@@ -203,4 +250,4 @@ foreach {e many} {3DKT 500 1CWP 300 1QGT 120 3E8K 40 3J3Y 40} {
     }
 }
 testkit same "game_adds_up: $games games, $steps steps of anything" [lrange $wrong 0 3] {}
-testkit done -min 46
+testkit done -min 49

@@ -46,7 +46,9 @@ put back as it was. A RaceTrack race or a FoldPark ride going on is ended first.
 It docks where each capsomer lands on an empty site of its own ring size, next to
 what is built. Every neighbour it finds there is a bond. A piece that has fewer
 than 1.5 bonds for each of its capsomers **trembles**. If the next docking does
-not give it enough, it falls off. The first two pieces are not judged.
+not give it enough, it falls off. The first two pieces are not judged. The screen says
+before each docking whether the piece will hold, bonds to a piece about to fall
+already taken off.
 
 | | clock | calm |
 |---|---|---|
@@ -107,8 +109,8 @@ or the switch to calm. Hints asked for stay counted.
 
 ## `virusassembler hint`
 
-Calm only: the cursor goes to a place with the most bonds. It costs a piece, for
-good; asked again in the same turn, nothing more.
+Calm only: the cursor goes to a place where the piece holds, if there is one, with the
+most bonds. It costs a piece, for good; asked again in the same turn, nothing more.
 
 ## `virusassembler status`
 
@@ -121,7 +123,7 @@ game).
 ## `virusassembler records ?clear?`
 
 What was won on each of the five levels: a list of `{name clock calm}`, as `levels`
-has it. `clear` forgets it all. Records are kept between sessions in
+has it. `clear` forgets it all, the records of your own levels too. Records are kept between sessions in
 `VirusAssembler/records` of VMDKit's folder (`~/.vmdkit`), under the level file's
 SHA-256: a level changed is another level.
 
@@ -146,7 +148,8 @@ The keys work in it, and during a game in VMD's 3D window too:
 
 VMD cannot give the space bar a command in its 3D window. F docks there, and so does
 Space once another key was pressed and this window is open: it has the keyboard from
-then on.
+then on. VMD does not say either whether a key is held there, so the same key within
+half a second counts as held.
 
 ## `virusassembler clear`
 

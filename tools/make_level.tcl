@@ -23,7 +23,7 @@ namespace eval ::make_level {
     variable OWN {
         3DKT {name "Encapsulin" T 1 pace 0.30 par 4
             paper "Sutter et al., Nat. Struct. Mol. Biol. 15, 939 (2008)"
-            about {Not a virus: a compartment that the bacterium Thermotoga maritima builds round an enzyme. Sixty copies of one protein make twelve rings of five, the smallest closed shell there is (T = 1).
+            about {Not a virus: a compartment that the bacterium Thermotoga maritima builds round an enzyme. Sixty copies of one protein make twelve rings of five (T = 1): the smallest shell that rings of five and six can close.
 
 Its protein is folded like the one of phage HK97, the fourth level. The two probably have a common ancestor.}}
         1CWP {name "Cowpea chlorotic mottle virus" T 3 pace 0.25 par 12
@@ -81,20 +81,29 @@ proc ::make_level::make {file out opts} {
     set level [dict create centres [dict get $m centres] sizes [dict get $m sizes] nb [dict get $m nb] normals [dict get $m normals] \
         outlines [::virusassembler::shell::outline $m [dict get $m centres]] net [::virusassembler::shell::net [dict get $m nb]] \
         open $open depth $depth shapes [dict get $m shapes] chains [dict get $m chains]]
+    foreach k {pace par} { if {![regexp {^(\d+(\.\d+)?)?$} [dict get $opts $k]]} { error "make_level: -$k is a number, not \"[dict get $opts $k]\"" } }
     foreach k {name T entry paper about pace par} { dict set level $k [dict get $opts $k] }
     if {[dict get $opts then] ne ""} {
         dict set level then [dict merge [second $m [dict get $opts then]] \
             [list name [dict get $opts thenname] entry [dict get $opts thenentry] paper [dict get $opts thenpaper]]]
     }
-    if {[dict get $level par] eq ""} {
-        package require virusassembler::players
-        dict set level par 1
-        ::virusassembler::level::write_level $level $out
-        dict set level par [::virusassembler::players::par [::virusassembler::level::load_level $out] 200]
-        say "  par [dict get $level par]"
+    # (written beside it first, and read: what is there is not lost to a bad option)
+    set part $out.part
+    if {[catch {
+        if {[dict get $level par] eq ""} {
+            package require virusassembler::players
+            dict set level par 1
+            ::virusassembler::level::write_level $level $part
+            dict set level par [::virusassembler::players::par [::virusassembler::level::load_level $part] 200]
+            say "  par [dict get $level par]"
+        }
+        ::virusassembler::level::write_level $level $part
+        ::virusassembler::level::load_level $part
+        file rename -force $part $out
+    } err opts]} {
+        catch {file delete $part}
+        return -options $opts $err
     }
-    ::virusassembler::level::write_level $level $out
-    ::virusassembler::level::load_level $out
     say "  written: [file tail $out], [file size $out] bytes"
 }
 

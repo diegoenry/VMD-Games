@@ -60,6 +60,23 @@ if {[catch {racetrack drive}]} {}
 testkit same "together: a race begun during a game: the game was ended" [list [dict get [virusassembler status] state] [dict get [racetrack status] state]] {{} lights}
 racetrack stop
 testkit same "together: and VMD is as before both" [theirs] $was
+# however it is begun: from FoldPark's window, the tour, and a plugin loaded meanwhile
+foreach {what script} {
+    "its window's button" {::foldpark::cmd_ride} "its restart" {foldpark ride; foldpark overview; virusassembler play 1; foldpark restart}
+    "a seek" {foldpark seek 0.3} "a race anew" {racetrack reset}
+} {
+    virusassembler play 1
+    catch $script
+    set left [list [dict get [virusassembler status] state] [::virusassembler::look::is_lent]]
+    catch {foldpark overview}; catch {racetrack stop}
+    testkit same "together: $what: the game ended first, VMD as it was" [list $left [theirs]] [list {{} 0} $was]
+}
+virusassembler play 1
+::virusassembler::play::Watch 0
+::virusassembler::play::step 0.05
+racetrack drive
+testkit same "together: watched also when it was loaded during the game" [dict get [virusassembler status] state] {}
+racetrack stop
 foldpark clear; racetrack clear
 mol delete $ubq
-testkit done -min 9
+testkit done -min 14

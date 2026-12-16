@@ -100,17 +100,67 @@ proc ::virusassembler::game::places_of {g} {
     ::virusassembler::pieces::places $joins [dict get $g level nb] [dict get $g free] [dict get $g shell]
 }
 
-# The piece in hand with its first capsomer on site at spin: {fits sites bonds
-# holds}; sites in the piece's order, {} when it does not fit.
+# The piece in hand with its first capsomer on site at spin: {fits sites bonds stays
+# holds}; sites in the piece's order, {} when it does not fit. stays are the bonds
+# without those to pieces this docking would let fall; holds is what dock would find.
 proc ::virusassembler::game::here {g site spin} {
     variable WEAK
     variable JUDGED
     set nb [dict get $g level nb]
     set at [::virusassembler::pieces::lay [dict get $g piece joins] $nb $site $spin [dict get $g free]]
     set bonds [::virusassembler::pieces::bonds $nb $at [dict get $g shell]]
-    if {![llength $at] || (!$bonds && [dict size [dict get $g shell]])} { return {fits 0 sites {} bonds 0 holds 0} }
-    set holds [expr {$bonds >= $WEAK * [llength $at] || [dict size [dict get $g pieces]] + 1 < $JUDGED || [llength $at] == [left $g]}]
-    dict create fits 1 sites $at bonds $bonds holds $holds
+    if {![llength $at] || (!$bonds && [dict size [dict get $g shell]])} { return {fits 0 sites {} bonds 0 stays 0 holds 0} }
+    if {![dict size [dict get $g weak]]} {
+        # (nothing trembles, so nothing falls)
+        set holds [expr {$bonds >= $WEAK * [llength $at] || [dict size [dict get $g pieces]] + 1 < $JUDGED || [llength $at] == [left $g]}]
+        return [dict create fits 1 sites $at bonds $bonds stays $bonds holds $holds]
+    }
+    set id [dict get $g next]
+    set after [Judge [Place $g $id $at]]
+    set stays $bonds
+    foreach n [dict get $after news] {
+        if {[lindex $n 0] ne "fell"} { continue }
+        foreach c $at { foreach d [lindex $nb $c] { if {$d in [lindex $n 1]} { incr stays -1 } } }
+    }
+    dict create fits 1 sites $at bonds $bonds stays $stays holds [expr {![dict exists $after weak $id]}]
+}
+
+# The piece id put on its sites.
+proc ::virusassembler::game::Place {g id sites} {
+    dict set g news {}
+    dict set g pieces $id [lsort -integer $sites]
+    foreach c $sites { dict unset g free $c; dict set g shell $c 1 }
+    return $g
+}
+
+# After a docking: what holds too loosely trembles, and falls if this docking did not
+# help it. In the order they were docked, the last one last. Nothing is judged before
+# three pieces are on, nor when the shell is closed.
+proc ::virusassembler::game::Judge {g} {
+    variable WEAK
+    variable SAVE
+    variable JUDGED
+    set nb [dict get $g level nb]
+    foreach q [dict keys [dict get $g pieces]] {
+        if {[dict size [dict get $g pieces]] < $JUDGED || ![dict size [dict get $g free]]} { break }
+        set mine [dict get $g pieces $q]
+        set bonds [expr {[::virusassembler::pieces::bonds $nb $mine [dict get $g shell]] - [Within $nb $mine]}]
+        if {$bonds >= $WEAK * [llength $mine]} {
+            if {[dict exists $g weak $q]} { dict unset g weak $q; dict lappend g news [list holds $mine] }
+        } elseif {![dict exists $g weak $q]} {
+            dict set g weak $q 1
+            dict lappend g news [list trembles $mine]
+        } elseif {[dict get $g weak $q] >= $SAVE} {
+            dict unset g pieces $q
+            dict unset g weak $q
+            foreach c $mine { dict unset g shell $c; dict set g free $c 1 }
+            dict incr g fell
+            dict lappend g news [list fell $mine]
+        } else {
+            dict set g weak $q [expr {[dict get $g weak $q] + 1}]
+        }
+    }
+    return $g
 }
 
 # The sites the cursor visits: where the piece's first capsomer could stand with some
@@ -180,42 +230,18 @@ proc ::virusassembler::game::tick {g dt} {
 
 # The piece in hand docked with its first capsomer on site at spin.
 proc ::virusassembler::game::dock {g site spin} {
-    variable WEAK
-    variable SAVE
-    variable JUDGED
     Going $g
     set here [here $g $site $spin]
     if {![dict get $here fits]} { Refuse "the piece does not fit there" }
     set before [dict remove $g undo]
     dict set g came [arrived $g]
-    set nb [dict get $g level nb]
     set sites [lsort -integer [dict get $here sites]]
     set id [dict get $g next]
     dict set g next [expr {$id + 1}]
-    dict set g news [list [list docked $sites]]
     dict incr g n
-    dict set g pieces $id $sites
-    foreach c $sites { dict unset g free $c; dict set g shell $c 1 }
-    # what holds too loosely trembles, and falls if this docking did not help it
-    foreach q [dict keys [dict get $g pieces]] {
-        if {[dict size [dict get $g pieces]] < $JUDGED || ![dict size [dict get $g free]]} { break }
-        set mine [dict get $g pieces $q]
-        set bonds [expr {[::virusassembler::pieces::bonds $nb $mine [dict get $g shell]] - [Within $nb $mine]}]
-        if {$bonds >= $WEAK * [llength $mine]} {
-            if {[dict exists $g weak $q]} { dict unset g weak $q; dict lappend g news [list holds $mine] }
-        } elseif {![dict exists $g weak $q]} {
-            dict set g weak $q 1
-            dict lappend g news [list trembles $mine]
-        } elseif {[dict get $g weak $q] >= $SAVE} {
-            dict unset g pieces $q
-            dict unset g weak $q
-            foreach c $mine { dict unset g shell $c; dict set g free $c 1 }
-            dict incr g fell
-            dict lappend g news [list fell $mine]
-        } else {
-            dict set g weak $q [expr {[dict get $g weak $q] + 1}]
-        }
-    }
+    set g [Place $g $id $sites]
+    dict set g news [list [list docked $sites]]
+    set g [Judge $g]
     if {[dict get $g mode] eq "calm"} { dict lappend g undo $before }
     if {![dict size [dict get $g free]]} {
         # closed: everything has its neighbours
@@ -259,14 +285,14 @@ proc ::virusassembler::game::undo {g} {
     dict set h news {}
 }
 
-# The best place for the piece in hand, for the price of a piece (once a turn).
+# A good place for the piece in hand, for the price of a piece (once a turn).
 proc ::virusassembler::game::hint {g} {
     Going $g
     if {[dict get $g mode] eq "clock"} { Refuse "against the clock there are no hints" }
     dict set g news {}
     if {[dict get $g hinted] ne ""} { return $g }
     dict incr g hints
-    dict set g hinted [::virusassembler::players::choose $g best]
+    dict set g hinted [::virusassembler::players::advise $g]
 }
 
 package provide virusassembler::game 0.1.0

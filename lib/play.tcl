@@ -42,10 +42,18 @@ namespace eval ::virusassembler::play {
     variable Best ""           ;# the best score before this game, in its mode
     variable New {}            ;# what this game bettered
     variable Clock 0.0         ;# s since the game began, pauses and all
+    variable Heard [dict create] ;# the 3D window's keys: when each came last, ms
+    variable HELD 500          ;# ms: the same key again within this is a held one
     variable Last 0
     variable After ""
     variable Listeners [dict create]
     variable Token 0
+    variable THEIRS {
+        ::racetrack::drive::start ::racetrack::drive::reset
+        ::foldpark::player::board ::foldpark::player::resume ::foldpark::player::restart ::foldpark::player::seek_to
+        ::foldpark::guide::start
+    }
+    variable Watched {}
 }
 
 proc ::virusassembler::play::Refuse {text} { return -code error -errorcode {VIRUSASSEMBLER STATE} $text }
@@ -127,20 +135,34 @@ proc ::virusassembler::play::Others {} {
 }
 
 # And one of theirs begun in the middle of this one ends it first, while VMD is still
-# as this game has it: their commands are watched as long as it lasts.
+# as this game has it. Their own procedures are watched as long as it lasts, the ones
+# everything goes through that takes the camera: commands, windows and tours.
 proc ::virusassembler::play::Watch {on} {
-    foreach command {::racetrack ::foldpark} {
-        if {[info commands $command] eq ""} { continue }
-        trace remove execution $command enter ::virusassembler::play::Theirs
-        if {$on} { trace add execution $command enter ::virusassembler::play::Theirs }
+    variable THEIRS
+    variable Watched
+    foreach p $THEIRS {
+        if {$on == ($p in $Watched) || [info procs $p] eq ""} { continue }
+        if {$on} {
+            trace add execution $p enter ::virusassembler::play::Theirs
+            lappend Watched $p
+        } else {
+            trace remove execution $p enter ::virusassembler::play::Theirs
+        }
     }
+    if {!$on} { set Watched {} }
 }
-proc ::virusassembler::play::Theirs {call op} {
-    if {[lindex $call 1] in {drive reset ride restart resume tour}} { stop }
+proc ::virusassembler::play::Theirs {call op} { stop }
+
+# A game closed, its last piece still on its way: it is won, whatever comes now.
+proc ::virusassembler::play::Won {} {
+    variable G
+    variable State
+    if {$G ne "" && $State eq "playing" && [dict get $G over] eq "closed"} { Settle }
 }
 
 # The game over, VMD as it was.
 proc ::virusassembler::play::stop {} {
+    if {[catch {Won} err]} { vmdkit log error "Virus Assembler: the last game: $err" }
     variable G
     variable Moves
     variable Eye
@@ -177,6 +199,8 @@ proc ::virusassembler::play::halt {} {
     Need
     if {$State ne "playing"} { Refuse [lindex {"this game is over" "the game is paused already"} [expr {$State eq "paused"}]] }
     Settle
+    # (that may have closed the shell)
+    if {$State ne "playing"} { Draw; return "" }
     SetState paused
     # (the clock stands, so the shell is not to be studied meanwhile)
     if {[dict get $G mode] eq "clock"} { ::virusassembler::scene::hide_shell 1 }
@@ -198,6 +222,7 @@ proc ::virusassembler::play::again {} {
     variable Records
     variable Site
     Need
+    Won
     ::virusassembler::scene::hide_shell 0
     set G [::virusassembler::game::again $G]
     set Records [::virusassembler::records::fetch [dict get $G level sha]]
@@ -206,7 +231,7 @@ proc ::virusassembler::play::again {} {
     SetState playing
     ::virusassembler::mature::away
     Fresh
-    Look 0 [list [::virusassembler::scene::full_scale] $::virusassembler::scene::SHIFT]
+    Look
     Draw
     Say_to game
     return ""
@@ -225,7 +250,7 @@ proc ::virusassembler::play::act {what {arg ""}} {
     if {$State eq "paused"} { Refuse "the game is paused" }
     switch -- $what {
         move - site - turn {
-            if {$State ne "playing"} { Refuse "this game is over: start again, or another" }
+            if {$State ne "playing" || [dict get $G over] ne ""} { Refuse "this game is over: start again, or another" }
             set level [dict get $G level]
             set ring [lindex [dict get $G piece joins] 0 0]
             if {$what eq "turn"} {
@@ -296,7 +321,7 @@ proc ::virusassembler::play::press {keysym} {
             return
         }
     }
-    if {$State ne "playing"} { return }
+    if {$State ne "playing" || [dict get $G over] ne ""} { return }
     # (one docking at a time, however often the key comes)
     if {$what eq "dock" && [llength $Moves]} { return }
     if {$what eq "calm" && [dict get $G mode] eq "calm"} { return }
@@ -305,6 +330,18 @@ proc ::virusassembler::play::press {keysym} {
         ::virusassembler::hud::say $err 2
         Draw
     }
+}
+
+# A key of VMD's 3D window. VMD does not say whether it is held: the same key again
+# and again is, and only the cursor and the turn go on with it.
+proc ::virusassembler::play::press_display {keysym} {
+    variable Heard
+    variable HELD
+    set now [clock milliseconds]
+    set held [expr {[dict exists $Heard $keysym] && $now - [dict get $Heard $keysym] < $HELD}]
+    dict set Heard $keysym $now
+    if {$held && [lindex [::virusassembler::hotkeys::action $keysym] 0] ni {move turn}} { return }
+    press $keysym
 }
 
 # The piece in hand and the cursor drawn, at once or when the queue is empty.
@@ -437,9 +474,9 @@ proc ::virusassembler::play::Closed {} {
 
 # --- time -----------------------------------------------------------------------------------------------------
 
-# The eye to the cursor's site: on its way, or there at once; with a scale and a shift
-# of its own, or those there are.
-proc ::virusassembler::play::Look {{now 0} {home {}}} {
+# The eye to the cursor's site, on its way or there at once, and the whole view back as
+# it is: whatever the mouse did to it.
+proc ::virusassembler::play::Look {{now 0}} {
     variable G
     variable Site
     variable Eye
@@ -456,15 +493,7 @@ proc ::virusassembler::play::Look {{now 0} {home {}}} {
         return
     }
     lassign [::virusassembler::scene::seen] R at scale shift
-    if {[llength $home]} {
-        lassign $home scale1 shift1
-    } elseif {$Eye ne ""} {
-        # (what it was on its way to, it still is)
-        lassign [lrange $Eye 7 9] scale1 - shift1
-    } else {
-        set scale1 $scale; set shift1 $shift
-    }
-    set Eye [list 0.0 $LOOK $R $Want $at $pivot $scale $scale1 $shift $shift1]
+    set Eye [list 0.0 $LOOK $R $Want $at $pivot $scale [::virusassembler::scene::full_scale] $shift $::virusassembler::scene::SHIFT]
 }
 
 # dt seconds go by.
@@ -477,8 +506,11 @@ proc ::virusassembler::play::step {dt} {
     variable Clock
     variable SHAKE
     variable DRIFT
-    if {$G eq "" || $State eq "paused"} { return }
+    if {$G eq ""} { return }
     set Clock [expr {$Clock + $dt}]
+    # (the others may have been loaded just now)
+    Watch 1
+    if {$State eq "paused"} { Draw 0; return }
     if {$::virusassembler::scene::Disturbed} {
         # the user loaded a molecule, and VMD turned everything to show it
         set ::virusassembler::scene::Disturbed 0
@@ -513,6 +545,8 @@ proc ::virusassembler::play::step {dt} {
         if {$u >= 1} { set Eye "" } else { lset Eye 0 $t }
     }
     # the queue
+    # (what cannot be worked out is not waited for)
+    if {[lindex $Moves 0 0] eq "grow" && ![::virusassembler::mature::is_ready] && ![::virusassembler::mature::is_coming]} { set Moves [lrange $Moves 1 end] }
     set spacing [dict get $G level spacing]
     set out $spacing; set fly 0.0
     if {[llength $Moves]} {
@@ -556,7 +590,9 @@ proc ::virusassembler::play::Draw {{all 1}} {
     # (closed, and the last piece still on its way)
     set state $State
     if {$state eq "playing" && [dict get $G over] ne ""} { set state settling }
-    set drew [::virusassembler::hud::refresh $G $Site $Spin $Clock -best $Best -state $state -new $New]
+    variable Moves
+    set wait [expr {[lindex $Moves 0 0] eq "grow" && ![::virusassembler::mature::is_ready]}]
+    set drew [::virusassembler::hud::refresh $G $Site $Spin $Clock -best $Best -state $state -new $New -wait $wait]
     if {$all || $drew} { display update }
 }
 
@@ -596,6 +632,19 @@ proc ::virusassembler::play::Beat {} {
         return
     }
     Begin
+}
+
+# The records were cleared: this game has nothing to better any more.
+proc ::virusassembler::play::forgot {} {
+    variable G
+    variable Records
+    variable Best
+    if {$G ne ""} {
+        set Records [::virusassembler::records::fetch [dict get $G level sha]]
+        set Best [dict get $Records [dict get $G mode] best]
+        Draw
+    }
+    Say_to records
 }
 
 # --- what is going on ---------------------------------------------------------------------------------------------

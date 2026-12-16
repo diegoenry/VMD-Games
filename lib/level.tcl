@@ -105,7 +105,8 @@ proc ::virusassembler::level::Unpacked {file} {
         } why]} { Fail "[file tail $file]: damaged: $why" }
     } finally { catch {close $ch} }
     if {[string length $bytes] > $LARGEST} { Fail "[file tail $file]: too large for a level" }
-    encoding convertfrom utf-8 $bytes
+    if {[catch {encoding convertfrom utf-8 $bytes} text]} { Fail "[file tail $file]: its text is not UTF-8" }
+    return $text
 }
 
 # A field's text; a list of whole numbers, a multiple of so many, divided by by.
@@ -162,7 +163,9 @@ proc ::virusassembler::level::Checked {said} {
         dict set level $k $v
     }
     if {![string is integer -strict [dict get $level par]]} { Fail "its par is not a number of pieces" }
-    dict set level depth [Numbers [dict get $said depth] depth 1 10]
+    set depth [Numbers [dict get $said depth] depth]
+    if {[llength $depth] != 1 || $depth < 10 || $depth > 100000} { Fail "its depth is not one" }
+    dict set level depth [expr {$depth / 10.0}]
 
     # the capsomers
     set caps [dict get $said capsomers]
@@ -179,6 +182,11 @@ proc ::virusassembler::level::Checked {said} {
         lappend outline [Points [dict get $c outline] outlines]
     }
     if {[llength $centre] != $n || [llength $normal] != $n} { Fail "its capsomers are not all in one place" }
+    foreach u $normal { if {abs([::virusassembler::vec::len $u] - 1) > 0.01} { Fail "one of its normals is no direction" } }
+    foreach r $ring mine $nb {
+        # (the pieces go by the neighbours alone)
+        if {[llength $mine] != $r} { Fail "a ring of $r with [llength $mine] neighbours: such a shell cannot be a level yet" }
+    }
     Closed $nb $outline $n
     dict set level n $n
     foreach k {ring centre normal nb outline} { dict set level $k [set $k] }

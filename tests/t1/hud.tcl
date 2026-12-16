@@ -60,6 +60,9 @@ set said [texts]
 testkit check "hud_text: the level, the time, what is built" {"HEPATITIS B CORE" in $said && [${H}::clock_words [${G}::score $g]] in $said && "[expr {42 - [dict size [dict get $g free]]}] of 42 built" in $said}
 testkit check "hud_text: the place under the cursor" {[lindex [${H}::place_words $g $site $spin] 0] in $said}
 
+testkit check "hud_text: the key that docks in both windows" {[llength [lsearch -all $said "*F dock*"]] == 1 && ![llength [lsearch -all $said "*Space*"]]}
+testkit same "hud_words: bonds about to fall" [${H}::bonds_words 6 0 3] "6 bonds, 3 about to fall: will tremble"
+
 # the net: as many cells of each colour as the game has
 proc cells {shade} {
     set n 0; set on 0
@@ -110,4 +113,4 @@ testkit note [format "hud_time: %.0f µs when only the time changes" $us]
 testkit check "hud_time: 2 ms or less" {$us <= 2000}
 ${H}::hide
 testkit same "hud_hide: gone" [${H}::mols] {}
-testkit done -min 25
+testkit done -min 27
