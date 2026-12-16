@@ -121,3 +121,9 @@ proc ::virusassembler::from_display {keysym} {
 }
 
 package provide virusassembler 0.1.0
+
+# In VMD: Extensions › Visualization › Virus Assembler. (After the package is provided:
+# VMD requires it again when it makes the entry.)
+if {[info commands ::vmd_install_extension] ne "" && [info commands ::tk] ne ""} {
+    catch {::vmd_install_extension virusassembler ::virusassembler::cmd_gui "Visualization/Virus Assembler"}
+}

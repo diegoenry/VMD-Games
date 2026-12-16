@@ -127,7 +127,26 @@ SHA-256: a level changed is another level.
 
 ## `virusassembler gui`
 
-The window.
+The window: the level and the mode, the buttons, what was won on each shell, and a
+page about the shell chosen. Also under Extensions › Visualization › Virus
+Assembler.
+
+The keys work in it, and during a game in VMD's 3D window too:
+
+| Key | |
+|---|---|
+| ← → ↑ ↓ or A D W S | the cursor to the next place that way; held, on and on |
+| Q E | turn the piece; held, on and on |
+| Space or F | dock |
+| T | from the clock to calm |
+| Z, H | undo, hint (calm) |
+| P | pause, or go on |
+| R | start again: the same deal |
+| Esc | stop, and VMD as it was |
+
+VMD cannot give the space bar a command in its 3D window. F docks there, and so does
+Space once another key was pressed and this window is open: it has the keyboard from
+then on.
 
 ## `virusassembler clear`
 
