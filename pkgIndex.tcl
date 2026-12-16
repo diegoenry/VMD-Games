@@ -6,6 +6,7 @@ if {![package vsatisfies [package provide Tcl] 8.6-]} { return }
 
 package ifneeded virusassembler 0.1.0 [list source -encoding utf-8 [file join $dir virusassembler.tcl]]
 package ifneeded virusassembler::vec      0.1.0 [list source -encoding utf-8 [file join $dir lib vec.tcl]]
+package ifneeded virusassembler::level    0.1.0 [list source -encoding utf-8 [file join $dir lib level.tcl]]
 package ifneeded virusassembler::shell    0.1.0 [list source -encoding utf-8 [file join $dir lib shell.tcl]]
 
 # >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
