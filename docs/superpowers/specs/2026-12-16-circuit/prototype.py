@@ -92,11 +92,12 @@ def gaps(res):
 
 
 def axes(res):
-    """The centre and the principal axes: ex the longest, ez (up) the shortest."""
+    """The centre and the principal axes: ex the longest, ez (up) the shortest. An axis has no sign of its
+    own: each points to the side where the chain reaches further from the centre."""
     X = np.array([r["x"] for r in res])
     c = X.mean(0)
     _, V = np.linalg.eigh(np.cov((X - c).T))
-    ex, ez = V[:, 2], V[:, 0]
+    ex, ez = (v if (p := (X - c) @ v).max() >= -p.min() else -v for v in (V[:, 2], V[:, 0]))
     return c, ex, np.cross(ez, ex), ez
 
 
