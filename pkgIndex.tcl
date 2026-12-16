@@ -12,6 +12,7 @@ package ifneeded racetrack::fp::carts 0.1.0 [list source -encoding utf-8 [file j
 package ifneeded racetrack::fp::chain 0.1.0 [list source -encoding utf-8 [file join $dir lib fp chain.tcl]]
 package ifneeded racetrack::circuit  0.1.0 [list source -encoding utf-8 [file join $dir lib circuit.tcl]]
 package ifneeded racetrack::car      0.1.0 [list source -encoding utf-8 [file join $dir lib car.tcl]]
+package ifneeded racetrack::driver   0.1.0 [list source -encoding utf-8 [file join $dir lib driver.tcl]]
 package ifneeded racetrack::stage    0.1.0 [list source -encoding utf-8 [file join $dir lib stage.tcl]]
 package ifneeded racetrack::features 0.1.0 [list source -encoding utf-8 [file join $dir lib features.tcl]]
 package ifneeded racetrack::physics  0.1.0 [list source -encoding utf-8 [file join $dir lib physics.tcl]]
