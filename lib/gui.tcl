@@ -1,5 +1,5 @@
-# racetrack::gui — RaceTrack's window: build a stage, drive it with the
-# keys, and the run board. It acts through racetrack's commands; it listens
+# racetrack::gui — RaceTrack's window: build a circuit, race it with the
+# keys, and the board of what was won on it. It acts through racetrack's commands; it listens
 # to the drive (racetrack::drive::on) and follows its camera and car when
 # the console changes them. Never update (T-TK4).
 #
@@ -22,8 +22,9 @@ package require racetrack::drive 0.1
 
 namespace eval ::racetrack::gui {
     variable w .racetrack
-    # widgets: mol piece flex mutations color build drive reset stop camera car
-    # run last best speed used tb; values under v,<name>
+    # widgets: mol piece flex mutations color laps build drive reset stop camera
+    # car rival maps, the board's lap run bestlap best medal flat-out careful
+    # expert, tb; values under v,<name>
     variable S
     array set S {}
     variable Keys ""
@@ -41,10 +42,11 @@ namespace eval ::racetrack::gui {
     variable Token ""
     variable Busy 0
     # the build settings as the window last had them (kept when it closes)
-    variable Kept {flex Auto mutations "" color Structure}
+    variable Kept {flex Auto mutations "" color Structure laps Auto}
     variable FLEX {auto Auto bfactor B-factor plddt pLDDT trajectory Trajectory none None}
     variable COLORS {ss Structure flex Flexibility}
     variable CAMERAS {chase Chase cockpit Cockpit overview Overview}
+    variable RIVALS {auto Auto flat-out Flat-out careful Careful expert Expert best "My best race" off Nobody}
 }
 
 # The window, made when missing; returns its path.
@@ -73,8 +75,8 @@ proc ::racetrack::gui::Make {} {
     set S(tb) $tb
     vmdkit toolbar ring $tb -tip "Building the circuit"
     set main [vmdkit window part $w main]
-    StagePart $main.stage
-    DrivePart $main.drive
+    CircuitPart $main.stage
+    RacePart $main.drive
     BoardPart $main.board
     ttk::label $main.keys -text "↑ W throttle · ↓ S brake · ← → A D steer · Space boost\nP pause · C camera · M maps · R new race · Esc stop, here and in the 3D window during a race"
     grid $main.stage -row 0 -column 0 -sticky ew -padx 6 -pady {6 3}
@@ -94,6 +96,8 @@ proc ::racetrack::gui::Make {} {
     set Token [::racetrack::drive::on ::racetrack::gui::Heard]
     trace add variable ::racetrack::drive::Camera write ::racetrack::gui::CameraShown
     trace add variable ::racetrack::drive::CarName write ::racetrack::gui::CarShown
+    trace add variable ::racetrack::drive::Choice write ::racetrack::gui::RivalShown
+    trace add variable ::racetrack::hud::Maps write ::racetrack::gui::MapsShown
     vmdkit window fit $w
     FillPieces [vmdkit molpick get $S(mol)]
     Board [racetrack status]
@@ -129,6 +133,8 @@ proc ::racetrack::gui::Destroyed {top} {
     if {$Token ne ""} { catch {::racetrack::drive::off $Token}; set Token "" }
     trace remove variable ::racetrack::drive::Camera write ::racetrack::gui::CameraShown
     trace remove variable ::racetrack::drive::CarName write ::racetrack::gui::CarShown
+    trace remove variable ::racetrack::drive::Choice write ::racetrack::gui::RivalShown
+    trace remove variable ::racetrack::hud::Maps write ::racetrack::gui::MapsShown
     catch {vmdkit job stop -host RaceTrack}
     set Keys [::racetrack::keys::new]
     catch {Push}
@@ -147,9 +153,9 @@ proc ::racetrack::gui::Do {args} {
     return 1
 }
 
-# --- Stage --------------------------------------------------------------------------------------
+# --- the circuit --------------------------------------------------------------------------------
 
-proc ::racetrack::gui::StagePart {f} {
+proc ::racetrack::gui::CircuitPart {f} {
     variable S
     variable Kept
     variable FLEX
@@ -170,11 +176,16 @@ proc ::racetrack::gui::StagePart {f} {
     ttk::label $f.lmut -text Mutations
     set S(mutations) [ttk::entry $f.mut -width 24 -textvariable ::racetrack::gui::S(v,mutations)]
     vmdkit tip add $S(mutations) "Made to the chain before it is raced, like K48R A28V"
+    ttk::label $f.llaps -text Laps
+    set S(laps) [ttk::combobox $f.laps -state readonly -width 12 -values [list Auto 1 2 3 4 5 6 7 8 9] \
+        -textvariable ::racetrack::gui::S(v,laps)]
+    vmdkit tip add $S(laps) "Auto: 3, 2 or 1, for a race of about 3.5 km"
     set S(build) [ttk::button $f.build -text Build -command ::racetrack::gui::Build]
     grid $f.lmol $f.mol $f.lpiece $f.piece -sticky w -padx 3 -pady 2
     grid $f.lflex $f.flex $f.lcolor $f.color -sticky w -padx 3 -pady 2
-    grid $f.lmut $f.mut - $f.build -sticky w -padx 3 -pady 2
+    grid $f.lmut $f.mut $f.llaps $f.laps -sticky w -padx 3 -pady 2
     grid configure $f.mut -sticky ew
+    grid $f.build -row 3 -column 3 -sticky e -padx 3 -pady 2
 }
 
 proc ::racetrack::gui::FillPieces {mol} {
@@ -204,7 +215,7 @@ proc ::racetrack::gui::Build {} {
         return
     }
     set argv [list -mol $mol -piece $S(v,piece) -mutations $S(v,mutations) \
-        -flex [Key2 $FLEX $S(v,flex)] -color [Key2 $COLORS $S(v,color)]]
+        -flex [Key2 $FLEX $S(v,flex)] -color [Key2 $COLORS $S(v,color)] -laps [string tolower $S(v,laps)]]
     SetBusy 1
     vmdkit toolbar progress $S(tb) busy -text "Building…"
     Status "Building the circuit…"
@@ -248,7 +259,7 @@ proc ::racetrack::gui::SetBusy {on} {
     variable S
     variable Busy
     set Busy $on
-    foreach k {build mol piece flex color mutations} { Able $S($k) [expr {!$on}] }
+    foreach k {build mol piece flex color laps mutations} { Able $S($k) [expr {!$on}] }
     Buttons
 }
 
@@ -265,11 +276,12 @@ proc ::racetrack::gui::Able {widget on} {
     }
 }
 
-# --- Drive --------------------------------------------------------------------------------------
+# --- the race -----------------------------------------------------------------------------------
 
-proc ::racetrack::gui::DrivePart {f} {
+proc ::racetrack::gui::RacePart {f} {
     variable S
     variable CAMERAS
+    variable RIVALS
     ttk::labelframe $f -text Race -padding 6
     set S(drive) [ttk::button $f.drive -text "Race ▶" -command ::racetrack::gui::DriveOrPause]
     set S(reset) [ttk::button $f.reset -text "New race" -command {::racetrack::gui::Do reset}]
@@ -284,7 +296,39 @@ proc ::racetrack::gui::DrivePart {f} {
     set S(car) [ttk::combobox $f.car -state readonly -width 10 \
         -values [lmap c [::racetrack::fp::carts::names] {string totitle $c}] -textvariable ::racetrack::gui::S(v,car)]
     bind $S(car) <<ComboboxSelected>> {::racetrack::gui::Do car [string tolower $::racetrack::gui::S(v,car)]}
-    grid $f.drive $f.reset $f.stop $f.lcamera $f.camera $f.lcar $f.car -sticky w -padx 3
+    ttk::label $f.lrival -text Rival
+    set S(v,rival) ""
+    set S(rival) [ttk::combobox $f.rival -state readonly -width 12 -values [dict values $RIVALS] \
+        -textvariable ::racetrack::gui::S(v,rival)]
+    vmdkit tip add $S(rival) "Auto: the slowest driver you have not beaten on this circuit, then your own best race"
+    bind $S(rival) <<ComboboxSelected>> {::racetrack::gui::Rival}
+    set S(maps) [ttk::checkbutton $f.maps -text "Maps on the screen" -variable ::racetrack::gui::S(v,maps) \
+        -command {::racetrack::gui::Do map $::racetrack::gui::S(v,maps)}]
+    grid $f.drive $f.reset $f.stop $f.lcamera $f.camera $f.lcar $f.car -sticky w -padx 3 -pady 2
+    grid $f.lrival -row 1 -column 0 -sticky w -padx 3 -pady 2
+    grid $f.rival -row 1 -column 1 -columnspan 2 -sticky w -padx 3 -pady 2
+    grid $f.maps -row 1 -column 3 -columnspan 4 -sticky w -padx 3 -pady 2
+    RivalShown
+    MapsShown
+}
+
+# The rival chosen in the menu; one that cannot be raced yet leaves it as it was.
+proc ::racetrack::gui::Rival {} {
+    variable S
+    variable RIVALS
+    Do rival [Key2 $RIVALS $S(v,rival)]
+    RivalShown
+}
+
+proc ::racetrack::gui::RivalShown {args} {
+    variable S
+    variable RIVALS
+    if {[info exists S(rival)]} { set S(v,rival) [dict get $RIVALS $::racetrack::drive::Choice] }
+}
+
+proc ::racetrack::gui::MapsShown {args} {
+    variable S
+    if {[info exists S(maps)]} { set S(v,maps) $::racetrack::hud::Maps }
 }
 
 proc ::racetrack::gui::DriveOrPause {} {
@@ -320,46 +364,79 @@ proc ::racetrack::gui::CarShown {args} {
     if {[info exists S(car)]} { set S(v,car) [string totitle $::racetrack::drive::CarName] }
 }
 
-# --- the run board ------------------------------------------------------------------------------
+# --- the board ----------------------------------------------------------------------------------
 
 proc ::racetrack::gui::BoardPart {f} {
     variable S
-    ttk::labelframe $f -text "Run board" -padding 6
-    set c 0
-    foreach {k label} {lap Lap run "Race time" laptime "This lap" speed Speed where Where} {
-        ttk::label $f.l$k -text $label
-        set S(v,$k) "–"
-        set S($k) [ttk::label $f.$k -textvariable ::racetrack::gui::S(v,$k) -width 12 -font RtUIBold]
-        grid $f.l$k -row 0 -column $c -sticky w -padx 4
-        grid $f.$k -row 1 -column $c -sticky w -padx 4
-        incr c
+    ttk::labelframe $f -text Board -padding 6
+    set rows {
+        {lap Lap run "Race time" bestlap "Best lap" best "Best race" medal Medal}
+        {flat-out "Flat-out (bronze)" careful "Careful (silver)" expert "Expert (gold)"}
+    }
+    set r 0
+    foreach row $rows {
+        set c 0
+        foreach {k label} $row {
+            ttk::label $f.l$k -text $label
+            set S(v,$k) "–"
+            set S($k) [ttk::label $f.$k -textvariable ::racetrack::gui::S(v,$k) -width 10 -font RtUIBold]
+            grid $f.l$k -row $r -column $c -sticky w -padx 4
+            grid $f.$k -row [expr {$r + 1}] -column $c -sticky w -padx 4 -pady {0 4}
+            incr c
+        }
+        incr r 2
     }
 }
 
 proc ::racetrack::gui::Time {t} {
     if {$t eq ""} { return "–" }
-    format "%.2f s" $t
+    ::racetrack::hud::clock_words [expr {max(0.0, $t)}]
 }
 
-proc ::racetrack::gui::Board {st} {
+# The lap and the time; all the rest too, when it may have changed.
+proc ::racetrack::gui::Board {st {all 1}} {
     variable S
     if {![info exists S(run)]} return
     set S(v,lap) "[dict get $st lap] / [dict get $st laps]"
     set S(v,run) [Time [dict get $st time]]
-    set S(v,laptime) [Time [dict get $st lap_time]]
-    set S(v,speed) [format "%.0f km/h" [expr {3.6 * [dict get $st v]}]]
-    set S(v,where) [string trim "[dict get $st residue] [dict get $st element]"]
+    if {!$all} return
+    set built [expr {[dict get $st state] ne "idle"}]
+    set rec {best "" lap "" medal none rivals {}}
+    if {$built} { set rec [racetrack records] }
+    set S(v,best) [Time [dict get $rec best]]
+    set S(v,bestlap) [Time [dict get $rec lap]]
+    set S(v,medal) "–"
+    if {[dict get $rec medal] ne "none"} { set S(v,medal) [string totitle [dict get $rec medal]] }
+    foreach who $::racetrack::driver::RIVALS {
+        if {[dict exists $rec rivals $who]} {
+            set S(v,$who) [Time [dict get $rec rivals $who]]
+        } elseif {$built} {
+            set S(v,$who) "…"
+        } else {
+            set S(v,$who) "–"
+        }
+    }
 }
 
 # The drive's news: the board, the buttons, the status line.
 proc ::racetrack::gui::Heard {event st} {
     variable w
     if {![winfo exists $w]} return
-    Board $st
+    Board $st [expr {$event ne "tick"}]
     switch -- $event {
-        state { Buttons }
-        finish { Status [format "Finished in %.2f s." [dict get $st time]] }
-        reset { Status "At the lights." }
+        state {
+            Buttons
+            if {[dict get $st state] eq "lights"} {
+                set against ""
+                if {[dict get $st rival] ne ""} { set against " Against: [dict get $st rival]." }
+                Status "Laps: [dict get $st laps].$against Wait for the lights."
+            }
+        }
+        finish {
+            set won [dict get $st result medal]
+            if {$won eq "none"} { set won "no medal this time" } else { set won "a $won medal" }
+            Status "Finished in [Time [dict get $st time]]: $won."
+        }
     }
 }
 
@@ -419,8 +496,11 @@ proc ::racetrack::gui::KeyUp {keysym} {
     }
 }
 
+# A command key. While a circuit is being built, none.
 proc ::racetrack::gui::Act {what} {
     variable CAMERAS
+    variable Busy
+    if {$Busy} return
     switch -- $what {
         pause {
             switch -- [dict get [racetrack status] state] {

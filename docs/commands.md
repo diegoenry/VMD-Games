@@ -185,7 +185,36 @@ them; a script can too. Boost pulls without the throttle too.
 
 ## `racetrack gui`
 
-The window: build a circuit, race on it, and the board.
+The window, with three parts:
+
+- **Circuit**: the molecule, the chain, where the road is soft, its colours,
+  mutations, laps, and Build (in the background; the controls wait for it).
+- **Race**: Race or Pause, New race, Stop, the camera, the car, the rival and
+  the maps. The menus follow the console.
+- **Board**: the lap and the race's time; the best lap, the best race and the
+  medal won on this circuit; and the times to beat for each medal, `…` while a
+  rival's race is still being worked out.
+
+The keys:
+
+| Key | What it does |
+|---|---|
+| ↑ or W | throttle |
+| ↓ or S | brake |
+| ← → or A D | steer |
+| Space | boost, which pulls without the throttle |
+| P | pause, or go on |
+| C | the next camera |
+| M | the maps on or off |
+| R | a new race |
+| Esc | stop, and the display back as it was |
+
+They work in this window, except in the Mutations box, and during a race in
+VMD's 3D window too. There, VMD says when a key is pressed but never when it is
+let go, so the first key gives this window the keyboard (it opens when it is
+closed). Space is the exception: VMD cannot give it a command, so it boosts only
+once this window has the keyboard. When the race ends, the 3D window's keys have
+their own commands again.
 
 ## `racetrack clear`
 

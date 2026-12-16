@@ -32,7 +32,7 @@ if {$::invmd} {
 testkit same window_shown [racetrack gui] $w
 settle 250
 set missing {}
-foreach part {mol piece flex mutations color build drive reset stop camera car lap run laptime speed where} {
+foreach part {mol piece flex mutations color laps build drive reset stop camera car rival maps lap run bestlap best medal flat-out careful expert} {
     if {![info exists ::racetrack::gui::S($part)] || ![winfo exists [S $part]]} { lappend missing $part }
 }
 testkit same window_parts $missing ""
@@ -125,6 +125,16 @@ testkit same window_follows_console [set ::racetrack::gui::S(v,camera)] Cockpit
 racetrack car nova
 settle
 testkit same window_follows_console_car [set ::racetrack::gui::S(v,car)] Nova
+racetrack rival off
+racetrack map off
+settle
+testkit same window_rival_follows [list [set ::racetrack::gui::S(v,rival)] [set ::racetrack::gui::S(v,maps)]] {Nobody 0}
+set ::racetrack::gui::S(v,rival) Auto
+event generate [S rival] <<ComboboxSelected>>
+[S maps] invoke
+settle
+testkit same "window_rival_follows: and the menus act" [list [racetrack rival] [racetrack map]] {auto on}
+testkit same window_laps [[S laps] cget -values] {Auto 1 2 3 4 5 6 7 8 9}
 set ::racetrack::gui::S(v,camera) Chase
 event generate [S camera] <<ComboboxSelected>>
 settle
@@ -137,7 +147,7 @@ if {!$::invmd} {
     destroy $w
     settle
     testkit same window_destroyed [winfo exists $w] 0
-    testkit done -min 18
+    testkit done -min 21
     return
 }
 
@@ -154,11 +164,19 @@ for {set k 0} {$k < 100 && [vmdkit job running -host RaceTrack] ne ""} {incr k} 
 set said [vmdkit window status $w]
 if {[string match "Circuit built*" $said]} { set said built }
 testkit same "window_build: the status line" $said built
+# the rivals are being worked out
+testkit same "window_rivals_wait: not there yet" [list [S v,flat-out] [S v,careful] [S v,expert] [S v,best] [S v,medal]] {… … … – –}
+for {set k 0} {$k < 200 && [llength [vmdkit job running -host $::racetrack::drive::RIVALS_HOST]]} {incr k} { settle 50 }
+settle
+set want [lmap who {flat-out careful expert} { ::racetrack::hud::clock_words [dict get [racetrack records] rivals $who] }]
+testkit same "window_rivals_wait: then their times" [list [S v,flat-out] [S v,careful] [S v,expert]] $want
 testkit same window_build [list [dict get [racetrack status] state] [[S build] instate disabled] [[S drive] instate disabled]] {ready 0 0}
 set views [vmdkit vmd views [list $ubq]]
 
 [S drive] invoke
 settle
+set who [dict get [racetrack status] rival]
+testkit same "window_status: the race, said" [vmdkit window status $w] "Laps: 3. Against: $who. Wait for the lights."
 testkit same "window_drive_buttons: racing" [list [dict get [racetrack status] state] [[S drive] cget -text]] [list lights "Pause ❚❚"]
 [S drive] invoke
 settle
@@ -216,8 +234,37 @@ settle 40
 for {set k 0} {$k < 60} {incr k} { ::racetrack::drive::step 0.05 }
 settle
 set st [racetrack status]
-testkit same "window_board: the lap and the time" [list [S v,lap] [S v,run]] [list "1 / 3" [format "%.2f s" [dict get $st time]]]
+testkit same "window_board: the lap and the time" [list [S v,lap] [S v,run]] [list "1 / 3" [::racetrack::hud::clock_words [dict get $st time]]]
 testkit check "window_board: the key drives" {[dict get $st v] > 5}
+
+# to the line, a little before the flat-out driver
+set t [expr {([dict get [racetrack records] rivals flat-out] + [dict get [racetrack records] rivals careful]) / 2}]
+set ::racetrack::drive::Car [dict replace $::racetrack::drive::Car marks [list [expr {$t * 0.4}] [expr {$t * 0.7}]] lap 2 clock [expr {int(60 * $t) - 12}]]
+::racetrack::drive::set_car [expr {3 * [dict get $st length] - 6}] 30
+for {set k 0} {$k < 30} {incr k} { ::racetrack::drive::step 0.016 }
+key up Up
+settle 80
+set rec [racetrack records]
+testkit same "window_board: the race won" [list [S v,best] [S v,bestlap] [S v,medal]] \
+    [list [::racetrack::hud::clock_words [dict get $rec best]] [::racetrack::hud::clock_words [dict get $rec lap]] Bronze]
+testkit check "window_board: said" {[string match "*bronze*" [vmdkit window status $w]]}
+racetrack records clear
+settle
+testkit same "window_board: the records cleared" [list [S v,best] [S v,bestlap] [S v,medal]] {– – –}
+
+# nothing but driving while a circuit is being built
+racetrack stop
+racetrack drive
+set ::racetrack::gui::S(v,laps) 2
+[S build] invoke
+set during {}
+foreach k {r Escape p c m} { key down $k; key up $k; lappend during [dict get [racetrack status] state] }
+testkit same window_busy_keys [list $during [racetrack camera] [racetrack map] [[S drive] instate disabled]] {{lights lights lights lights lights} chase on 1}
+for {set k 0} {$k < 100 && [vmdkit job running -host RaceTrack] ne ""} {incr k} { settle 100 }
+settle
+testkit same "window_laps: as chosen" [dict get [racetrack status] laps] 2
+racetrack drive
+for {set k 0} {$k < 60} {incr k} { ::racetrack::drive::step 0.06 }
 
 # the HUD in front of everything, in a picture of the screen: black is drawn
 # nowhere else (the road is grey, the sky blue), so the panels' own black must
@@ -267,4 +314,4 @@ testkit same "window_close_mid_drive: VMD's keys given back" [list [expr {[lleng
 testkit same window_close_mid_drive_no_bgerror $::bgerrors {}
 racetrack clear
 mol delete $ubq
-testkit done -min 38
+testkit done -min 49
