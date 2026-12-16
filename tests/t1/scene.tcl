@@ -95,7 +95,7 @@ testkit same "scene_piece: where it does not, as it was cut" $far 0
 set R [${W}::turned $::virusassembler::vec::SAME $l $site]
 ${S}::piece $g $site $spin
 ${S}::look_from $R [${W}::pivot $l $site]
-${S}::follow -out 60 -axis [lindex [dict get $l normal] $site]
+${S}::follow -out 60
 # where a point of a molecule is on the screen, by its matrices
 proc seen {m p} { foreach M [lindex [dict values [vmdkit vmd views $m]] 0] { set p [coordtrans $M $p] }; return $p }
 set c [lindex $sites 0]; set p [lindex [::virusassembler::level::points $l $c] 10]
@@ -106,7 +106,7 @@ testkit near "scene_follow: the piece held 60 Å off along the site's axis" [${V
 testkit check "scene_follow: to the right, as the eye has it" {[lindex $d 0] > 0 && abs([lindex $d 1]) < 1e-3}
 # the mouse turns everything: the rest goes with the shell
 rotate y by 25
-${S}::follow -out 60 -axis [lindex [dict get $l normal] $site]
+${S}::follow -out 60
 set d2 [${V}::sub [seen $m $p] [seen [${S}::mol_of shell] $p]]
 testkit near "scene_follow: after the mouse too" [${V}::len $d2] [${V}::len $d] 1e-4
 testkit check "scene_follow: turned with it" {[${V}::dist $d $d2] > 0.2 * [${V}::len $d]}
@@ -142,7 +142,8 @@ testkit same "scene_hide: and back" [lmap w {shell weak piece frame} {molinfo [$
 # theirs
 testkit same "scene_theirs_hidden: not drawn while the game is" [lmap x [list $mine $hidden] {molinfo $x get drawn}] {0 0}
 set late [mol new atoms 3]; animate dup $late
-settle
+# (VMD says so when it gets to it)
+for {set i 0} {$i < 50 && [molinfo $late get drawn]} {incr i} { settle }
 testkit same "scene_theirs_hidden: nor one loaded meanwhile" [molinfo $late get drawn] 0
 ${S}::shut
 testkit same "scene_theirs_hidden: shown or not again as they were" [lmap x [list $mine $hidden $late] {molinfo $x get drawn}] {1 0 1}

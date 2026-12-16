@@ -236,7 +236,7 @@ proc ::virusassembler::hud::Places {} {
 }
 
 # Everything as a game, its cursor and the time have it. -state playing, paused,
-# closed or lost; -best the best score in this mode, or ""; -new what was bettered.
+# settling (the last piece on its way), closed or lost; -best the best score in this mode, or ""; -new what was bettered.
 proc ::virusassembler::hud::refresh {g site spin now args} {
     variable Level
     variable L
@@ -282,7 +282,7 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     if {![dict exists $Seen spot] || [dict get $Seen spot] ne $sign} {
         dict set Seen spot $sign
         set items {}
-        if {!$over && $state ne "paused"} {
+        if {$state eq "playing"} {
             set here [::virusassembler::game::here $g $site $spin]
             set sites [dict get $here sites]
             if {![dict get $here fits]} { set sites [list $site] }
@@ -324,6 +324,7 @@ proc ::virusassembler::hud::Said {g site spin o} {
     variable L
     variable Now
     variable Message
+    variable LETTER
     lassign $L hw hh k
     set mode [dict get $g mode]
     set state [dict get $o -state]
@@ -391,6 +392,7 @@ proc ::virusassembler::hud::Said {g site spin o} {
         set low [expr {-$hh + 0.06 * $k}]
         if {$state in {playing paused}} { set low [expr {-$hh + 0.36 * $k}] }
         set half [expr {min(0.94 * $hw, 0.95 * $k)}]
+        if {$state eq "playing"} { set half [expr {min($half, (0.06 + 0.6 * $LETTER * 1.2 * [string length [lindex $rows 1]]) * $k)}] }
         set y [expr {$low + $tall * $k}]
         lappend boxes {color black} {*}[Box [expr {-$half}] $low $half $y 0]
         foreach {shade text size} $rows {

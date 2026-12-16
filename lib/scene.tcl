@@ -4,7 +4,8 @@
 #
 #   shell   the α carbons of every capsomer to be built, a hidden surface for each,
 #           shown when it is docked; what is built already, one surface
-#   weak    the same again, for what trembles or falls: moved as one, by its view
+#   weak    the same again in yellow, for what trembles or falls: moved as one, by
+#           its view
 #   piece   four places for the capsomers in hand
 #   frame   the outlines of the empty sites, and the cursor's
 #   loose   the protein waiting: rings of beads, behind the shell and round it
@@ -32,6 +33,7 @@ namespace eval ::virusassembler::scene {
     variable SIX 18
     variable FIVE_LIGHT 19
     variable SIX_LIGHT 20
+    variable YELLOW 4
     variable SLOTS 4
     variable SHIFT {-0.25 -0.08 0.0}               ;# the shell a little left and low: the piece hangs right
     variable FILL 1.0                              ;# the shell's radius on the screen, VMD's units,
@@ -43,6 +45,7 @@ namespace eval ::virusassembler::scene {
     variable Place {}           ;# capsomer → its representation's number
     variable Slots {}           ;# the capsomers drawn in the piece's places
     variable Carried ""         ;# the piece's move, "" when it is at its place
+    variable Axis {0.0 0.0 1.0} ;# the axis it hangs off along
     variable Beads -1
     variable Theirs [dict create] ;# the user's molecules: drawn or not
     variable Views {}
@@ -118,6 +121,7 @@ proc ::virusassembler::scene::open_level {level {progress ""}} {
     variable SIX
     variable FIVE_LIGHT
     variable SIX_LIGHT
+    variable YELLOW
     variable SLOTS
     shut
     set Top [molinfo top]
@@ -154,7 +158,9 @@ proc ::virusassembler::scene::open_level {level {progress ""}} {
             Coordinates $m all [lrange $xyz 0 [expr {$atoms - 1}]]
             set i 0
             foreach c $open span [lrange $spans 0 [expr {[llength $open] - 1}]] {
-                Surface $m $SURFACE [lindex [list $SIX $FIVE] [expr {[lindex $ring $c] == 5}]] "index [lindex $span 0] to [lindex $span 1]"
+                set color [lindex [list $SIX $FIVE] [expr {[lindex $ring $c] == 5}]]
+                if {$what eq "weak"} { set color $YELLOW }
+                Surface $m $SURFACE $color "index [lindex $span 0] to [lindex $span 1]"
                 mol showrep $m $i 0
                 dict set Place $c $i
                 incr i
@@ -280,11 +286,13 @@ proc ::virusassembler::scene::piece {g site spin} {
     variable Points
     variable Slots
     variable Carried
+    variable Axis
     variable SLOTS
     variable FIVE_LIGHT
     variable SIX_LIGHT
     set m [mol_of piece]
     set here [::virusassembler::game::here $g $site $spin]
+    set Axis [lindex [dict get $Level normal] $site]
     if {[dict get $here fits]} {
         set from [dict get $here sites]
         set Carried ""
@@ -411,6 +419,12 @@ proc ::virusassembler::scene::seen {} {
         [lmap row [lrange $c 0 2] {expr {-[lindex $row 3]}}] [lindex $s 0 0] [lmap row [lrange $g 0 2] {lindex $row 3}]
 }
 
+# The shell turned about the screen's upright, by so many radians.
+proc ::virusassembler::scene::spin {angle} {
+    lassign [seen] R pivot scale shift
+    look_from [::virusassembler::vec::compose [::virusassembler::vec::turning {0.0 1.0 0.0} $angle] $R] $pivot $scale $shift
+}
+
 # Everything else seen with the shell: the piece held -out Å off its place; what
 # trembles turned by -shake radians, what falls -fly of its way out; the loose
 # protein turned by -drift radians.
@@ -418,14 +432,15 @@ proc ::virusassembler::scene::follow {args} {
     variable Level
     variable Carried
     variable Slots
-    set o [dict merge {-out 0.0 -shake 0.0 -fly 0.0 -drift 0.0 -axis {0.0 0.0 1.0}} $args]
+    variable Axis
+    set o [dict merge {-out 0.0 -shake 0.0 -fly 0.0 -drift 0.0} $args]
     lassign [seen] R pivot scale shift
     set views [dict create [mol_of frame] [::virusassembler::view::matrices $R $pivot $scale $shift]]
     set T [::virusassembler::vec::compose $R [::virusassembler::vec::turning {0.0 0.6 0.8} [dict get $o -shake]]]
     dict set views [mol_of weak] [::virusassembler::view::matrices $T $pivot [expr {$scale * (1 + [dict get $o -fly])}] $shift]
     dict set views [mol_of loose] [::virusassembler::view::matrices [::virusassembler::vec::turning {0.0 0.0 1.0} [dict get $o -drift]] {0.0 0.0 0.0} $scale $shift]
     if {[llength $Slots]} {
-        set off [::virusassembler::vec::mul [dict get $o -axis] [dict get $o -out]]
+        set off [::virusassembler::vec::mul $Axis [dict get $o -out]]
         if {$Carried eq ""} {
             set M $::virusassembler::vec::SAME
         } else {

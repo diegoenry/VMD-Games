@@ -1,0 +1,203 @@
+# T1 · playing in VMD (lib/play.tcl), stepped by hand: whole levels through the
+# commands, losing, switching, pausing; keys while things move; and VMD as it was,
+# however a game ends.
+
+source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
+set ::env(VMDKIT_HOME) [file join $::plugintest::out "home-play-[pid]-[clock clicks]"]
+source [file join $::plugintest::root tests fixture.tcl]
+package require virusassembler
+package require vmdkit::json
+testkit begin play
+set A ::virusassembler::play
+set S ::virusassembler::scene
+set ${A}::Timer 0
+set ::virusassembler::hotkeys::Able 1
+set ::bgerrors {}
+interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
+set ::logged {}
+vmdkit logto [list lappend ::logged]
+proc st {key} { dict get [virusassembler status] $key }
+proc steps {n {dt 0.05}} { for {set i 0} {$i < $n} {incr i} { ::virusassembler::play::step $dt } }
+proc settle {{ms 60}} { after $ms {set ::settled 1}; vwait ::settled }
+proc game {} { set ::virusassembler::play::G }
+proc best {} { ::virusassembler::players::choose [game] best }
+proc put {} { lassign [best] s k; virusassembler site $s; virusassembler turn [expr {$k - [st spin]}]; virusassembler dock }
+proc shown {what} { set m [::virusassembler::scene::mol_of $what]; set i 0; set out {}; foreach c [dict get [game] level open] { if {[mol showrep $m $i]} { lappend out $c }; incr i }; return $out }
+proc alike {} {
+    set g [game]
+    set trembling [lsort -integer [concat {*}[lmap id [dict keys [dict get $g weak]] {dict get $g pieces $id}]]]
+    set steady [lsort -integer [lmap c [dict keys [dict get $g shell]] { if {$c in $trembling || $c ni [dict get $g level open]} continue; set c }]]
+    expr {[shown shell] eq $steady && [shown weak] eq $trembling}
+}
+
+# the user's own: a molecule turned their way, a display, colours and a key of their own
+set mine [mol new atoms 6]; animate dup $mine
+set a [atomselect $mine all]; $a set {x y z} {{0 0 0} {5 0 0} {0 5 0} {0 0 5} {9 9 9} {1 2 3}}; $a delete
+display resetview
+rotate y by 40; scale by 1.7
+color change rgb 17 0.11 0.22 0.33; color change rgb 31 0.4 0.5 0.6
+color Display Background tan; display depthcue on; display cuemode Exp2; display projection Orthographic; display nearclip set 0.4; display farclip set 7; axes location LowerRight
+user add key w {puts "a key of the user's own"}
+proc theirs {} {
+    set out [list [molinfo list] [molinfo top] [vmdkit vmd views [molinfo list]] [lmap m [molinfo list] {molinfo $m get drawn}] [axes location] [user list keys]]
+    foreach i {Background BackgroundTop BackgroundBot} { lappend out [colorinfo category Display $i] }
+    for {set i 0} {$i < 33} {incr i} { lappend out [colorinfo rgb $i] }
+    foreach k {projection nearclip farclip depthcue cuemode cuestart cueend cuedensity backgroundgradient height distance} { lappend out [display get $k] }
+    if {![catch {display get backgroundmode} mode]} { lappend out $mode }
+    return $out
+}
+set want [theirs]
+
+# --- nothing played
+testkit same "play: nothing at first" [list [st state] [st level]] {{} {}}
+testkit err "play: no piece to dock" { virusassembler dock } "*no game*" {VIRUSASSEMBLER STATE*}
+
+# --- whole levels, through the commands
+foreach {level mode} {1 calm 2 clock 3 calm 4 clock} {
+    virusassembler play $level -mode $mode
+    set n 0; set wrong 0
+    while {[st state] eq "playing" && $n < 200} {
+        put; steps 20
+        incr n
+        if {![alike]} { incr wrong }
+    }
+    testkit same "play_whole: level $level, $mode, in $n pieces: closed, the scene as the game all along" [list [st state] [st left] $wrong] {closed 0 0}
+    testkit check "play_whole: level $level: a medal, and the record kept" {[st medal] in {gold silver bronze} && [dict get [::virusassembler::records::fetch [dict get [game] level sha]] $mode best] ne ""}
+    virusassembler stop
+    testkit same "play_whole: level $level: VMD as it was" [theirs] $want
+}
+testkit same "play_whole: no background error, nothing logged" [list $::bgerrors $::logged] {{} {}}
+
+# --- lost
+virusassembler play 3 -mode clock
+steps 10
+testkit check "play_lost: the time runs" {abs([st time] - 0.5) < 1e-6}
+steps 100 1.0
+testkit same "play_lost: too much loose protein" [list [st state] [expr {[st loose] > 20}]] {lost 1}
+testkit err "play_lost: nothing more to dock" { virusassembler dock } "*over*" {VIRUSASSEMBLER STATE*}
+virusassembler restart
+testkit same "play_lost: the same deal again" [list [st state] [st left] [st mode]] {playing 42 clock}
+
+# --- the switch
+put; steps 20; put; steps 20
+set before [list [st left] [st pieces]]
+virusassembler calm
+testkit same "play_switch: calm, the shell as it was" [list [st mode] [list [st left] [st pieces]]] [list calm $before]
+steps 200 1.0
+testkit same "play_switch: no hurry any more" [st state] playing
+put; steps 20
+virusassembler undo
+testkit same "play_switch: undone to the switch" [list [st left] [alike]] [list [lindex $before 0] 1]
+testkit err "play_switch: and no further" { virusassembler undo } "*nothing*" {VIRUSASSEMBLER STATE*}
+virusassembler hint
+testkit same "play_hint: the cursor goes there" [list [st fits] [st hints]] {1 1}
+virusassembler stop
+
+# --- the clock is the clock on the wall, however long a step takes
+set ${A}::Timer 1
+virusassembler play 3 -mode clock
+set t0 [clock milliseconds]; set t1 [st time]
+trace add execution ::virusassembler::game::tick enter {apply {{args} { after 30 }}}
+settle 1500
+trace remove execution ::virusassembler::game::tick enter {apply {{args} { after 30 }}}
+set wall [expr {([clock milliseconds] - $t0) / 1000.0}]
+testkit near "play_clock: as long as it takes" [expr {[st time] - $t1}] $wall 0.12
+virusassembler stop
+set ${A}::Timer 0
+
+# --- paused
+virusassembler play 2 -mode clock
+steps 5
+virusassembler pause
+set t [st time]
+steps 50
+testkit same "play_pause: the clock stands, the shell is hidden" [list [st time] [molinfo [${S}::mol_of shell] get drawn]] [list $t 0]
+testkit err "play_pause: no docking meanwhile" { virusassembler dock } "*paused*" {VIRUSASSEMBLER STATE*}
+virusassembler resume
+steps 2
+testkit same "play_pause: on it goes" [list [expr {[st time] > $t}] [molinfo [${S}::mol_of shell] get drawn]] {1 1}
+virusassembler stop
+
+# --- keys while something moves
+virusassembler play 3 -mode calm
+lassign [best] s k; virusassembler site $s; virusassembler turn [expr {$k - [st spin]}]
+${A}::press space
+# (the next piece, over a place where it fits)
+lassign [best] s k; virusassembler site $s; virusassembler turn [expr {$k - [st spin]}]
+set could [st fits]
+${A}::press space; ${A}::press f
+testkit same "play_busy: docked once, however often it is pressed during the slide" [list $could [st pieces]] {1 1}
+${A}::press Left; ${A}::press e
+testkit check "play_busy: the cursor may move meanwhile" {[st site] in [::virusassembler::game::stands [game]]}
+steps 20
+testkit same "play_busy: then the scene is as the game" [alike] 1
+for {set i 0} {$i < 4} {incr i} { lassign [::virusassembler::players::choose [game] anywhere] s k; virusassembler site $s; virusassembler turn [expr {$k - [st spin]}]; virusassembler dock }
+testkit same "play_busy: a script need not wait" [list [st pieces] [alike]] {5 0}
+steps 60
+testkit same "play_busy: and it comes out right" [alike] 1
+foreach {what script} {undo {virusassembler undo} again {virusassembler restart} site {virusassembler site [lindex [::virusassembler::game::stands [game]] 0]}} {
+    lassign [::virusassembler::players::choose [game] anywhere] s k; virusassembler site $s; virusassembler turn [expr {$k - [st spin]}]; virusassembler dock
+    steps 2
+    eval $script
+    steps 60
+    testkit same "play_busy: $what in the middle of a docking" [alike] 1
+}
+# the eye
+${A}::press Right
+steps 10
+set site [st site]
+lassign [${S}::seen] R
+testkit check "play_eye: the site seen from the side" {abs([lindex [::virusassembler::vec::moved $R [lindex [dict get [game] level normal] $site]] 2] - 0.5) < 0.01}
+rotate y by 50
+steps 10
+lassign [${S}::seen] R2
+testkit check "play_eye: the mouse may turn it" {[lindex [::virusassembler::vec::turn_of [::virusassembler::vec::compose $R2 [::virusassembler::vec::back $R]]] 1] > 0.5}
+${A}::press Left; steps 10
+lassign [${S}::seen] R
+testkit check "play_eye: and a key brings it back" {abs([lindex [::virusassembler::vec::moved $R [lindex [dict get [game] level normal] [st site]]] 2] - 0.5) < 0.01}
+virusassembler stop
+
+# --- however it ends
+foreach how {stop clear level tick start shell weak piece frame loose hud hudlive all escape} {
+    set ::logged {}
+    virusassembler play 2 -mode clock
+    steps 3; put; steps 2
+    testkit check "play_put_back_$how: (the game has VMD)" {[theirs] ne $want}
+    switch -- $how {
+        stop { virusassembler stop }
+        clear { virusassembler clear }
+        level { virusassembler play 1; virusassembler stop }
+        escape { ${A}::press Escape }
+        tick {
+            rename ::virusassembler::game::tick ::virusassembler::game::tick_kept
+            proc ::virusassembler::game::tick {args} { error "a fault on purpose" }
+            ${A}::Beat
+            rename ::virusassembler::game::tick {}
+            rename ::virusassembler::game::tick_kept ::virusassembler::game::tick
+        }
+        start {
+            virusassembler stop
+            rename ::virusassembler::hud::show ::virusassembler::hud::show_kept
+            proc ::virusassembler::hud::show {args} { error "a fault on purpose" }
+            testkit err "play_put_back_start: said" { virusassembler play 3 } "*a fault on purpose*"
+            rename ::virusassembler::hud::show {}
+            rename ::virusassembler::hud::show_kept ::virusassembler::hud::show
+        }
+        all { foreach m [molinfo list] { if {$m != $mine} { mol delete $m } }; ${A}::Beat }
+        default { mol delete [${S}::mol_of $how]; ${A}::Beat }
+    }
+    settle
+    testkit same "play_put_back_$how" [list [st state] [theirs]] [list {} $want]
+}
+testkit same "play_put_back: no background error" $::bgerrors {}
+
+# events
+set ::heard {}
+set token [${A}::on [list apply {{event} { lappend ::heard $event }}]]
+virusassembler play 1 -mode calm; put; steps 20; virusassembler stop
+${A}::off $token
+testkit same "play_on: heard" [lsort -unique $::heard] {game state}
+virusassembler clear
+mol delete $mine
+vmdkit logto ""
+testkit done -min 70
