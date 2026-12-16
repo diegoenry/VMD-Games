@@ -136,6 +136,98 @@ testkit check "drive_sway_ticks: a tick moves the swaying triangles" {$moved > [
 testkit same "drive_sway_ticks: the road untouched" [graphics $r list] $road_before
 racetrack stop
 
+# the ball on the protein: on the residue under the car, the last one on the start straight
+racetrack build -mol $ubq -flex none
+start
+set c [dict get [racetrack::circuit_built] circuit]
+proc ball {} {
+    foreach i [graphics [::racetrack::road::mol_of marker] list] {
+        set x [graphics [::racetrack::road::mol_of marker] info $i]
+        if {[lindex $x 0] eq "sphere"} { return [lindex $x 1] }
+    }
+}
+proc carbon {m r} {
+    set s [atomselect $m "index [dict get [lindex [dict get [racetrack::circuit_built] residues] $r] index]"]
+    set at [lindex [$s get {x y z}] 0]
+    $s delete
+    return $at
+}
+testkit near "marker_follows: the first residue before any" [::racetrack::fp::vec::dist [ball] [carbon $ubq 0]] 0 0.01
+foreach r {20 47} {
+    ::racetrack::drive::set_car [expr {[lsearch -integer [dict get $c res] $r] + 2}] 5
+    steps 1
+    testkit near "marker_follows: residue $r" [::racetrack::fp::vec::dist [ball] [carbon $ubq $r]] 0 0.01
+}
+racetrack stop
+
+# --- everything put back, however a race ends
+# The user's own display, with a background, a haze and a colour of their own.
+color change rgb 31 0.11 0.22 0.33
+color Display Background tan
+color Display BackgroundTop pink
+display backgroundgradient on
+display depthcue off
+display cuemode Exp2
+display cuedensity 0.21
+axes location LowerRight
+proc theirs {} {
+    set out [list [vmdkit vmd views [list $::ubq $::other]] [display_now] [molinfo top] [molinfo list] [axes location]]
+    foreach i {Background BackgroundTop BackgroundBot} { lappend out [colorinfo category Display $i] }
+    for {set i 0} {$i < 33} {incr i} { lappend out [colorinfo rgb $i] }
+    foreach k {backgroundgradient depthcue cuemode cuestart cueend cuedensity} { lappend out [display get $k] }
+    if {![catch {display get backgroundmode} mode]} { lappend out $mode }
+    return $out
+}
+racetrack build -mol $ubq
+racetrack clear
+set want [theirs]
+foreach how {stop clear build window tick delete} {
+    racetrack build -mol $ubq
+    start
+    testkit check "drive_put_back_$how: the race has a sky of its own" {[theirs] ne $want}
+    switch -- $how {
+        stop { racetrack stop }
+        clear { racetrack clear }
+        build { racetrack build -mol $ubq -mutations I23K }
+        window { racetrack camera overview }
+        tick {
+            rename ::racetrack::car::advance ::racetrack::car::advance_kept
+            proc ::racetrack::car::advance {args} { error "a fault on purpose" }
+            set ::racetrack::drive::Last [expr {[clock milliseconds] - 50}]
+            ::racetrack::drive::Beat
+            rename ::racetrack::car::advance {}
+            rename ::racetrack::car::advance_kept ::racetrack::car::advance
+            testkit same "drive_put_back_tick: the race is over" [st state] ready
+        }
+        delete {
+            set extra [mol new [file join $data 1UBQ.pdb] waitfor all]
+            mol top $ubq
+            racetrack build -mol $extra
+            start
+            mol delete $extra
+            after 200 {set ::waited 1}; vwait ::waited
+        }
+    }
+    set now [theirs]
+    racetrack clear
+    racetrack camera chase
+    # (RaceTrack's own molecules are in the list until it is cleared)
+    testkit same "drive_put_back_$how: everything as it was" [lreplace $now 3 3] [lreplace $want 3 3]
+    testkit same "drive_put_back_$how: no molecule left" [molinfo list] [lindex $want 3]
+}
+# in the overview camera the sky is the user's too
+racetrack build -mol $ubq
+racetrack camera overview
+set want [lreplace [theirs] 3 3]
+start
+testkit same "drive_overview: nothing of the display changed" [lreplace [theirs] 3 3] $want
+racetrack camera chase
+testkit check "drive_overview: the race's sky with the chase camera" {[lreplace [theirs] 3 3] ne $want}
+racetrack camera overview
+testkit same "drive_overview: and the user's again" [lreplace [theirs] 3 3] $want
+racetrack camera chase
+racetrack stop
+
 # the source deleted mid-race
 set views [vmdkit vmd views [list $other]]
 start
@@ -176,4 +268,4 @@ if {[file exists [file join $fp pkgIndex.tcl]]} {
 }
 mol delete $other
 testkit same "drive: no background error" $::bgerrors {}
-testkit done -min 44
+testkit done -min 69

@@ -17,6 +17,7 @@ package require racetrack::car 0.1
 package require racetrack::driver 0.1
 package require racetrack::race 0.1
 package require racetrack::road 0.1
+package require racetrack::sky 0.1
 
 namespace eval ::racetrack::drive {
     variable HOST RaceTrack
@@ -32,6 +33,7 @@ namespace eval ::racetrack::drive {
     variable CHASE_UP 2.8
     variable CHASE_AHEAD 6.0
     variable CHASE_TIME 0.15     ;# s: the chase camera's lag
+    variable CHASE_JUMP 15.0     ;# m: farther behind than this, the car was put back: no lag
     variable EYE_UP 1.15         ;# m: the driver's eye above the road
     variable EYE_AHEAD 10.0
 
@@ -46,6 +48,7 @@ namespace eval ::racetrack::drive {
     variable Clock 0.0           ;# s driven, for the sway
     variable Now {}              ;# the sway this tick: metre → m (the soft road near the car)
     variable Places {}           ;# each segment's name: helix 1, strand 2, loop …
+    variable Residue 0           ;# the last residue driven over
     variable Saved ""
     variable Chase ""
     variable After ""
@@ -94,9 +97,11 @@ proc ::racetrack::drive::NewCar {} {
     variable Car
     variable Chase
     variable Now
+    variable Residue
     set Car [::racetrack::car::new [dict get $Built laps]]
     set Chase ""
     set Now {}
+    set Residue 0
 }
 
 # VMD's molecules changed: the source or the road gone ends the race and
@@ -292,6 +297,7 @@ proc ::racetrack::drive::DriveDisplay {} {
     display projection Perspective
     display nearclip set $NEARCLIP
     display farclip set $FARCLIP
+    ::racetrack::sky::on
 }
 
 # The views, projection and clips as they were before the race. A molecule
@@ -310,6 +316,7 @@ proc ::racetrack::drive::SavedDisplay {} {
         if {![dict exists $views $m] && $like ne ""} { dict set views $m $like }
     }
     vmdkit vmd set_views $views
+    ::racetrack::sky::put_back
     display projection [dict get $Saved projection]
     display nearclip set [dict get $Saved nearclip]
     display farclip set [dict get $Saved farclip]
@@ -356,45 +363,62 @@ proc ::racetrack::drive::Look {eye target up} {
     dict create eye $eye right $right up $u back $back
 }
 
-# The camera and the car where the car is.
+# Where a camera is for a car on circuit c: {eye target up}, m, in the
+# circuit's space. The chase camera keeps 7 m behind along the road, round loops
+# too, and follows with a little lag what it was dt s ago (was); the cockpit's
+# is the driver's eye.
+proc ::racetrack::drive::pose {mode c car {was ""} {dt 0}} {
+    variable CHASE_BACK
+    variable CHASE_UP
+    variable CHASE_AHEAD
+    variable CHASE_TIME
+    variable CHASE_JUMP
+    variable EYE_UP
+    variable EYE_AHEAD
+    set spot [::racetrack::car::spot $car $c]
+    set s [dict get $spot s]; set phi [dict get $spot phi]
+    set d [dict get $spot d]; set z [dict get $spot z]
+    if {[dict get $car down] > 0} { set z 0.0 }
+    lassign [::racetrack::circuit::frame_at $c $s $phi] pos fw up left
+    if {$mode eq "cockpit"} {
+        set eye [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::addscaled $pos $left $d] $up [expr {$z + $EYE_UP}]]
+        return [dict create eye $eye target [::racetrack::fp::vec::addscaled $eye $fw $EYE_AHEAD] up $up]
+    }
+    foreach {what m h} [list eye [expr {-$CHASE_BACK}] $CHASE_UP target $CHASE_AHEAD 0.0] {
+        lassign [::racetrack::circuit::ahead $c $s $phi $m] ws wphi
+        lassign [::racetrack::circuit::frame_at $c $ws $wphi] p - u l
+        set $what [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::addscaled $p $l $d] $u [expr {$h + $z}]]
+    }
+    if {$was ne "" && $dt > 0 && [::racetrack::fp::vec::dist $eye [dict get $was eye]] < $CHASE_JUMP} {
+        set g [expr {1 - exp(-$dt / $CHASE_TIME)}]
+        set eye [::racetrack::fp::vec::lerp [dict get $was eye] $eye $g]
+        set target [::racetrack::fp::vec::lerp [dict get $was target] $target $g]
+        set up [::racetrack::fp::vec::norm [::racetrack::fp::vec::lerp [dict get $was up] $up $g]]
+    }
+    dict create eye $eye target $target up $up
+}
+
+# The camera, the car and the ball on the protein where the car is.
 proc ::racetrack::drive::Apply {dt} {
     variable Built
     variable Saved
     variable Camera
     variable Chase
     variable Car
-    variable CHASE_BACK
-    variable CHASE_UP
-    variable CHASE_AHEAD
-    variable CHASE_TIME
-    variable EYE_UP
-    variable EYE_AHEAD
+    variable Residue
     if {$Saved eq "" || $Built eq ""} return
-    set S $::racetrack::circuit::SCALE
-    set f [Framed [::racetrack::car::spot $Car [dict get $Built circuit]]]
-    set pos [dict get $f position]
-    set fw [dict get $f forward]
-    set up [dict get $f up]
-    switch -- $Camera {
-        chase {
-            set eye [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::addscaled $pos $fw [expr {-$CHASE_BACK / $S}]] $up [expr {$CHASE_UP / $S}]]
-            set target [::racetrack::fp::vec::addscaled $pos $fw [expr {$CHASE_AHEAD / $S}]]
-            if {$Chase ne "" && $dt > 0} {
-                set g [expr {1 - exp(-$dt / $CHASE_TIME)}]
-                set eye [::racetrack::fp::vec::lerp [dict get $Chase eye] $eye $g]
-                set target [::racetrack::fp::vec::lerp [dict get $Chase target] $target $g]
-                set up [::racetrack::fp::vec::norm [::racetrack::fp::vec::lerp [dict get $Chase up] $up $g]]
-            }
-            set Chase [dict create eye $eye target $target up $up]
-            View [Look $eye $target $up]
-        }
-        cockpit {
-            set eye [::racetrack::fp::vec::addscaled $pos $up [expr {$EYE_UP / $S}]]
-            set target [::racetrack::fp::vec::addscaled $eye $fw [expr {$EYE_AHEAD / $S}]]
-            View [Look $eye $target $up]
-        }
+    set c [dict get $Built circuit]
+    set spot [::racetrack::car::spot $Car $c]
+    set r [lindex [dict get $c res] [expr {int([dict get $spot s]) % [dict get $c n]}]]
+    if {$r >= 0} { set Residue $r }
+    ::racetrack::road::marker [dict get $Built mol] [dict get [lindex [dict get $Built residues] $Residue] index]
+    if {$Camera ne "overview"} {
+        set Chase [pose $Camera $c $Car $Chase $dt]
+        set pl [dict get $Built placement]
+        View [Look [::racetrack::circuit::to_world $pl [dict get $Chase eye]] [::racetrack::circuit::to_world $pl [dict get $Chase target]] \
+            [::racetrack::circuit::direction $pl [dict get $Chase up]]]
     }
-    ::racetrack::road::seat_at car $f [expr {1.0 / $S}]
+    ::racetrack::road::seat_at car [Framed $spot] [expr {1.0 / $::racetrack::circuit::SCALE}]
     display update
 }
 

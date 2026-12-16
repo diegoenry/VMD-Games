@@ -15,6 +15,7 @@ package ifneeded racetrack::car      0.1.0 [list source -encoding utf-8 [file jo
 package ifneeded racetrack::driver   0.1.0 [list source -encoding utf-8 [file join $dir lib driver.tcl]]
 package ifneeded racetrack::race     0.1.0 [list source -encoding utf-8 [file join $dir lib race.tcl]]
 package ifneeded racetrack::features 0.1.0 [list source -encoding utf-8 [file join $dir lib features.tcl]]
+package ifneeded racetrack::sky      0.1.0 [list source -encoding utf-8 [file join $dir lib sky.tcl]]
 package ifneeded racetrack::keys     0.1.0 [list source -encoding utf-8 [file join $dir lib keys.tcl]]
 package ifneeded racetrack::source   0.1.0 [list source -encoding utf-8 [file join $dir lib source.tcl]]
 package ifneeded racetrack::road     0.1.0 [list source -encoding utf-8 [file join $dir lib road.tcl]]

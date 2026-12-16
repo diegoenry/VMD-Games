@@ -1,6 +1,6 @@
 # T0 · the stage's features (lib/features.tcl): flexibility from the
 # B-factor, pLDDT or a trajectory, the flexible stretches and their sway, and
-# the mutations typed by the player as gates.
+# the mutations typed by the player, and the chain they make.
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 source [file join $::plugintest::root tests residues.tcl]
