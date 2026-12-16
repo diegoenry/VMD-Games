@@ -17,6 +17,7 @@ package require racetrack::race 0.1
 package require racetrack::features 0.1
 package require racetrack::source 0.1
 package require racetrack::road 0.1
+package require racetrack::hud 0.1
 package require racetrack::drive 0.1
 
 namespace eval ::racetrack {
@@ -194,7 +195,7 @@ proc ::racetrack::cmd_map {args} {
     if {[llength $args] > 1} {
         return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack map ?on|off?\""
     }
-    return -code error -errorcode {RACETRACK STATE} "racetrack map: not yet"
+    ::racetrack::hud::maps {*}$args
 }
 
 # The rival to race; with none, the current choice.

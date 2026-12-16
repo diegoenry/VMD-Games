@@ -19,6 +19,7 @@ package require racetrack::driver 0.1
 package require racetrack::race 0.1
 package require racetrack::road 0.1
 package require racetrack::sky 0.1
+package require racetrack::hud 0.1
 
 namespace eval ::racetrack::drive {
     variable HOST RaceTrack
@@ -443,7 +444,12 @@ proc ::racetrack::drive::step {dt} {
         }
         foreach e [dict get $Car events] {
             switch -- [lindex $e 0] {
-                pickup - lap { ::racetrack::road::pickups_shown $c [dict get $Car taken] }
+                pickup { ::racetrack::road::pickups_shown $c [dict get $Car taken] }
+                lap {
+                    ::racetrack::road::pickups_shown $c [dict get $Car taken]
+                    if {[lindex $e 1] == [dict get $Car laps] - 1} { ::racetrack::hud::say "LAST LAP" }
+                }
+                fell { ::racetrack::hud::say "FELL: TOO SLOW" 2 }
                 finish {
                     Finish
                     SetState finished
@@ -491,6 +497,8 @@ proc ::racetrack::drive::DriveDisplay {} {
     display nearclip set $NEARCLIP
     display farclip set $FARCLIP
     ::racetrack::sky::on
+    variable Built
+    ::racetrack::hud::show [dict get $Built circuit] [dict get $Built residues]
 }
 
 # The views, projection and clips as they were before the race. A molecule
@@ -498,6 +506,7 @@ proc ::racetrack::drive::DriveDisplay {} {
 proc ::racetrack::drive::SavedDisplay {} {
     variable Saved
     variable Built
+    ::racetrack::hud::hide
     set views [dict get $Saved views]
     set like ""
     if {$Built ne ""} {
@@ -526,7 +535,10 @@ proc ::racetrack::drive::View {pose} {
     set scale [list [list $SCALE 0 0 0] [list 0 $SCALE 0 0] [list 0 0 $SCALE 0] {0 0 0 1}]
     set global {{1 0 0 0} {0 1 0 0} {0 0 1 2} {0 0 0 1}}
     set views [dict create]
-    foreach m [molinfo list] { dict set views $m [list $center $rotate $scale $global] }
+    set hud [::racetrack::hud::mols]
+    foreach m [molinfo list] {
+        if {$m ni $hud} { dict set views $m [list $center $rotate $scale $global] }
+    }
     vmdkit vmd set_views $views
 }
 
@@ -601,6 +613,7 @@ proc ::racetrack::drive::Apply {dt} {
     variable Residue
     variable Ghost
     variable GhostSpot
+    variable Clock
     if {$Saved eq "" || $Built eq ""} return
     set c [dict get $Built circuit]
     set spot [::racetrack::car::spot $Car $c]
@@ -619,6 +632,7 @@ proc ::racetrack::drive::Apply {dt} {
         set GhostSpot [::racetrack::race::at $Ghost [expr {[dict get $Car clock] / 60.0}]]
         ::racetrack::road::seat_at ghost [Framed $GhostSpot] $size
     }
+    if {$Camera ne "overview"} { ::racetrack::hud::refresh [status] $GhostSpot $Clock }
     display update
 }
 

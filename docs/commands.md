@@ -124,7 +124,16 @@ The car: one of FoldPark's five, `comet`, `pulse`, `nova`, `skylark`,
 
 ## `racetrack map ?on|off?`
 
-The maps on the screen.
+The two maps on the screen: the circuit, with your car (red), the rival's
+(silver), a ring at each loop and a notch at each jump; and the fold as it lies
+seen from above, with a bead at the residue you are driving over, named under
+it. Both are coloured by secondary structure. With no argument, `on` or `off`.
+
+The rest of the screen stays: the lap and the race's time, your best race, the
+seconds to the rival's ghost (`-` when you are ahead), the speed, the boost, and
+at the finish a card with the time, the best lap and the medal. They are there
+with the `chase` and `cockpit` cameras; `overview` is your own view of VMD, and
+nothing is put in front of it.
 
 ## `racetrack rival ?auto|flat-out|careful|expert|best|off?`
 
