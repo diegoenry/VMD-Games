@@ -409,7 +409,7 @@ This is one change because the stage's shape runs through all of these files; th
   - `show c residues`, `hide`, `tell status ghost`, `say text ?seconds 2?`;
   - on the circuit map each loop is a small ring and each jump a notch; the race's and the ghost's dots run on it. The fold map has a bead at the residue, its name and element under it;
   - bottom: km/h and the boost tank; in the middle the lights, falls, and at the finish a card with race time, best lap, medal and the difference from the best, until R or Esc;
-  - molecules `racetrack/hud` (the panels, the two maps: drawn once, and again when the window's shape changes) and `racetrack/hudlive` (dots and text). Both have their view set by the HUD alone: `drive::View` and the putting back of views leave them out;
+  - molecules `racetrack/hud` (the panels, the two maps: drawn once, and again when the window's shape changes) and `racetrack/hudlive` (dots and text). Both have their view set by the HUD alone and are fixed (`mol fix`), so that the mouse does not turn them: `drive::View` and the putting back of views leave them out;
   - `racetrack map ?on|off?` shows or hides both maps;
   - pure helpers `map_points c box` and `fold_points residues axes box`: the outline and the α carbons from above fitted into a box, their proportions kept.
 
@@ -419,7 +419,7 @@ The HUD shows in chase and cockpit, not in overview, whose projection is the use
   - `hud_layout`: 1100×700, 6, −2 → hh 0.375, hw 0.589 (±0.001); 700×1100 → hw 0.239;
   - `hud_map_fits`: every point of the six circuits inside its box, proportions within 1%;
   - `hud_corners` (VMD): for sizes 1100×700, 600×900 and 1600×500, and for `display height 4`, `distance -1`: all HUD coordinates within ±hw, ±hh, and the maps' right edge within 5% of the edge;
-  - `hud_still`: 30 ticks of driving leave the HUD molecules' matrices as they were;
+  - `hud_still`: 30 ticks of driving, and while paused `rotate y by 30` and `scale by 2` (what the mouse does), leave the HUD molecules' matrices as they were;
   - `hud_dot`: at half a lap the car's dot is at the map's point for n/2;
   - `hud_marks`: 1MBN's map has 6 rings and no notch, 1EMA's 5 notches and no ring (as many as the circuit's `stands`);
   - `hud_text`: lap, time, km/h and residue as `status` says; "fell: too slow" for 2 s after a fall; the card after the finish, with the medal `records` says;
