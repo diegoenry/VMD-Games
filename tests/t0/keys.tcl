@@ -23,11 +23,19 @@ set k [${K}::press [${K}::press [${K}::new] Left 0] Right 5]
 testkit same "keys_both_steer: both held" [${K}::held $k 10] {left right}
 testkit same "keys_both_steer: steering nowhere" [dict get [${K}::input $k 10] steer] 0
 set k [${K}::press [${K}::press [${K}::new] Left 0] Down 0]
-testkit same "keys_input: brake and left" [${K}::input $k 10] {throttle 0 brake 1 steer -1}
+testkit same "keys_steer_sign: brake and left, left is +" [${K}::input $k 10] {throttle 0 brake 1 steer 1 boost 0}
 testkit same "keys_blur: nothing held after the window loses the keyboard" [${K}::held [${K}::blur $k] 10] {}
 testkit same "keys_wasd: w is the throttle" [${K}::held [${K}::press [${K}::new] w 0] 1] throttle
 testkit same "keys_wasd: D is right" [${K}::held [${K}::press [${K}::new] D 0] 1] right
 testkit same "keys_unknown: x ignored" [${K}::held [${K}::press [${K}::new] x 0] 1] {}
 testkit same "keys_unknown: a release never pressed" [${K}::held [${K}::release [${K}::new] Up 0] 1] {}
-testkit same "action: the keysym's" [list [${K}::action Up] [${K}::action space]] {throttle {}}
-testkit done -min 15
+testkit same "action: the keysym's" [list [${K}::action Up] [${K}::action space] [${K}::action p]] {throttle boost {}}
+testkit same "keys_boost: space boosts" [${K}::input [${K}::press [${K}::new] space 0] 1] {throttle 0 brake 0 steer 0 boost 1}
+# a key pressed in the 3D window: VMD never says when it is let go
+set k [${K}::press [${K}::new] Up 0 700]
+testkit same "keys_provisional: held at first" [${K}::held $k 600] throttle
+testkit same "keys_provisional: let go when nothing more is heard of it" [${K}::held $k 701] {}
+set k [${K}::press $k Up 500]
+testkit same "keys_provisional: a repeat makes it a key like any other" [${K}::held $k 5000] throttle
+testkit same "keys_provisional: until its release" [${K}::held [${K}::release $k Up 5000] 5031] {}
+testkit done -min 20

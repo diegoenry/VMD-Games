@@ -20,6 +20,7 @@ package require racetrack::race 0.1
 package require racetrack::road 0.1
 package require racetrack::sky 0.1
 package require racetrack::hud 0.1
+package require racetrack::hotkeys 0.1
 
 namespace eval ::racetrack::drive {
     variable HOST RaceTrack
@@ -367,6 +368,7 @@ proc ::racetrack::drive::Lights {} {
         set Saved [dict create views [vmdkit vmd views [molinfo list]] projection [display get projection] \
             nearclip [display get nearclip] farclip [display get farclip]]
         if {$Camera ne "overview"} { DriveDisplay }
+        if {[::racetrack::hotkeys::able]} { ::racetrack::hotkeys::take ::racetrack::from_display }
     }
     ::racetrack::road::car $CarName
     ::racetrack::road::pickups_shown [dict get $Built circuit] {}
@@ -403,6 +405,7 @@ proc ::racetrack::drive::stop {} {
     variable Built
     End
     if {$Saved ne ""} {
+        ::racetrack::hotkeys::put_back
         SavedDisplay
         set Saved ""
         ::racetrack::road::drive_only

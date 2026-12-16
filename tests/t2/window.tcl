@@ -73,6 +73,37 @@ settle 50
 set held [racetrack input]
 uplevel #0 $blur
 testkit same window_keyboard_lost [list $held [racetrack input]] {throttle {}}
+# the space bar boosts, on a button too
+key down space
+settle 50
+testkit same window_boost [racetrack input] boost
+key up space
+settle 80
+# a key held for a second as X11 repeats it, 30 ms apart: never let go
+set ::lows 0
+set watch [list apply {{args} { if {"throttle" ni [racetrack input]} { incr ::lows } }}]
+key down Up
+settle 40
+trace add execution ::racetrack::gui::Push leave $watch
+for {set k 0} {$k < 33} {incr k} { key up Up; key down Up; settle 30 }
+trace remove execution ::racetrack::gui::Push leave $watch
+key up Up
+settle 80
+testkit same window_no_repeat_stutter [list $::lows [racetrack input]] {0 {}}
+# a key pressed in VMD's 3D window: the window gets the keyboard, so that it
+# hears the key let go
+focus -force .
+::racetrack::gui::from_display Up
+settle 40
+testkit same window_from_display [list [racetrack input] [string match $w* [focus]]] {throttle 1}
+key up Up
+settle 80
+testkit same "window_from_display: let go" [racetrack input] {}
+::racetrack::gui::from_display Left
+settle 40
+set held [racetrack input]
+settle 900
+testkit same "window_from_display: a tap, its release never heard" [list $held [racetrack input]] {left {}}
 # (typing in the mutations' entry is not driving: the entry has no key binding of the window's)
 testkit same window_keys_typing_mutations [lsearch -exact [bindtags [S mutations]] RaceTrackKeys] -1
 
@@ -106,7 +137,7 @@ if {!$::invmd} {
     destroy $w
     settle
     testkit same window_destroyed [winfo exists $w] 0
-    testkit done -min 13
+    testkit done -min 18
     return
 }
 
@@ -132,11 +163,46 @@ testkit same "window_drive_buttons: racing" [list [dict get [racetrack status] s
 [S drive] invoke
 settle
 testkit same "window_drive_buttons: paused" [dict get [racetrack status] state] paused
-key down space
+key down p
 settle 40
-key up space
+key up p
 settle 40
-testkit same "window_space: goes on" [dict get [racetrack status] state] lights
+testkit same "window_commands: P goes on" [dict get [racetrack status] state] lights
+key down p
+testkit same "window_commands: P pauses" [dict get [racetrack status] state] paused
+key down p
+key down p
+testkit same "window_commands: once while held" [dict get [racetrack status] state] paused
+key up p
+settle 60
+key down p
+key up p
+key down c
+key up c
+key down m
+key up m
+testkit same "window_commands: C the next camera, M the maps" [list [racetrack camera] [racetrack map]] {cockpit off}
+settle 60
+key down m
+key up m
+racetrack camera chase
+for {set k 0} {$k < 80} {incr k} { ::racetrack::drive::step 0.05 }
+key down r
+key up r
+testkit same "window_commands: R a new race" [list [dict get [racetrack status] state] [dict get [racetrack status] time]] {lights -3.0}
+# in a race the 3D window's keys are the window's
+set up ""
+foreach k [user list keys] { if {[lindex $k 0] eq "Up"} { set up [lindex $k 1] } }
+uplevel #0 $up
+settle 40
+testkit same "window_commands: the 3D window's own Up" [racetrack input] throttle
+key up Up
+settle 60
+key down Escape
+key up Escape
+testkit same "window_commands: Escape leaves" [dict get [racetrack status] state] ready
+racetrack drive
+settle 40
 [S stop] invoke
 settle
 testkit same "window_drive_buttons: stopped" [dict get [racetrack status] state] ready
@@ -192,11 +258,13 @@ foreach camera {chase cockpit} {
 racetrack camera chase
 
 # closed mid-drive
+set theirs [lsearch -all -inline -not -glob [user list keys] "*from_display*"]
 destroy $w
 settle 100
 testkit same window_close_mid_drive_views [vmdkit vmd views [list $ubq]] $views
 testkit same window_close_mid_drive_state [list [dict get [racetrack status] state] [racetrack input]] {ready {}}
+testkit same "window_close_mid_drive: VMD's keys given back" [list [expr {[llength $theirs] < [llength [user list keys]]}] [lsearch -all -inline -glob [user list keys] "*from_display*"]] {1 {}}
 testkit same window_close_mid_drive_no_bgerror $::bgerrors {}
 racetrack clear
 mol delete $ubq
-testkit done -min 27
+testkit done -min 38

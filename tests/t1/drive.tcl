@@ -170,18 +170,25 @@ display depthcue off
 display cuemode Exp2
 display cuedensity 0.21
 axes location LowerRight
+user add key w {puts "a key of the user's own"}
+# (text mode has no Tk: the keys taken all the same)
+set ::racetrack::hotkeys::Able 1
 proc theirs {} {
     set out [list [vmdkit vmd views [list $::ubq $::other]] [display_now] [molinfo top] [molinfo list] [axes location]]
     foreach i {Background BackgroundTop BackgroundBot} { lappend out [colorinfo category Display $i] }
     for {set i 0} {$i < 33} {incr i} { lappend out [colorinfo rgb $i] }
     foreach k {backgroundgradient depthcue cuemode cuestart cueend cuedensity} { lappend out [display get $k] }
     if {![catch {display get backgroundmode} mode]} { lappend out $mode }
+    lappend out [user list keys]
     return $out
 }
+# (what is on the screen: not the molecules' list, not the keys, which are the
+# race's until it ends)
+proc screen {all} { lreplace [lreplace $all end end] 3 3 }
 racetrack build -mol $ubq
 racetrack clear
 set want [theirs]
-foreach how {stop clear build window tick delete} {
+foreach how {stop clear build tick delete} {
     racetrack build -mol $ubq
     start
     testkit check "drive_put_back_$how: the race has a sky of its own" {[theirs] ne $want}
@@ -189,7 +196,6 @@ foreach how {stop clear build window tick delete} {
         stop { racetrack stop }
         clear { racetrack clear }
         build { racetrack build -mol $ubq -mutations I23K }
-        window { racetrack camera overview }
         tick {
             rename ::racetrack::car::advance ::racetrack::car::advance_kept
             proc ::racetrack::car::advance {args} { error "a fault on purpose" }
@@ -218,13 +224,13 @@ foreach how {stop clear build window tick delete} {
 # in the overview camera the sky is the user's too
 racetrack build -mol $ubq
 racetrack camera overview
-set want [lreplace [theirs] 3 3]
+set want [screen [theirs]]
 start
-testkit same "drive_overview: nothing of the display changed" [lreplace [theirs] 3 3] $want
+testkit same "drive_overview: nothing of the display changed" [screen [theirs]] $want
 racetrack camera chase
-testkit check "drive_overview: the race's sky with the chase camera" {[lreplace [theirs] 3 3] ne $want}
+testkit check "drive_overview: the race's sky with the chase camera" {[screen [theirs]] ne $want}
 racetrack camera overview
-testkit same "drive_overview: and the user's again" [lreplace [theirs] 3 3] $want
+testkit same "drive_overview: and the user's again" [screen [theirs]] $want
 racetrack camera chase
 racetrack stop
 
@@ -268,4 +274,4 @@ if {[file exists [file join $fp pkgIndex.tcl]]} {
 }
 mol delete $other
 testkit same "drive: no background error" $::bgerrors {}
-testkit done -min 69
+testkit done -min 66

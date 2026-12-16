@@ -4,10 +4,11 @@
 # the console changes them. Never update (T-TK4).
 #
 # The keys: ↑/W throttle, ↓/S brake, ←→/A D steer, held as racetrack::keys
-# says (a repeat's release and press 30 ms apart is still held); a poll
-# every 16 ms gives the held keys to racetrack input. Space pauses or
-# drives, C the next camera, R a new run, Esc stops. Keys work while this
-# window is in front.
+# says (a repeat's release and press 30 ms apart is still held), Space boosts;
+# a poll every 16 ms gives the held keys to racetrack input. P pauses or goes
+# on, C the next camera, M the maps, R a new race, Esc stops. They work in this
+# window and, during a race, in VMD's 3D window, whose first key gives this one
+# the keyboard (from_display).
 
 package require Tcl 8.6-
 package require Tk
@@ -28,12 +29,15 @@ namespace eval ::racetrack::gui {
     variable Keys ""
     # the actions the keys held at the last push
     variable Pushed {}
-    # the command keys (Space C R Escape) down: keysym → 1, and released: keysym → ms
+    # the command keys (P C M R Escape) down: keysym → the ms it counts as down
+    # until, and released: keysym → ms
     variable Down [dict create]
     variable Up [dict create]
     variable Poll ""
     variable POLL 16
     variable REPEAT 30
+    # ms: a key of the 3D window is let go after this, unless it repeats here
+    variable UNHEARD 700
     variable Token ""
     variable Busy 0
     # the build settings as the window last had them (kept when it closes)
@@ -72,7 +76,7 @@ proc ::racetrack::gui::Make {} {
     StagePart $main.stage
     DrivePart $main.drive
     BoardPart $main.board
-    ttk::label $main.keys -text "↑ W throttle · ↓ S brake · ← → A D steer · Space pause · C camera · R new run · Esc stop\nKeys work while this window is in front."
+    ttk::label $main.keys -text "↑ W throttle · ↓ S brake · ← → A D steer · Space boost\nP pause · C camera · M maps · R new race · Esc stop, here and in the 3D window during a race"
     grid $main.stage -row 0 -column 0 -sticky ew -padx 6 -pady {6 3}
     grid $main.drive -row 1 -column 0 -sticky ew -padx 6 -pady 3
     grid $main.board -row 2 -column 0 -sticky ew -padx 6 -pady 3
@@ -361,27 +365,40 @@ proc ::racetrack::gui::Heard {event st} {
 
 # --- the keys -----------------------------------------------------------------------------------
 
-proc ::racetrack::gui::KeyDown {keysym} {
+# A key of VMD's 3D window, which never says when it is let go.
+proc ::racetrack::gui::from_display {keysym} {
+    variable w
+    variable UNHEARD
+    if {![winfo exists $w]} { show }
+    focus -force $w
+    catch { KeyDown $keysym [expr {[clock milliseconds] + $UNHEARD}] }
+    return ""
+}
+
+# A key pressed; with a time, down until then unless it is pressed again.
+proc ::racetrack::gui::KeyDown {keysym {until ""}} {
     variable Keys
     variable Down
     variable Up
     variable REPEAT
     set ms [clock milliseconds]
     if {[::racetrack::keys::action $keysym] ne ""} {
-        set Keys [::racetrack::keys::press $Keys $keysym $ms]
+        set Keys [::racetrack::keys::press $Keys $keysym $ms $until]
         return -code break
     }
     set what ""
     switch -- $keysym {
-        space { set what space }
+        p - P { set what pause }
         c - C { set what camera }
+        m - M { set what map }
         r - R { set what reset }
         Escape { set what stop }
     }
     if {$what eq ""} return
     # held (a repeat: Aqua presses again; X11 releases and presses again)
-    set repeat [expr {[dict exists $Down $keysym] || ([dict exists $Up $keysym] && $ms - [dict get $Up $keysym] < $REPEAT)}]
-    dict set Down $keysym 1
+    set repeat [expr {([dict exists $Down $keysym] && $ms < [dict get $Down $keysym]) || ([dict exists $Up $keysym] && $ms - [dict get $Up $keysym] < $REPEAT)}]
+    if {$until eq ""} { set until Inf }
+    dict set Down $keysym $until
     dict unset Up $keysym
     if {!$repeat} { Act $what }
     return -code break
@@ -405,7 +422,7 @@ proc ::racetrack::gui::KeyUp {keysym} {
 proc ::racetrack::gui::Act {what} {
     variable CAMERAS
     switch -- $what {
-        space {
+        pause {
             switch -- [dict get [racetrack status] state] {
                 lights - racing { Do pause }
                 ready - paused - finished { Do drive }
@@ -415,6 +432,7 @@ proc ::racetrack::gui::Act {what} {
             set order [dict keys $CAMERAS]
             Do camera [lindex $order [expr {([lsearch -exact $order [racetrack camera]] + 1) % [llength $order]}]]
         }
+        map { Do map [dict get {on off off on} [racetrack map]] }
         reset { if {[dict get [racetrack status] state] ne "idle"} { Do reset } }
         stop { Do stop }
     }

@@ -226,6 +226,13 @@ proc ::racetrack::cmd_input {args} {
 }
 
 # The window.
+# A key pressed in VMD's 3D window during a race: the window's, which is opened
+# when it is not there, and has the keyboard from then on.
+proc ::racetrack::from_display {keysym} {
+    package require racetrack::gui 0.1
+    ::racetrack::gui::from_display $keysym
+}
+
 proc ::racetrack::cmd_gui {args} {
     NoArgs gui {*}$args
     package require racetrack::gui 0.1
