@@ -16,8 +16,8 @@ package require vmdkit
 package require vmdkit::vmd
 package require racetrack::fp::vec 0.1
 package require racetrack::fp::carts 0.1
-package require racetrack::circuit 0.1
-package require racetrack::features 0.1
+package require racetrack::circuit 0.2
+package require racetrack::features 0.2
 
 namespace eval ::racetrack::road {
     variable HOST RaceTrack
@@ -46,7 +46,6 @@ namespace eval ::racetrack::road {
     variable BallOn ""
 }
 
-proc ::racetrack::road::F3 {v} { lmap x $v { format %.3f $x } }
 proc ::racetrack::road::F3 {v} { lmap x $v { format %.3f $x } }
 proc ::racetrack::road::F4 {v} { lmap x $v { format %.4f $x } }
 
@@ -212,8 +211,11 @@ proc ::racetrack::road::paint {c pl label src opts} {
                 set n1 [format "%.4f %.4f %.4f" {*}$n1]
                 set hp [expr {$low - [Height $c $i]}]; set hq [expr {$low - [Height $c $next]}]
                 set e2 [expr {$e + $side * 0.1}]
-                lappend grass [list trinorm [Pt $p $e -0.05] [Pt $q $e -0.05] [Pt $q $e2 $hq] $n1 $n1 $n1] \
-                    [list trinorm [Pt $p $e -0.05] [Pt $q $e2 $hq] [Pt $p $e2 $hp] $n1 $n1 $n1]
+                # (wound the other way on the left: VMD lights the side the corners
+                # go round anticlockwise)
+                set top1 [Pt $p $e -0.05]; set top2 [Pt $q $e -0.05]; set foot1 [Pt $p $e2 $hp]; set foot2 [Pt $q $e2 $hq]
+                if {$side > 0} { lassign [list $top2 $top1 $foot2 $foot1] top1 top2 foot1 foot2 }
+                lappend grass [list trinorm $top2 $top1 $foot1 $n1 $n1 $n1] [list trinorm $top2 $foot1 $foot2 $n1 $n1 $n1]
                 if {$i % 4 < $next - $i} {
                     lappend fence [list line [Pt $p [expr {$side * $FENCE}] 0] [Pt $p [expr {$side * $FENCE}] 0.9] width 2]
                 }
@@ -620,4 +622,4 @@ proc ::racetrack::road::clear {} {
     return ""
 }
 
-package provide racetrack::road 0.1.0
+package provide racetrack::road 0.2.0

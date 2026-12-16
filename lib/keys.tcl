@@ -78,4 +78,4 @@ proc ::racetrack::keys::input {state ms} {
 # Nothing held (the window lost the keyboard).
 proc ::racetrack::keys::blur {state} { new }
 
-package provide racetrack::keys 0.1.0
+package provide racetrack::keys 0.2.0

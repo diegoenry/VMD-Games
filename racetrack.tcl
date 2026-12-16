@@ -10,18 +10,18 @@ package require vmdkit
 vmdkit need RaceTrack 1.9
 package require vmdkit::vmd
 package require vmdkit::spec
-package require racetrack::circuit 0.1
-package require racetrack::car 0.1
-package require racetrack::driver 0.1
-package require racetrack::race 0.1
-package require racetrack::features 0.1
-package require racetrack::source 0.1
-package require racetrack::road 0.1
-package require racetrack::hud 0.1
-package require racetrack::drive 0.1
+package require racetrack::circuit 0.2
+package require racetrack::car 0.2
+package require racetrack::driver 0.2
+package require racetrack::race 0.2
+package require racetrack::features 0.2
+package require racetrack::source 0.2
+package require racetrack::road 0.2
+package require racetrack::hud 0.2
+package require racetrack::drive 0.2
 
 namespace eval ::racetrack {
-    variable version 0.1.0
+    variable version 0.2.0
     # (subcommands go to cmd_<name>: some are named like Tcl's commands, T-NS2)
     variable SUBCOMMANDS {build pieces drive pause stop reset camera car map rival records status input clear gui version}
     # the circuit built: {mol label circuit placement residues f stretches
@@ -229,20 +229,20 @@ proc ::racetrack::cmd_input {args} {
 # A key pressed in VMD's 3D window during a race: the window's, which is opened
 # when it is not there, and has the keyboard from then on.
 proc ::racetrack::from_display {keysym} {
-    package require racetrack::gui 0.1
+    package require racetrack::gui 0.2
     ::racetrack::gui::from_display $keysym
 }
 
 proc ::racetrack::cmd_gui {args} {
     NoArgs gui {*}$args
-    package require racetrack::gui 0.1
+    package require racetrack::gui 0.2
     ::racetrack::gui::show
 }
 
 # The circuit built, "" before a build (for the window and the tests).
 proc ::racetrack::circuit_built {} { variable State; return $State }
 
-package provide racetrack 0.1.0
+package provide racetrack 0.2.0
 
 # VMD's Extensions menu: Visualization/RaceTrack, when VMD has a window
 # (after the package is provided: VMD requires it again).

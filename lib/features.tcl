@@ -274,4 +274,4 @@ proc ::racetrack::features::mutate {residues mutations} {
     return $residues
 }
 
-package provide racetrack::features 0.1.0
+package provide racetrack::features 0.2.0

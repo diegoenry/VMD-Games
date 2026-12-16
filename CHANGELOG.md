@@ -4,8 +4,86 @@ Newest first.
 
 ## 0.2.0 — not released
 
-- Licensed MIT instead of BSD 3-Clause (the owner's decision for all the
-  games).
+A circuit racer instead of a one-way stage. The design and the measurements
+behind it are in `docs/superpowers/specs/2026-12-16-racetrack-circuit-design.md`.
+
+**Why.** In 0.1.0 skill did not pay: on myoglobin a driver who never braked
+and crashed 13 times finished in 117 s, and one who took every bend cleanly in
+135 s. The road went nowhere, and the protein was out of sight.
+
+**The circuit** (`lib/circuit.tcl`)
+
+- The chain closes on itself: helices and strands are straights, loops are
+  corners with the chain's real angles, and only their side is chosen. 79 to
+  99% of the turning is kept on the proteins measured.
+- Real loops on helices of 8 residues or more, driven under gravity. The
+  engine does not pull in them: if it did, any loop could be gone round at
+  39 km/h.
+- Jumps at gaps, a 6 m break and 1 m a missing residue (it was 8 m and 2.5 m),
+  with ramps of 8° (6°): the landing is level with the ramp's lip now.
+- The helix weave and the lane gates are gone.
+
+**Driving** (`lib/car.tcl`)
+
+- A car with grip, grass and a fence instead of a slide and a crash. Running
+  wide costs time by itself; nothing puts the car back on the road.
+- Boost, filled by pickups on the big hydrophobic residues.
+- Mutations add or remove pickups (they were gates worth seconds).
+- Soft road grips up to 40% less (it was 60%).
+- A fall costs 2.5 s and a rolling restart.
+
+**The race** (`lib/driver.tcl`, `lib/race.tcl`)
+
+- Laps, start lights, and one clock from the lights to the last line.
+- Three rivals with the player's car and rules, worked out in the background
+  after a build and shown as a ghost. Medals for beating each.
+- Records kept between sessions, for each road.
+
+**On the screen** (`lib/hud.tcl`, `lib/sky.tcl`)
+
+- Lap, times, gap, speed, boost, messages and a finish card in the 3D window;
+  a map of the circuit and one of the fold. A ball on the structure follows
+  the car.
+- A sky and a haze instead of black; the cameras go round the loops.
+
+**The keys** (`lib/keys.tcl`, `lib/hotkeys.tcl`)
+
+- They work in the 3D window too during a race. Space boosts now; P pauses.
+
+**The commands**
+
+- New: `racetrack map`, `rival` and `records`, `racetrack build -laps`,
+  `racetrack input boost`. `racetrack runs` is gone (`records` has the best).
+- `racetrack status` has the lap, the gap, the medal and the result; the
+  stage's fields are gone.
+- A refused `racetrack build` (a typo in a mutation) leaves a race going;
+  it ended it before.
+
+**Found on the way, about VMD 2.1**
+
+- Graphics after a line or a text are lit again, `materials off` or not: the
+  HUD draws its panels first.
+- `user add key` with a description writes it over the command, and a command
+  on the space bar never runs. RaceTrack uses neither.
+
+**Measured** on a Mac with an M1 Max and other work to do, in VMD 2.1.0a3: a
+tick of a whole race 1.8 ms on 1UBQ, 2.7 ms on 1EMA, 3.0 ms on 884 residues
+(the budget is 6 ms); 1EMA built in 1.1 s, 884 residues in 3.5 s; 1EMA's three
+rivals in 0.5 s.
+
+**Played** in VMD at its own pace, a script holding the keys: ubiquitin in
+121.5 s, myoglobin in 164.0 s and GFP in 102.1 s, each a gold medal with the
+boost. 3 of 21,160 ticks came later than 40 ms. Nobody has played this version
+by hand yet. It showed three things, all put right:
+
+- one side of the grass bank was black (wound the wrong way for VMD's lights);
+- the times and the speed could not be read over the protein or the kerbs, so
+  they have panels, as the maps do;
+- deleting the structure in a race logged an error, and deleting the HUD's
+  molecule ended the race.
+
+**Licence**: MIT instead of BSD 3-Clause (the owner's decision for all the
+games).
 
 ## 0.1.0 — not released
 

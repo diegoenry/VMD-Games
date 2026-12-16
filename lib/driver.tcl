@@ -11,7 +11,7 @@
 
 package require Tcl 8.6-
 package require vmdkit
-package require racetrack::car 0.1
+package require racetrack::car 0.2
 
 namespace eval ::racetrack::driver {
     variable NAMES {hands-off flat-out careful expert boost}
@@ -152,4 +152,4 @@ proc ::racetrack::driver::race {c who laps {progress ""}} {
     dict create t $t marks [dict get $car marks] off $off wall $wall fall $fall trace $trace
 }
 
-package provide racetrack::driver 0.1.0
+package provide racetrack::driver 0.2.0

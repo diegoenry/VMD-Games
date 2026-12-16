@@ -297,4 +297,4 @@ proc ::racetrack::race::times {rec} {
     return $out
 }
 
-package provide racetrack::race 0.1.0
+package provide racetrack::race 0.2.0

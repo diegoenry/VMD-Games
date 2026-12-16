@@ -56,6 +56,22 @@ set far 0.0
 foreach p $want { set far [expr {max($far, [nearest $all $p])}] }
 testkit check "road_where: the asphalt's edges on the circuit, at the top of a loop too (within [format %.3f $far] Å)" {$far < 0.65}
 
+# VMD lights a triangle only on the side its corners wind anticlockwise round: one
+# wound against its own normals is black. How many of each molecule's are.
+proc black {m} {
+    set out 0; set all 0
+    foreach s [shapes $m] {
+        if {[lindex $s 0] ne "trinorm"} continue
+        lassign $s - a b c n1 n2 n3
+        set wound [::racetrack::fp::vec::cross [::racetrack::fp::vec::sub $b $a] [::racetrack::fp::vec::sub $c $a]]
+        set mean [::racetrack::fp::vec::add [::racetrack::fp::vec::add $n1 $n2] $n3]
+        incr all
+        if {[::racetrack::fp::vec::dot $wound $mean] < -1e-6} { incr out }
+    }
+    list $out [expr {$all > 0}]
+}
+testkit same "road_lit: 1CLL's road, no triangle wound against its normals" [black $road] {0 1}
+
 # the flexible stretches: at rest in one molecule, those near the car in another
 set rest [dict get [owned] racetrack/flex]; set live [dict get [owned] racetrack/sway]
 testkit check "road_flex_only: drawn at rest" {[llength [graphics $rest list]] > 50 && [llength [graphics $live list]] == 0}
@@ -64,6 +80,7 @@ lassign [lindex $runs 0] a b
 set before [shapes $road]
 set sway [::racetrack::features::sway [dict get $M opts f] 0.4 {} [dict get $::racetrack::road::Laid samples 0]]
 ${W}::sway_road $sway [expr {$a - 20}]
+testkit same "road_lit: the soft road, at rest and swaying" [list [black $rest] [black $live]] {{0 1} {0 1}}
 testkit same "road_flex_only: the road untouched" [shapes $road] $before
 testkit check "road_flex_only: the stretch ahead sways" {[llength [graphics $live list]] > 10}
 set was [shapes $live]
@@ -125,7 +142,8 @@ testkit same "road_parts: the same molecule again" $again $road
 testkit check "road_parts: 1EMA, jumps and no loop" {"jumps" in [parts $road] && "loops" ni [parts $road]}
 testkit note "road_time: 1EMA ([dict get $E c n] m) drawn in $ms ms, [llength [graphics $road list]] objects"
 testkit check "road_time: 2 s or less" {$ms <= 2000}
+testkit same "road_lit: 1EMA's, with its jumps" [black $road] {0 1}
 ${W}::clear
 testkit same "road_clear: nothing left" [list [owned] [lsort [molinfo list]]] [list {} [lsort [list $mbn $ema]]]
 mol delete $mbn; mol delete $ema
-testkit done -min 26
+testkit done -min 29

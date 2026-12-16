@@ -17,8 +17,8 @@ foreach ::racetrack::_p {theme fonts tip toolbar window molpick job vmd} {
     package require vmdkit::$::racetrack::_p 1.0
 }
 unset ::racetrack::_p
-package require racetrack::keys 0.1
-package require racetrack::drive 0.1
+package require racetrack::keys 0.2
+package require racetrack::drive 0.2
 
 namespace eval ::racetrack::gui {
     variable w .racetrack
@@ -75,12 +75,12 @@ proc ::racetrack::gui::Make {} {
     set S(tb) $tb
     vmdkit toolbar ring $tb -tip "Building the circuit"
     set main [vmdkit window part $w main]
-    CircuitPart $main.stage
-    RacePart $main.drive
+    CircuitPart $main.circuit
+    RacePart $main.race
     BoardPart $main.board
     ttk::label $main.keys -text "↑ W throttle · ↓ S brake · ← → A D steer · Space boost\nP pause · C camera · M maps · R new race · Esc stop, here and in the 3D window during a race"
-    grid $main.stage -row 0 -column 0 -sticky ew -padx 6 -pady {6 3}
-    grid $main.drive -row 1 -column 0 -sticky ew -padx 6 -pady 3
+    grid $main.circuit -row 0 -column 0 -sticky ew -padx 6 -pady {6 3}
+    grid $main.race -row 1 -column 0 -sticky ew -padx 6 -pady 3
     grid $main.board -row 2 -column 0 -sticky ew -padx 6 -pady 3
     grid $main.keys -row 3 -column 0 -sticky w -padx 8 -pady {3 6}
     grid columnconfigure $main 0 -weight 1
@@ -117,7 +117,7 @@ proc ::racetrack::gui::Descendants {top} {
 }
 
 # Closed: the drive stopped (the views as before it), the keys let go, the
-# build stopped, the stage kept, the build settings kept.
+# build stopped, the circuit kept, the build settings kept.
 proc ::racetrack::gui::Destroyed {top} {
     variable S
     variable Token
@@ -556,4 +556,4 @@ proc ::racetrack::gui::Polled {} {
     set Poll [after $POLL ::racetrack::gui::Polled]
 }
 
-package provide racetrack::gui 0.1.0
+package provide racetrack::gui 0.2.0

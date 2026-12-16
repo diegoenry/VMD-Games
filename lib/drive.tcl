@@ -12,15 +12,15 @@ package require vmdkit
 package require vmdkit::vmd
 package require vmdkit::job
 package require racetrack::fp::vec 0.1
-package require racetrack::circuit 0.1
-package require racetrack::features 0.1
-package require racetrack::car 0.1
-package require racetrack::driver 0.1
-package require racetrack::race 0.1
-package require racetrack::road 0.1
-package require racetrack::sky 0.1
-package require racetrack::hud 0.1
-package require racetrack::hotkeys 0.1
+package require racetrack::circuit 0.2
+package require racetrack::features 0.2
+package require racetrack::car 0.2
+package require racetrack::driver 0.2
+package require racetrack::race 0.2
+package require racetrack::road 0.2
+package require racetrack::sky 0.2
+package require racetrack::hud 0.2
+package require racetrack::hotkeys 0.2
 
 namespace eval ::racetrack::drive {
     variable HOST RaceTrack
@@ -795,6 +795,8 @@ proc ::racetrack::drive::Beat {} {
     set now [clock milliseconds]
     set dt [expr {min(0.1, max(0.0, ($now - $Last) / 1000.0))}]
     set Last $now
+    # (the source deleted, and VMD's news of it still to come)
+    Heard tick
     if {[catch {step $dt} err]} {
         vmdkit log error "RaceTrack: the race stopped: $err"
         End
@@ -843,4 +845,4 @@ proc ::racetrack::drive::SetState {state} {
     Tell state
 }
 
-package provide racetrack::drive 0.1.0
+package provide racetrack::drive 0.2.0

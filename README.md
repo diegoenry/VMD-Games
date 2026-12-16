@@ -1,32 +1,65 @@
 # RaceTrack
 
-Unfold a protein chain into a race stage and drive it against the clock.
+Race round a protein, in VMD.
 
-RaceTrack lays a protein chain out flat as a road, one residue every 12 m.
-Helices are chicanes, strands are straights, and loops bend the way the chain
-bends. The road dips where the chain is buried and climbs where it is exposed.
-Gaps in the model are jumps, flexible regions sway and slip, and the
-mutations you name are gates to steer through. You drive a car from the
-first residue to the last, and the best run is kept.
+RaceTrack lays a protein chain out as a closed racing circuit under the
+structure. Helices and strands are the straights, the loops between them are
+the corners, and a long helix carries a real loop you drive round upside down.
+You have a car, three rivals to beat, and a medal for each.
 
-## Credits
+![On ubiquitin's helix, with the loop ahead](docs/gallery/ubiquitin-loop.png)
 
-RaceTrack drives the cars of **FoldPark**, the protein roller coaster by the
-Contessoto lab (https://contessotolab.org/foldpark/, source
-https://github.com/contessoto/Foldpark), MIT License, Copyright (c) 2026
-Foldpark contributors (`LICENSE-FoldPark`). FoldPark's cars are drawn with
-shapes from three.js (MIT, `LICENSE-three.js`).
+## The game
 
-RaceTrack carries a renamed copy of four files of FoldPark for VMD (the
-cars, the chain reader and their vector and curve helpers) in `lib/fp`. They
-keep FoldPark for VMD's own BSD 3-Clause notice
-(`lib/fp/LICENSE-FoldPark-for-VMD`). `lib/fp/FROM.json` names the commit they
-were copied from. They are never edited by hand: `tools/foldpark_copy.tcl`
-copies them again.
+- **Race** from the lights to the line after the last lap, two to four minutes
+  on most proteins.
+- **Brake for the corners.** The road holds only so much. On the grass you crawl,
+  and the fence takes most of your speed.
+- **Take the run-up.** The engine does not pull in a loop: too slow at its
+  foot, and you fall from it. The same goes for a jump.
+- **Collect pickups.** They stand on the big hydrophobic residues and fill the
+  boost. Space spends it.
+- **Beat the rivals**, one see-through car at a time: *Flat-out* never brakes
+  (bronze), *Careful* does (silver), *Expert* drives the inside line at the limit
+  (gold). None of them boosts, so there is always time to be found.
 
-A VMD plugin built on VMDKit: it carries an exact copy of VMDKit 1.9.0 in
-`vendor/vmdkit` (`VENDOR.json` names the release, its commit and every
-file's SHA-256).
+Your best race on each circuit is kept between sessions, and once you have gold
+you race against it.
+
+| | |
+|---|---|
+| ![Up a loop, the rival alongside](docs/gallery/myoglobin-loop.png) | ![In the air at GFP's chromophore](docs/gallery/gfp-jump.png) |
+| Up the loop on myoglobin's first helix, a rival alongside. It has six loops. | GFP's two jumps are on either side of its chromophore, three residues fused into one. |
+| ![From the cockpit](docs/gallery/ubiquitin-cockpit.png) | ![The finish](docs/gallery/ubiquitin-finish.png) |
+| From the cockpit. | The finish. |
+
+## What the road says about the protein
+
+| On the road | In the protein |
+|---|---|
+| a straight | a helix or a strand, 12 m a residue (less from 160 residues on) |
+| a corner | a loop, turning by the real angle between the elements either side |
+| a loop | a helix of 8 residues or more: the longer the helix, the larger |
+| a jump | a break in the chain: mostly residues missing from the model |
+| a dip, a hill | the chain buried, or exposed |
+| soft road that sways and slips | a flexible stretch: the B-factor, a predicted model's pLDDT, or a trajectory's motion |
+| a pickup | Val, Leu, Ile, Met, Phe or Trp, on the side its side chain points to |
+
+Two maps on the screen show where you are, on the circuit and in the fold, and
+a ball on the structure itself follows you from residue to residue.
+
+Mutations you name (`K48L`) are made before the circuit is built. One to a big
+hydrophobic residue adds a pickup, one away from it takes one. The mutant is
+a circuit of its own with its own records, so you can find out which is faster.
+
+**What is not true of the protein:**
+
+- Its two ends are not joined. The start straight joins them.
+- A corner may turn left where the chain turns right. The angle is the
+  chain's, the side is chosen so that the road never meets itself.
+- The ring adds its own 360° to the corners, shared among them.
+- A few corners are gentler than the chain's, where the road would come too
+  close to itself.
 
 ## Install
 
@@ -43,47 +76,63 @@ VMDKit, or another plugin, would give Tcl their copies of the kit too.)
 
 ## Use
 
-Extensions → Visualization → RaceTrack opens the window: choose a molecule
-and a chain, name mutations if you like (`K48R I23K`), Build, then Drive.
-The keys drive while the window is in front: ↑ or W throttle, ↓ or S brake,
-← → or A D steer, Space pause, C the next camera (chase, cockpit, overview),
-R a new run, Esc stop. The run board keeps the last runs and the best.
+Extensions → Visualization → RaceTrack opens the window. Choose a molecule and
+a chain, Build, then Race.
+
+| Key | |
+|---|---|
+| ↑ ↓ ← → or W S A D | throttle, brake, steer |
+| Space | boost |
+| P | pause, or go on |
+| C | the next camera: chase, cockpit, overview |
+| M | the maps on or off |
+| R | a new race |
+| Esc | stop, and VMD as it was |
+
+The keys work in RaceTrack's window, and during a race in VMD's 3D window too.
 
 From the console or a script:
 
 ```tcl
 set m [mol new 1ubq.pdb waitfor all]
-racetrack build -mol $m -mutations "K48R I23K"
+racetrack build -mol $m -mutations "K48L"
+racetrack rival expert    ;# once the rivals' races are worked out, in about a second
 racetrack drive
-racetrack input throttle on
 racetrack stop            ;# your view back
+racetrack records         ;# your best race here, and the rivals' times
 racetrack clear           ;# VMD as it was
 ```
 
 `docs/commands.md` describes every command.
 
-What the road is made of:
+While you race, RaceTrack has VMD's camera, sky, fog and its own keys. All of
+it is put back when the race ends, however it ends. A FoldPark ride also
+moves the camera, so starting a race ends a ride first. Starting a FoldPark ride
+during a race is not supported.
 
-- **Strands** are straights; **helices** weave, one weave a helix turn;
-  **loops** bend the way the chain bends (at most 45°).
-- **Buried** residues dip the road, **exposed** ones raise it (2.5 m at most,
-  12% slopes at most).
-- **Gaps** in the model (α carbons more than 4.2 Å apart) are a ramp and a
-  jump: 8 m and 2.5 m a missing residue. Too slow and you fall short: back on
-  the road, 2 s added.
-- **Flexible** regions (the B-factor, a predicted model's pLDDT, or a
-  trajectory's RMSF) sway under the car and hold it less in the bends.
-- **Mutations** are gates: left lane when the new residue is more
-  hydrophobic, right lane when it is more polar. Through: 1 s off. Missed:
-  2 s on.
+## Where it runs
 
-The stage lies 10 Å under the protein, in its plane, and is drawn at the
-size of FoldPark's cars (1.65 m an ångström), so it is much longer than the
-protein: the overview camera shows it in your own view, which you may turn.
+Made and tested in VMD 2.1 on a Mac; what needs no VMD is tested in Tcl 8.6
+and 9 too. It has not been tried in VMD on Linux or Windows yet.
 
-One drive at a time: a RaceTrack drive and a FoldPark ride both move VMD's
-camera. Starting a drive ends a FoldPark ride first. Starting a FoldPark ride
-during a drive is not supported.
+## Credits
+
+RaceTrack drives the cars of **FoldPark**, the protein roller coaster by the
+Contessoto lab (https://contessotolab.org/foldpark/, source
+https://github.com/contessoto/Foldpark), MIT License, Copyright (c) 2026
+Foldpark contributors (`LICENSE-FoldPark`). FoldPark's cars are drawn with
+shapes from three.js (MIT, `LICENSE-three.js`).
+
+RaceTrack carries a renamed copy of four files of FoldPark for VMD (the
+cars, the chain reader and their vector and curve helpers) in `lib/fp`. They
+keep FoldPark for VMD's own BSD 3-Clause notice
+(`lib/fp/LICENSE-FoldPark-for-VMD`). `lib/fp/FROM.json` names the commit they
+were copied from. They are never edited by hand: `tools/foldpark_copy.tcl`
+copies them again.
+
+RaceTrack is a VMD plugin built on VMDKit: it carries an exact copy of VMDKit 1.9.0 in
+`vendor/vmdkit` (`VENDOR.json` names the release, its commit and every
+file's SHA-256).
 
 ## Tests
 

@@ -1170,4 +1170,4 @@ proc ::racetrack::circuit::direction {placement v} {
     list [expr {$ax * $x + $bx * $y + $cx * $z}] [expr {$ay * $x + $by * $y + $cy * $z}] [expr {$az * $x + $bz * $y + $cz * $z}]
 }
 
-package provide racetrack::circuit 0.1.0
+package provide racetrack::circuit 0.2.0

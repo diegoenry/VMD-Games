@@ -51,4 +51,4 @@ proc ::racetrack::hotkeys::put_back {} {
     return ""
 }
 
-package provide racetrack::hotkeys 0.1.0
+package provide racetrack::hotkeys 0.2.0

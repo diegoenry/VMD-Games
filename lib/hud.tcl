@@ -15,9 +15,9 @@
 package require Tcl 8.6-
 package require vmdkit
 package require vmdkit::vmd
-package require racetrack::circuit 0.1
-package require racetrack::race 0.1
-package require racetrack::road 0.1
+package require racetrack::circuit 0.2
+package require racetrack::race 0.2
+package require racetrack::road 0.2
 
 namespace eval ::racetrack::hud {
     variable HOST RaceTrack
@@ -228,6 +228,10 @@ proc ::racetrack::hud::Panels {L} {
     lassign [Tank] a b top bottom
     lappend items {color black} {*}[Box [expr {$a - 0.016 * $k}] [expr {$bottom - 0.016 * $k}] [expr {$b + 0.016 * $k}] [expr {$top + 0.016 * $k}] 0]
     lappend items {color gray} {*}[Box $a $bottom $b $top 1]
+    # the times', and the speed's
+    set t0 [expr {-$x1}]; set t1 [expr {$t0 + 0.70 * $k}]; set b0 [expr {$hh - 0.47 * $k}]
+    set v2 [expr {-$hh + 0.03 * $k}]; set v3 [expr {-$hh + 0.17 * $k}]; set t2 [expr {$t0 + 0.52 * $k}]
+    lappend items {color black} {*}[Box $t0 $b0 $t1 $y1 0] {*}[Box $t0 $v2 $t2 $v3 0]
     if {$Maps} {
         lappend items {color black} {*}[Box $x0 $y0 $x1 $y1 0] {*}[Box $x0 $v0 $x1 $v1 0]
         lappend items {color gray} {*}[Frame $x0 $y0 $x1 $y1 1] {*}[Frame $x0 $v0 $x1 $v1 1]
@@ -271,6 +275,7 @@ proc ::racetrack::hud::Panels {L} {
             incr i
         }
     }
+    lappend items {color gray} {*}[Frame $t0 $b0 $t1 $y1 1] {*}[Frame $t0 $v2 $t2 $v3 1]
     lappend items {color white} [Words BOOST 0 [expr {$bottom + 0.022 * $k}] 0.7 middle]
     dict set Drawn marks $marks
     vmdkit vmd overlay $m panels $items -host $HOST
@@ -316,6 +321,8 @@ proc ::racetrack::hud::refresh {st ghost now} {
     variable Now
     if {$Drawn eq ""} return
     set Now $now
+    # (one of its molecules deleted by hand: the race goes on without a HUD)
+    if {[llength [mols]] < 2} { hide; return }
     # (the window's shape, as often as the words may change)
     set due [expr {$now - $SaidAt >= $WORDS || $now < $SaidAt}]
     if {$due} {
@@ -353,19 +360,19 @@ proc ::racetrack::hud::refresh {st ghost now} {
     set state [dict get $st state]
     if {!$due && $state eq [lindex $Said 0]} return
     set text {}
-    set x [expr {-$hw + 0.04 * $k}]
+    set x [expr {-$hw + 0.07 * $k}]
     set lap [expr {max(1, [dict get $st lap])}]
     set time [expr {max(0.0, [dict get $st time])}]
-    lappend text white [Words "LAP $lap/[dict get $st laps]" $x [expr {$hh - 0.11 * $k}] 1.4]
-    lappend text white [Words [clock_words $time] $x [expr {$hh - 0.22 * $k}] 1.6]
-    if {[dict get $st best] ne ""} { lappend text white [Words "BEST [clock_words [dict get $st best]]" $x [expr {$hh - 0.30 * $k}] 0.9] }
+    lappend text white [Words "LAP $lap/[dict get $st laps]" $x [expr {$hh - 0.13 * $k}] 1.4]
+    lappend text white [Words [clock_words $time] $x [expr {$hh - 0.24 * $k}] 1.6]
+    if {[dict get $st best] ne ""} { lappend text white [Words "BEST [clock_words [dict get $st best]]" $x [expr {$hh - 0.32 * $k}] 0.9] }
     if {[dict get $st rival] ne "" && [dict get $st gap] ne "" && $state ne "lights"} {
         if {[dict get $st gap] > 0} { set shade orange } else { set shade green }
-        lappend text $shade [Words "[gap_words [dict get $st gap]] [dict get $st rival]" $x [expr {$hh - 0.39 * $k}] 1.2]
+        lappend text $shade [Words "[gap_words [dict get $st gap]] [dict get $st rival]" $x [expr {$hh - 0.41 * $k}] 1.1]
     } elseif {[dict get $st rival] ne ""} {
-        lappend text white [Words "against: [dict get $st rival]" $x [expr {$hh - 0.39 * $k}] 1.2]
+        lappend text white [Words "against: [dict get $st rival]" $x [expr {$hh - 0.41 * $k}] 1.1]
     }
-    lappend text white [Words "[expr {round(3.6 * [dict get $st v])}] km/h" $x [expr {-$hh + 0.06 * $k}] 1.8]
+    lappend text white [Words "[expr {round(3.6 * [dict get $st v])}] km/h" $x [expr {-$hh + 0.07 * $k}] 1.7]
     if {$Maps} {
         lassign [dict get $Drawn label] lx ly
         lappend text white [Words [string trim "[dict get $st residue]  [dict get $st element]"] $lx $ly 0.8 middle]
@@ -411,4 +418,4 @@ proc ::racetrack::hud::refresh {st ghost now} {
     vmdkit vmd overlay $m words $items -host $HOST
 }
 
-package provide racetrack::hud 0.1.0
+package provide racetrack::hud 0.2.0

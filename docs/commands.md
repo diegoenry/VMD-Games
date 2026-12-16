@@ -81,10 +81,15 @@ isNucleic}`, one a chain or segment. A label is what `racetrack build
 
 Start a race, or go on after `racetrack pause`. The car stands 10 m before
 the line; the lights take 3 seconds, and the throttle is dead until they go
-out. Every molecule's view follows the car (the chase or cockpit camera); the
-views, the projection and the clips as they were are put back by `racetrack
-stop`. A FoldPark ride going on is left first: both move every molecule's
-view. `{RACETRACK STATE}` before a build.
+out. `{RACETRACK STATE}` before a build.
+
+With the `chase` and `cockpit` cameras every molecule's view follows the car,
+under a sky and a haze of the race's own (two of VMD's colours, 31 and 32, are
+lent for it), and the axes are hidden. An orange ball on the structure is at the
+residue the car is on. When the race ends, by `racetrack stop` or any other way,
+the views, the display's settings, the colours and the 3D window's keys are as
+they were. A FoldPark ride going on is left first: both move every molecule's
+view.
 
 The car: throttle 9 m/s² up to 144 km/h, brake 20. A bend asks v²·curvature of
 the road's grip (17 m/s²): the road gives a little under half by itself, the
@@ -93,8 +98,8 @@ shorter. Grass, from 3.6 m off the middle, slows the car to 25 km/h; the fence
 at 6.5 m takes 85% of its speed. A loop or a jump taken too slowly is a fall:
 2.5 s, and the car rolls again at 65 km/h, 60 m before.
 
-In the window, the keys drive: ↑ or W throttle, ↓ or S brake, ← → or A D
-steer. From a script, `racetrack input` holds them.
+The keys are listed under `racetrack gui`. From a script, `racetrack input`
+holds them.
 
 ## `racetrack pause`
 
@@ -103,9 +108,9 @@ drive` goes on.
 
 ## `racetrack stop`
 
-End the race: the views, the projection and the clips as they were before
-`racetrack drive`, the car and the pickups gone. `racetrack drive` starts a new
-race.
+End the race: VMD's display and keys as they were before `racetrack drive`, the
+cars, the pickups and the maps gone, the circuit still there. `racetrack drive`
+starts a new race.
 
 ## `racetrack reset`
 

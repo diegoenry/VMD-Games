@@ -234,11 +234,29 @@ testkit same "drive_overview: and the user's again" [screen [theirs]] $want
 racetrack camera chase
 racetrack stop
 
+# a piece of the race deleted: the race goes on without it
+foreach what {hud hudlive ghost marker car pickups} {
+    racetrack build -mol $ubq -flex none
+    start
+    mol delete [::racetrack::road::mol_of $what]
+    steps 20
+    testkit same "drive_piece_deleted: $what" [st state] racing
+    racetrack stop
+}
+
 # the source deleted mid-race
 set views [vmdkit vmd views [list $other]]
 start
+set ::logged {}
+proc logged {args} { lappend ::logged $args }
+vmdkit logto logged
 mol delete $ubq
+# (a tick may come before VMD's news of it)
+set ::racetrack::drive::Last [expr {[clock milliseconds] - 50}]
+::racetrack::drive::Beat
 after 200 {set ::waited 1}; vwait ::waited
+vmdkit logto ""
+testkit same "drive_source_deleted: nothing to complain about" $::logged {}
 testkit same "drive_source_deleted: all cleared" [list [st state] [vmdkit vmd owned_all -host RaceTrack]] {idle {}}
 testkit same "drive_source_deleted: the other view back" [vmdkit vmd views [list $other]] $views
 testkit same "drive_source_deleted: no background error" $::bgerrors {}
@@ -274,4 +292,4 @@ if {[file exists [file join $fp pkgIndex.tcl]]} {
 }
 mol delete $other
 testkit same "drive: no background error" $::bgerrors {}
-testkit done -min 66
+testkit done -min 73

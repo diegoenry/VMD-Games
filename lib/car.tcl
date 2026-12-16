@@ -339,4 +339,4 @@ proc ::racetrack::car::spot {car c} {
     dict create s $s phi $phi d $d z $z
 }
 
-package provide racetrack::car 0.1.0
+package provide racetrack::car 0.2.0

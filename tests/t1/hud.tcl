@@ -49,6 +49,37 @@ foreach shape {{1100 700 6 -2} {600 900 6 -2} {1600 500 6 -2} {1100 700 4 -1}} {
     testkit same "hud_corners: $shape: nothing off the screen" $out 0
     testkit check "hud_corners: $shape: the maps at its right edge" {$right > 0.95 * [dict get $L hw]}
 }
+# the times and the speed on panels of their own: whatever is behind them, they can be read
+proc off_panel {} {
+    set black 0; set boxes {}
+    foreach s [shapes [hud]] {
+        if {[lindex $s 0] eq "color"} { set black [expr {[lindex $s 1] in {black 16}}] }
+        if {$black && [lindex $s 0] eq "triangle"} { lappend boxes [lrange $s 1 3] }
+    }
+    set out {}
+    set letter [expr {$::racetrack::hud::LETTER * [dict get $::racetrack::hud::Drawn layout hh]}]
+    foreach s [shapes [live]] {
+        if {[lindex $s 0] ne "text"} continue
+        lassign [lindex $s 1] x y
+        if {$x > -0.25 * [dict get $::racetrack::hud::Drawn k]} continue
+        set right [expr {$x + [string length [lindex $s 2]] * $letter * [dict get [lrange $s 3 end] size]}]
+        set on 0
+        foreach b $boxes {
+            set xs [lsort -real [lmap p $b {lindex $p 0}]]; set ys [lsort -real [lmap p $b {lindex $p 1}]]
+            if {$x >= [lindex $xs 0] && $right <= [lindex $xs end] && $y >= [lindex $ys 0] && $y <= [lindex $ys end]} { set on 1 }
+        }
+        if {!$on} { lappend out [lindex $s 2] }
+    }
+    return $out
+}
+# (with a best race and a rival on it too, and a gap of minutes)
+set words {}
+foreach {state gap} {lights "" racing -123.456} {
+    set st [dict replace [racetrack status] state $state best 754.32 rival flat-out gap $gap time 754.32 v 60]
+    ::racetrack::hud::refresh $st "" [incr ::later 100]
+    lappend words [llength [texts]] {*}[off_panel]
+}
+testkit same "hud_readable: every word of the times and the speed on a panel" $words {7 7}
 set ::racetrack::hud::Window ""
 display height 6; display distance -2
 steps 200
@@ -122,4 +153,4 @@ testkit check "hud_time: 1.5 ms or less" {$us <= 1500}
 racetrack stop
 racetrack clear
 mol delete $cll; mol delete $ema
-testkit done -min 28
+testkit done -min 29

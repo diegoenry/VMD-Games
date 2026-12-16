@@ -86,4 +86,4 @@ proc ::racetrack::source::frames {m residues} {
     return $out
 }
 
-package provide racetrack::source 0.1.0
+package provide racetrack::source 0.2.0
