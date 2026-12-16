@@ -81,4 +81,105 @@ set brute [lmap p $xyz {
 }]
 testkit same "circuit_burial: as a brute force counts" [${C}::burial $res(1EMA)] $brute
 
-testkit done -min 22
+# --- the ring -------------------------------------------------------------------------------------
+
+proc ends {c} { lindex [dict get $c P] end }
+# The sharpest corner's radius.
+proc tightest {c} {
+    set k 0.0
+    foreach x [dict get $c K] { set k [expr {max($k, abs($x))}] }
+    if {$k == 0} { return 1e9 }
+    expr {1.0 / $k}
+}
+# The nearest two points of the road more than 45 m apart along it, every other metre.
+proc nearest {c} {
+    set P [::racetrack::circuit::drawn $c]
+    set n [llength $P]
+    set cells [dict create]
+    set pts {}
+    for {set i 0} {$i < $n} {incr i 2} {
+        lassign [lindex $P $i] x y
+        lappend pts $i $x $y
+        dict lappend cells [expr {int(floor($x / 20.0))}],[expr {int(floor($y / 20.0))}] $i $x $y
+    }
+    set best 1e9
+    foreach {i x y} $pts {
+        set cx [expr {int(floor($x / 20.0))}]; set cy [expr {int(floor($y / 20.0))}]
+        foreach dx {-1 0 1} {
+            foreach dy {-1 0 1} {
+                set key [expr {$cx + $dx}],[expr {$cy + $dy}]
+                if {![dict exists $cells $key]} { continue }
+                foreach {j u v} [dict get $cells $key] {
+                    set along [expr {abs($i - $j)}]
+                    if {min($along, $n - $along) < 46} { continue }
+                    set d [expr {($x - $u) ** 2 + ($y - $v) ** 2}]
+                    if {$d < $best} { set best $d }
+                }
+            }
+        }
+    }
+    expr {sqrt($best)}
+}
+foreach {id chain} $STRUCTURES { set ring($id) [${C}::ring $res($id)] }
+
+foreach {id chain} $::rtest::FIXTURES {
+    set x [rtest::fixture $id]
+    set c $ring($id)
+    testkit near "ring_$id: the corners' turns" [worst [lmap s [dict get $c segs] {lindex $s 2}] [lmap s [dict get $x segs] {lindex $s 2}]] 0 0.0087
+    testkit near "ring_$id: its length" [dict get $c n] [dict get $x n] 2
+    set far 0.0
+    set i 0
+    foreach p [dict get $x P] {
+        set far [expr {max($far, hypot([lindex $p 0] - [lindex [dict get $c P] $i 0], [lindex $p 1] - [lindex [dict get $c P] $i 1]))}]
+        incr i 10
+    }
+    testkit near "ring_$id: where it goes, every ten metres" $far 0 1.5
+    testkit near "ring_$id: the turning kept" [dict get $c keep] [dict get $x keep] 0.01
+    testkit same "ring_$id: the same loops and jumps" [lmap o [dict get $c stands] {list [lindex $o 0] [format %.2f [lindex $o 2]]}] \
+        [lmap o [dict get $x stands] {list [lindex $o 0] [format %.2f [lindex $o 2]]}]
+    testkit near "ring_$id: in the same places" [worst [lmap o [dict get $c stands] {lindex $o 1}] [lmap o [dict get $x stands] {lindex $o 1}]] 0 2
+}
+foreach {id chain} $STRUCTURES {
+    set c $ring($id)
+    lassign [ends $c] x y
+    lassign [lindex [dict get $c P] 0] x0 y0
+    testkit check "ring_closed_$id: the end meets the start" {hypot($x - $x0, $y - $y0) < 1.5}
+    lassign [lindex [dict get $c P] end-1] x1 y1
+    lassign [lindex [dict get $c P] 1] x2 y2
+    set turn [expr {atan2($y2 - $y0, $x2 - $x0) - atan2($y - $y1, $x - $x1)}]
+    testkit near "ring_closed_$id: without a kink" [::racetrack::fp::vec::wrappi $turn] 0 0.15
+    testkit check "ring_closed_$id: 70% of the turning kept or more" {[dict get $c keep] >= 0.70}
+    testkit check "ring_closed_$id: no corner tighter than 16 m" {[tightest $c] >= 15.9}
+    testkit same "ring_closed_$id: an entry a metre" [lmap k {P K kind res} {llength [dict get $c $k]}] [lrepeat 4 [dict get $c n]]
+    testkit check "ring_apart_$id: no two stretches within 14 m (every other metre: 13.9)" {[nearest $c] >= 13.9}
+}
+testkit check "ring_same_twice" {[${C}::ring $res(1UBQ)] eq $ring(1UBQ)}
+
+# odd chains: each makes a lap
+set thirds {}
+set k 0
+foreach r $res(1UBQ) { if {[incr k] % 3} { lappend thirds $r } }
+set odd [list "8 residues of helix" [chain_of HHHHHHHH] "8 of loop" [chain_of LLLLLLLL] "a helix of 40" [chain_of [string repeat H 40]] \
+    "20 of loop" [chain_of [string repeat L 20]] "1UBQ with every third residue missing" $thirds]
+foreach {what chain} $odd {
+    set c [${C}::ring $chain]
+    lassign [ends $c] x y
+    testkit check "circuit_odd_chains: $what ([dict get $c n] m)" {[dict get $c n] >= 400 && hypot($x, $y) < 1.5 && [tightest $c] >= 15.9}
+}
+set long {}
+for {set k 0} {$k < 8} {incr k} {
+    foreach r $res(1EMA) {
+        lassign [dict get $r xyz] x y z
+        lappend long [dict replace $r num [expr {[dict get $r num] + 300 * $k}] xyz [list [expr {$x + 60.0 * $k}] $y $z]]
+    }
+}
+set t0 [clock milliseconds]; ${C}::ring $res(1EMA); set t1 [clock milliseconds]
+set c [${C}::ring $long]
+set t2 [clock milliseconds]
+lassign [ends $c] x y
+testkit check "circuit_odd_chains: 1768 residues ([dict get $c n] m)" {hypot($x, $y) < 1.5 && [tightest $c] >= 15.9}
+testkit note [format "ring_time: 1EMA %.2f s, 1768 residues %.2f s" [expr {($t1 - $t0) / 1000.0}] [expr {($t2 - $t1) / 1000.0}]]
+testkit check "ring_time: 1EMA in 2 s" {$t1 - $t0 <= 2000}
+testkit check "ring_time: 1768 residues in 12 s" {$t2 - $t1 <= 12000}
+
+testkit done -min 80

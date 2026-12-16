@@ -20,6 +20,7 @@
 # pickups ({s d residue}), rounds (loop → its 64 frames).
 
 package require Tcl 8.6-
+package require vmdkit
 package require racetrack::fp::vec 0.1
 
 namespace eval ::racetrack::circuit {
@@ -35,6 +36,16 @@ namespace eval ::racetrack::circuit {
     variable LANDING 25.0      ;# m of straight after the break
     variable BREAK0 6.0        ;# m: a break, and 1 m a missing residue
     variable BREAK_MAX 14.0
+    variable LIMIT [expr {105 * acos(-1) / 180}]   ;# the road's heading against the ring's
+    variable CLEAR 14.0        ;# m between the centre lines of two stretches
+    variable APART 45          ;# m along the road: nearer ones are one stretch
+    variable WIDTH 8           ;# the search's states
+    variable PACE 14.0         ;# m between its points
+    variable Y_IN -90.0        ;# m: how far it lets the road wander from the ring
+    variable Y_OUT 170.0
+    variable LOOP_MIN 8        ;# residues of helix, at least, for a loop
+    variable LOOP_ROOM 80.0    ;# m of straight, at least
+    variable LOOP_SHIFT 8.0    ;# m a loop moves the road sideways
 }
 
 # --- the chain's axes and burial ----------------------------------------------------------------
@@ -315,6 +326,408 @@ proc ::racetrack::circuit::segments {residues} {
         }
     }
     lappend segs [list L $LINK 0.0 -1 -1] [list grid [expr {$GRID / 2}] 0.0 -1 -1]
+}
+
+# --- the senses of the corners ------------------------------------------------------------------
+
+# The segments that are corners, as indices.
+proc ::racetrack::circuit::Corners {segs} {
+    set out {}
+    set i 0
+    foreach s $segs {
+        if {[lindex $s 0] eq "L"} { lappend out $i }
+        incr i
+    }
+    return $out
+}
+
+# Each corner's sense, searched on the circuit unrolled into a strip: the
+# best WIDTH answers, each a dict segment → turn. A state is {cost x y heading
+# path turns}, path the points so far, x y s each. It keeps the true angles (a
+# heading beyond LIMIT is cut, at a cost), likes the natural sense a little
+# better, keeps the road near the ring and no two stretches near each other.
+proc ::racetrack::circuit::search {segs} {
+    variable LIMIT
+    variable CLEAR
+    variable RMIN
+    variable WIDTH
+    variable PACE
+    variable Y_IN
+    variable Y_OUT
+    set idx [Corners $segs]
+    set clear2 [expr {($CLEAR + 4.0 + 0.4 * $PACE) ** 2}]
+    set states [list [list 0.0 0.0 0.0 0.0 {0.0 0.0 0.0} {}]]
+    set j 0
+    foreach i [lrange $idx 1 end-1] {
+        incr j
+        set straight 0.0
+        foreach s [lrange $segs [expr {$i + 1}] [expr {[lindex $idx $j+1] - 1}]] { set straight [expr {$straight + [lindex $s 1]}] }
+        lassign [lindex $segs $i] - length want
+        set new {}
+        foreach state $states {
+            lassign $state cost x y de path turns
+            set s0 [lindex $path end]
+            # the two senses (one, when they come to the same)
+            set opts [dict create]
+            foreach sense {1 -1} extra {0.0 0.12} {
+                set T [expr {$de + $sense * $want}]
+                set loss 0.0
+                if {abs($T) > $LIMIT} {
+                    set loss [expr {abs($T) - $LIMIT}]
+                    if {$T > 0} { set T $LIMIT } else { set T [expr {-$LIMIT}] }
+                }
+                set loss [expr {$loss + $extra}]
+                set key [format %.3f $T]
+                if {![dict exists $opts $key] || $loss < [dict get $opts $key]} { dict set opts $key $loss }
+            }
+            dict for {T loss} $opts {
+                set dd [expr {$T - $de}]
+                set l [expr {max($length, abs($dd) * $RMIN * 1.34)}]
+                set k [expr {max(2, int($l / $PACE))}]
+                set more {}
+                set px $x; set py $y
+                for {set q 1} {$q <= $k} {incr q} {
+                    set th [expr {$de + $dd * $q / $k}]
+                    set px [expr {$px + cos($th) * $l / $k}]
+                    set py [expr {$py + sin($th) * $l / $k}]
+                    lappend more $px $py [expr {$s0 + $l * $q / $k}]
+                }
+                if {$straight > 1} {
+                    set k [expr {max(1, int($straight / $PACE))}]
+                    set x1 $px; set y1 $py
+                    for {set q 1} {$q <= $k} {incr q} {
+                        set px [expr {$x1 + cos($T) * $straight * $q / $k}]
+                        set py [expr {$y1 + sin($T) * $straight * $q / $k}]
+                        lappend more $px $py [expr {$s0 + $l + $straight * $q / $k}]
+                    }
+                }
+                set near 0
+                set over 0.0
+                foreach {u v w} $more {
+                    if {$v > $Y_OUT} { set over [expr {max($over, $v - $Y_OUT)}] }
+                    if {$v < $Y_IN} { set over [expr {max($over, $Y_IN - $v)}] }
+                    set before [expr {$w - 50}]
+                    foreach {a b c} $path {
+                        if {$c >= $before} { break }
+                        if {($a - $u) * ($a - $u) + ($b - $v) * ($b - $v) < $clear2} { incr near; break }
+                    }
+                }
+                dict set turns $i $dd
+                lappend new [list [expr {$cost + 2.0 * $loss + 1.5 * $near + 0.02 * $over}] $px $py $T [concat $path $more] $turns]
+            }
+        }
+        set states [lrange [Ranked $new {{cost x y de} { expr {$cost + 0.004 * abs($y)} }}] 0 [expr {$WIDTH - 1}]]
+    }
+    lmap s [Ranked $states {{cost x y de} { expr {$cost + 0.01 * abs($y) + 0.3 * abs($de)} }}] { lindex $s 5 }
+}
+
+# States sorted by what a lambda of {cost x y heading} gives, ties as they came.
+proc ::racetrack::circuit::Ranked {states lambda} {
+    set keyed [lmap s $states { list [apply $lambda {*}[lrange $s 0 3]] $s }]
+    lmap k [lsort -real -index 0 $keyed] { lindex $k 1 }
+}
+
+# --- closing the ring ---------------------------------------------------------------------------
+
+# Each segment's turn and length in metres on the ring: {turn length count}.
+# The ring's 360° go to the corners in proportion to their length (and eps of
+# it to the straights), shifted by a and b, which close it.
+proc ::racetrack::circuit::Shares {segs a b eps} {
+    variable RMIN
+    set tau [expr {2 * acos(-1)}]
+    set total 0.0
+    set weights {}
+    foreach s $segs {
+        switch -- [lindex $s 0] {
+            L { set w [lindex $s 1] }
+            grid - G { set w 0.0 }
+            default { set w [expr {$eps * [lindex $s 1]}] }
+        }
+        lappend weights $w
+        set total [expr {$total + $w}]
+    }
+    set acc 0.0
+    set out {}
+    foreach s $segs w $weights {
+        set turn 0.0
+        set l [lindex $s 1]
+        if {$w > 0} {
+            set f [expr {$tau * ($acc + $w) / $total}]
+            set g [expr {$tau * $acc / $total}]
+            set turn [expr {[lindex $s 2] + ($f + $a * (cos($f) - 1) + $b * sin($f)) - ($g + $a * (cos($g) - 1) + $b * sin($g))}]
+            set acc [expr {$acc + $w}]
+        }
+        set l [expr {max($l, abs($turn) * $RMIN * 1.34)}]
+        lappend out [list $turn $l [expr {max(2, [Round $l])}]]
+    }
+    return $out
+}
+
+# Where the road ends, {x y}: lay's last point, without its lists.
+proc ::racetrack::circuit::EndOf {segs a b eps} {
+    set x 0.0; set y 0.0; set th 0.0
+    foreach share [Shares $segs $a $b $eps] {
+        lassign $share turn l n
+        if {$turn == 0} {
+            set x [expr {$x + $n * cos($th)}]
+            set y [expr {$y + $n * sin($th)}]
+            continue
+        }
+        set k0 [expr {$turn / $l / 0.75}]
+        for {set i 0} {$i < $n} {incr i} {
+            set q [expr {($i + 0.5) / $n}]
+            set k $k0
+            if {$q < 0.25} { set k [expr {$k0 * $q / 0.25}] } elseif {$q > 0.75} { set k [expr {$k0 * (1 - $q) / 0.25}] }
+            set mid [expr {$th + $k / 2}]
+            set x [expr {$x + cos($mid)}]
+            set y [expr {$y + sin($mid)}]
+            set th [expr {$th + $k}]
+        }
+    }
+    list $x $y
+}
+
+# The road at every metre: {P K kind B}. A corner's curvature rises over its
+# first quarter and falls over its last.
+proc ::racetrack::circuit::lay {segs a b eps} {
+    set x 0.0; set y 0.0; set th 0.0
+    set P {}; set K {}; set kind {}; set B {}
+    foreach share [Shares $segs $a $b $eps] s $segs {
+        lassign $share turn l n
+        set k0 [expr {$turn / $l / 0.75}]
+        lappend B [llength $K]
+        for {set i 0} {$i < $n} {incr i} {
+            set q [expr {($i + 0.5) / $n}]
+            set k $k0
+            if {$q < 0.25} { set k [expr {$k0 * $q / 0.25}] } elseif {$q > 0.75} { set k [expr {$k0 * (1 - $q) / 0.25}] }
+            set mid [expr {$th + $k / 2}]
+            set x [expr {$x + cos($mid)}]
+            set y [expr {$y + sin($mid)}]
+            set th [expr {$th + $k}]
+            lappend P [list $x $y]
+            lappend K $k
+        }
+        lappend kind {*}[lrepeat $n [lindex $s 0]]
+    }
+    dict create P $P K $K kind $kind B $B
+}
+
+# The ring closed by Newton's method on a and b, what is left (under half a
+# metre) spread over the lap: lay's dict, or "" when it does not close.
+proc ::racetrack::circuit::close_ring {segs eps} {
+    set a 0.0; set b 0.0
+    set e 1e-3
+    set gaps {}
+    for {set round 0} {$round < 40} {incr round} {
+        lassign [EndOf $segs $a $b $eps] gx gy
+        set gap [expr {hypot($gx, $gy)}]
+        if {$gap < 0.5} { break }
+        # (it fails by going round and round: the same gap as two rounds before, twice)
+        if {$round > 3 && abs($gap - [lindex $gaps end-1]) < 0.01 * $gap
+            && abs([lindex $gaps end] - [lindex $gaps end-2]) < 0.01 * $gap} { return "" }
+        lappend gaps $gap
+        lassign [EndOf $segs [expr {$a + $e}] $b $eps] ax ay
+        lassign [EndOf $segs $a [expr {$b + $e}] $eps] bx by
+        set j00 [expr {($ax - $gx) / $e}]; set j10 [expr {($ay - $gy) / $e}]
+        set j01 [expr {($bx - $gx) / $e}]; set j11 [expr {($by - $gy) / $e}]
+        set det [expr {$j00 * $j11 - $j01 * $j10}]
+        if {$det == 0} { return "" }
+        set da [expr {(-$gx * $j11 + $gy * $j01) / $det}]
+        set db [expr {(-$gy * $j00 + $gx * $j10) / $det}]
+        set f [expr {min(1.0, 0.5 / max(1e-9, hypot($da, $db)))}]
+        set a [expr {$a + $f * $da}]
+        set b [expr {$b + $f * $db}]
+        if {abs($a) > 6 || abs($b) > 6} { return "" }
+    }
+    set c [lay $segs $a $b $eps]
+    lassign [lindex [dict get $c P] end] gx gy
+    if {hypot($gx, $gy) > 1} { return "" }
+    set n [llength [dict get $c P]]
+    set i 0
+    dict set c P [lmap p [dict get $c P] {
+        incr i
+        list [expr {[lindex $p 0] - $gx * $i / $n}] [expr {[lindex $p 1] - $gy * $i / $n}]
+    }]
+    return $c
+}
+
+# What stands on the straights: {loop s radius a b} on the middle of a helix of
+# 8 residues or more with 80 m of road, {jump s break a b} at a gap's lip.
+proc ::racetrack::circuit::obstacles {c} {
+    variable LOOP_MIN
+    variable LOOP_ROOM
+    variable RUNUP
+    variable RAMP
+    set out {}
+    set B [concat [dict get $c B] [llength [dict get $c K]]]
+    set j 0
+    foreach s [dict get $c segs] {
+        set a [lindex $B $j]; set b [lindex $B [incr j]]
+        set residues [expr {[lindex $s 4] - [lindex $s 3] + 1}]
+        if {[lindex $s 0] eq "H" && $residues >= $LOOP_MIN && $b - $a >= $LOOP_ROOM} {
+            lappend out [list loop [expr {($a + $b) / 2.0}] [expr {max(6.0, min(12.0, 6.0 + 0.4 * ($residues - 8)))}] $a $b]
+        } elseif {[lindex $s 0] eq "G"} {
+            lappend out [list jump [expr {$a + $RUNUP + $RAMP}] [lindex $s 5] $a $b]
+        }
+    }
+    return $out
+}
+
+proc ::racetrack::circuit::Smooth {x} {
+    set x [expr {max(0.0, min(1.0, $x))}]
+    expr {$x * $x * (3 - 2 * $x)}
+}
+
+# The centre line as drawn, {x y} a metre: a loop's road goes round LOOP_SHIFT
+# to the side, so it leaves the straight by half of that before the loop, and
+# comes back after it. (The car does not feel this drift.)
+proc ::racetrack::circuit::drawn {c} {
+    variable LOOP_SHIFT
+    set P [dict get $c P]
+    set n [llength $P]
+    set half [expr {$LOOP_SHIFT / 2}]
+    foreach o [obstacles $c] {
+        lassign $o what at - a b
+        if {$what ne "loop"} { continue }
+        for {set i $a} {$i < $b} {incr i} {
+            if {$i < $at} {
+                set off [expr {-$half * [Smooth [expr {($i - $a) / double(max(1, $at - $a - 5))}]]}]
+            } else {
+                set off [expr {$half * (1 - [Smooth [expr {($i - $at - 5) / double(max(1, $b - $at - 5))}]])}]
+            }
+            # (P's own neighbours: a loop stands on a straight)
+            lassign [lindex [dict get $c P] [expr {($i + 1) % $n}]] x1 y1
+            lassign [lindex [dict get $c P] [expr {($i - 1 + $n) % $n}]] x0 y0
+            set len [expr {max(1e-9, hypot($x1 - $x0, $y1 - $y0))}]
+            lassign [lindex [dict get $c P] $i] x y
+            lset P $i [list [expr {$x - ($y1 - $y0) / $len * $off}] [expr {$y + ($x1 - $x0) / $len * $off}]]
+        }
+    }
+    return $P
+}
+
+# The segments between two stretches that come within CLEAR, loops and all.
+proc ::racetrack::circuit::too_close {c} {
+    variable CLEAR
+    variable APART
+    set P [drawn $c]
+    set n [llength $P]
+    set clear2 [expr {$CLEAR * $CLEAR}]
+    set cells [dict create]
+    set pairs {}
+    for {set i 0} {$i < $n} {incr i 4} {
+        lassign [lindex $P $i] x y
+        set cx [expr {int(floor($x / $CLEAR))}]; set cy [expr {int(floor($y / $CLEAR))}]
+        foreach dx {-1 0 1} {
+            foreach dy {-1 0 1} {
+                set key [expr {$cx + $dx}],[expr {$cy + $dy}]
+                if {![dict exists $cells $key]} { continue }
+                foreach {j u v} [dict get $cells $key] {
+                    if {($x - $u) * ($x - $u) + ($y - $v) * ($y - $v) >= $clear2} { continue }
+                    set along [expr {$i - $j}]
+                    if {min($along, $n - $along) >= $APART} { lappend pairs $j $i }
+                }
+            }
+        }
+        dict lappend cells $cx,$cy $i $x $y
+    }
+    set B [dict get $c B]
+    set count [llength $B]
+    set hit [dict create]
+    foreach {p q} $pairs {
+        set sa [SegmentAt $B $p]; set sb [SegmentAt $B $q]
+        if {$q - $p <= $n / 2.0} {
+            for {set k $sa} {$k <= $sb} {incr k} { dict set hit $k 1 }
+        } else {
+            for {set k $sb} {$k < $count} {incr k} { dict set hit $k 1 }
+            for {set k 0} {$k <= $sa} {incr k} { dict set hit $k 1 }
+        }
+    }
+    dict keys $hit
+}
+
+# The segment metre i lies in.
+proc ::racetrack::circuit::SegmentAt {B i} { lsearch -integer -sorted -bisect $B $i }
+
+# The circuit that keeps the most of the chain's turning: n segs B P K kind
+# res keep axes stands. Of the search's answers each is laid out and closed;
+# the corners between stretches that come too close are eased by a fifth, and
+# it is tried again.
+proc ::racetrack::circuit::ring {residues {progress ""}} {
+    variable LIMIT
+    set base [segments $residues]
+    set idx [Corners $base]
+    set inner [lrange $idx 1 end-1]
+    set true 0.0
+    foreach i $inner { set true [expr {$true + abs([lindex $base $i 2])}] }
+    set best ""
+    set answers [search $base]
+    set tried 0
+    foreach turns $answers {
+        vmdkit tick $progress $tried [llength $answers]
+        incr tried
+        set limit [dict create]
+        foreach i $idx { dict set limit $i $LIMIT }
+        for {set round 0} {$round < 60} {incr round} {
+            set segs $base
+            set want 0.0; set de 0.0
+            foreach i $inner {
+                set want [expr {$want + [dict get $turns $i]}]
+                set T [expr {max(-[dict get $limit $i], min([dict get $limit $i], $want))}]
+                lset segs $i 2 [expr {$T - $de}]
+                set de $T
+            }
+            lset segs [lindex $idx end] 2 [expr {-$de}]
+            set c ""
+            foreach eps {0.0 0.15 1.0} {
+                set c [close_ring $segs $eps]
+                if {$c ne ""} { break }
+            }
+            set ease $idx
+            if {$c ne ""} {
+                dict set c segs $segs
+                set ease [lmap k [too_close $c] { if {$k ni $idx} { continue }; set k }]
+                if {![llength $ease]} {
+                    set kept 0.0
+                    foreach i $inner { set kept [expr {$kept + abs([lindex $segs $i 2])}] }
+                    dict set c keep [expr {$kept / max($true, 1e-9)}]
+                    if {$best eq "" || [dict get $c keep] > [dict get $best keep]} { set best $c }
+                    break
+                }
+            }
+            foreach i $ease { dict set limit $i [expr {0.8 * [dict get $limit $i]}] }
+        }
+        if {$best ne "" && [dict get $best keep] > 0.85} { break }
+    }
+    if {$best eq ""} {
+        # (never seen: an oval, every corner its share of the ring and no more)
+        set segs [lmap s $base { lreplace $s 2 2 0.0 }]
+        set best [close_ring $segs 1.0]
+        dict set best segs $segs
+        dict set best keep 0.0
+    }
+    vmdkit tick $progress [llength $answers] [llength $answers]
+    dict set best n [llength [dict get $best K]]
+    dict set best res [ResidueAt $best]
+    dict set best axes [axes_of $residues]
+    dict set best stands [obstacles $best]
+    return $best
+}
+
+# Each metre's residue, -1 off the chain.
+proc ::racetrack::circuit::ResidueAt {c} {
+    set out {}
+    set B [concat [dict get $c B] [llength [dict get $c K]]]
+    set j 0
+    foreach s [dict get $c segs] {
+        set m [expr {[lindex $B $j+1] - [lindex $B $j]}]
+        incr j
+        lassign $s t - - a b
+        if {$a < 0} { lappend out {*}[lrepeat $m -1]; continue }
+        set count [expr {max(1, $b - $a + 1)}]
+        for {set i 0} {$i < $m} {incr i} { lappend out [expr {$a + int($count * ($i + 0.5) / $m)}] }
+    }
+    return $out
 }
 
 package provide racetrack::circuit 0.1.0
