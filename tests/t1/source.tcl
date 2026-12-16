@@ -1,6 +1,5 @@
 # T1 · a chain read from VMD (lib/source.tcl): its residues in order with
-# their structure, the file it came from, its frames fitted, and the stage's
-# placement; ligands left out; what cannot be raced refused; VMD left as
+# their structure, the file it came from, its frames fitted; ligands left out; what cannot be raced refused; VMD left as
 # found.
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
@@ -21,7 +20,7 @@ testkit same "source_1ubq: in order" [lmap r [lrange $res 0 2] {dict get $r num}
 testkit check "source_1ubq: helices and strands" {"HELIX" in [lmap r $res {dict get $r ss}] && "SHEET" in [lmap r $res {dict get $r ss}]}
 testkit same "source_1ubq: one frame, its file" [list [dict get $got frames] [dict get $got file]] {1 1UBQ.pdb}
 testkit same "source_1ubq: the residue's keys" [lsort [dict keys [lindex $res 0]]] {b index ins name num ss xyz}
-testkit same "source_1ubq: placement" [llength [dict get $got placement]] 4
+testkit same "source_1ubq: no placement: that is the circuit's" [dict exists $got placement] 0
 testkit check "source_1ubq: a label" {[string match "$ubq:*" [dict get $got label]]}
 
 # 1UBQ with a free glutamate written in its chain, far away

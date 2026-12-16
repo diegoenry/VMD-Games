@@ -1,63 +1,75 @@
-# `racetrack` — its commands
+# RaceTrack's commands
 
 ```tcl
 package require racetrack
 ```
 
-Unfold a protein chain into a race stage and drive it against the clock. Each command has a section headed by its call: `tests/t0/rules.tcl`
+Race round a protein: its chain laid out as a closed circuit, driven against
+the clock. Each command has a section headed by its call: `tests/t0/rules.tcl`
 fails when an exported command has none, or a section names no command.
 
-A script builds a stage and clears it:
+A script builds a circuit and races on it:
 
 ```tcl
 set m [mol new 1ubq.pdb waitfor all]
-racetrack build -mol $m -mutations "K48R I23K"   ;# the stage drawn under the structure
-racetrack drive                                   ;# the camera behind the car
-racetrack input throttle on                       ;# (the window's ↑ key)
-racetrack stop                                    ;# the view as it was
-racetrack clear                                   ;# VMD as it was
+racetrack build -mol $m -mutations "K48L"   ;# the circuit drawn under the structure
+racetrack drive                             ;# the lights, then the race
+racetrack input throttle on                 ;# (the window's ↑ key)
+racetrack stop                              ;# the view as it was
+racetrack clear                             ;# VMD as it was
 ```
 
 Errors are `{RACETRACK USAGE}` (a call written wrong), `{RACETRACK VALUE}`
 (a value refused) and `{RACETRACK STATE}` (nothing built yet).
 
-## `racetrack build ?-mol top? ?-piece ""? ?-mutations ""? ?-flex auto? ?-color ss? ?-layout stage?`
+## `racetrack build ?-mol top? ?-piece ""? ?-mutations ""? ?-flex auto? ?-color ss? ?-laps auto?`
 
-**Build a stage.** Unfold a protein chain of a molecule loaded in VMD into a race stage and draw it under the structure. Returns the number of the road's molecule.
+**Build a circuit.** Lay a protein chain of a molecule loaded in VMD out as a closed racing circuit and draw it under the structure. Returns the number of the road's molecule.
 
 | Option | Default | |
 |---|---|---|
 | `-mol` | `top` | **Molecule** (a molecule: top, its number or its name). The molecule whose chain is raced. |
 | `-piece` |  | **Chain** (text). The chain or segment to race, as racetrack pieces labels it (chain A, segment PROA); empty: the first protein chain. |
-| `-mutations` |  | **Mutations** (text). Mutations to drive through as gates, like K48R A28V (the residue's letter, its number, the new letter), separated by spaces or commas. |
+| `-mutations` |  | **Mutations** (text). Mutations made to the chain before it is raced, like K48R A28V (the residue's letter, its number, the new letter), separated by spaces or commas. One to a big hydrophobic residue adds a pickup, one away from it takes one. |
 | `-flex` | `auto` | **Flexibility** (one of `auto` (Auto), `bfactor` (B-factor), `plddt` (pLDDT), `trajectory` (Trajectory), `none` (None)). Where the road sways and slips: from a trajectory's motion, the pLDDT of a predicted model, the B-factor, or nowhere. Auto: the trajectory when there are frames, pLDDT for a file named like a predicted model, else the B-factor. |
 | `-color` | `ss` | **Colour** (one of `ss` (Structure), `flex` (Flexibility)). The road's colours: secondary structure (VMD's Structure colours) or flexibility (VMD's colour scale). |
-| `-layout` | `stage` | **Layout** (one of `stage` (Stage)). How the chain is laid out: an unfolded stage from the first residue to the last. |
+| `-laps` | `auto` | **Laps** (one of `auto` (Auto), `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`). The laps of a race. Auto: about 3.5 km of them, 3, 2 or 1. |
 
-The chain becomes a road 12 m a residue (drawn at 1/1.65 Å a metre, the
-size of FoldPark's cars), from a 40 m starting grid to an 80 m run-off.
-Strands are straights, helices weave (one weave a helix turn), and loops
-bend the way the chain bends. The road dips where the chain is buried and
-climbs where it is exposed. A gap in the model (α carbons more than 4.2 Å
-apart) is a ramp and a jump of 8 m and 2.5 m a missing residue, at most 24 m.
-The stage lies 10 Å under the protein, in its plane, and is seen in the
-protein's view, so it stays under it as you turn it.
+**The circuit.** Helices and strands are straights, loops are corners, and the
+start straight joins the chain's two ends. A corner turns by the real angle
+between the elements either side of it; whether it turns left or right is
+chosen so that the road never meets itself. The road is 12 m a residue (less
+on chains of more than 160 residues, 6 m from 320), drawn at 1/1.65 Å a metre,
+the size of FoldPark's cars. It lies 6 Å under the lowest α carbon, in the
+protein's plane, with the protein over the middle of its infield, and is seen
+in the protein's view.
 
-A mutation is a gate at its residue: left lane when the new residue is more
-hydrophobic (Kyte–Doolittle, by more than 1), right lane when it is more
-polar, centre lane otherwise. A mutation whose residue is not in the chain,
-or is another amino acid, is refused before anything is drawn
-(`{RACETRACK VALUE}`: `A48R: residue 48 is LYS (K), not A`).
+- **Loops** stand on helices of 8 residues or more: the longer the helix, the
+  larger the loop (6 to 12 m of radius). The engine does not pull in a loop;
+  the run-up must do, 67 to 95 km/h at its foot, or boost.
+- **Jumps** are at gaps in the model (α carbons more than 4.2 Å apart): an 8°
+  ramp and a break of 6 m and 1 m a missing residue, at most 14 m.
+- **Hills** follow burial: the road dips where the chain is buried.
+- **Soft road** is where the chain is flexible: it sways, has no kerbs, and
+  grips up to 40% less.
+- **Pickups** stand on the big hydrophobic residues (Val, Leu, Ile, Met, Phe,
+  Trp), on the side their side chain points.
+
+What is not true of the protein: its ends are not joined; a corner may turn
+the other way than the chain does; the ring adds its 360° to the corners; a
+few corners are eased where the road would come too close to itself.
+
+A mutation whose residue is not in the chain, or is another amino acid, is
+refused before anything is drawn (`{RACETRACK VALUE}`: `A48R: residue 48 is
+LYS (K), not A`). MD residue names count as their amino acid (HSD, HIE, … are
+H; MSE is M). A residue with an insertion code cannot be named: the first
+residue with that number is taken.
 
 The road is drawn in a molecule of RaceTrack's own (`RaceTrack road
-<molecule>:<chain>`), reused when you build again; flexible stretches, when
-there are any, in two more (`RaceTrack flex …` at rest, `RaceTrack sway …`
-the stretches near the car, swaying). Mutations may name MD residue names
-by their amino acid (HSD, HIE, … are H; MSE is M). A residue with an
-insertion code cannot be named: the first residue with that number is
-taken. RaceTrack's own
-molecules are refused as a source, as is a molecule with no coordinates yet
-and a chain of fewer than 8 residues.
+<molecule>:<chain>`), reused when you build again; soft road, when there is
+any, in two more (`RaceTrack flex …` at rest, `RaceTrack sway …` the stretches
+near the car). RaceTrack's own molecules are refused as a source, as is a
+molecule with no coordinates yet and a chain of fewer than 8 residues.
 
 ## `racetrack pieces ?mol?`
 
@@ -67,39 +79,37 @@ isNucleic}`, one a chain or segment. A label is what `racetrack build
 
 ## `racetrack drive`
 
-Start driving, or go on after `racetrack pause`. The car waits on the
-starting grid, 10 m before the start line; the clock starts at the first
-throttle. Every molecule's view follows the car (the chase or cockpit
-camera); the views, the projection and the clips as they were are put back
-by `racetrack stop`. A FoldPark ride going on is left first: both move every
-molecule's view. `{RACETRACK STATE}` before a build.
+Start a race, or go on after `racetrack pause`. The car stands 10 m before
+the line; the lights take 3 seconds, and the throttle is dead until they go
+out. Every molecule's view follows the car (the chase or cockpit camera); the
+views, the projection and the clips as they were are put back by `racetrack
+stop`. A FoldPark ride going on is left first: both move every molecule's
+view. `{RACETRACK STATE}` before a build.
+
+The car: throttle 9 m/s² up to 144 km/h, brake 20. A bend asks v²·curvature of
+the road's grip (17 m/s²): the road gives a little under half by itself, the
+wheel the rest, and beyond it the car runs wide. The inside of a bend is
+shorter. Grass, from 3.6 m off the middle, slows the car to 25 km/h; the fence
+at 6.5 m takes 85% of its speed. A loop or a jump taken too slowly is a fall:
+2.5 s, and the car rolls again at 65 km/h, 60 m before.
 
 In the window, the keys drive: ↑ or W throttle, ↓ or S brake, ← → or A D
-steer, Space pause, C the next camera, R a new run, Esc stop. From a
-script, `racetrack input` holds them.
-
-The car: throttle 7 m/s² up to 32 m/s, brake 14, rolling 1.2 when the
-throttle is off. A bend asks v²/r of the road's grip (9 m/s², 40% less at
-the most flexible): a car too fast for it slides out. More than 3.6 m off
-the centre line, or short of a jump's landing: back on the road, stopped,
-2 s added. A gate driven through takes 1 s off; one passed outside its posts
-adds 2 s.
+steer. From a script, `racetrack input` holds them.
 
 ## `racetrack pause`
 
-Pause the drive: the car and the clock stop, the camera stays.
-`racetrack drive` goes on.
+Pause the race: the car and the clock stop, the camera stays. `racetrack
+drive` goes on.
 
 ## `racetrack stop`
 
-Stop driving: the views, the projection and the clips as they were before
-`racetrack drive`. The car stays where it was; `racetrack drive` goes on
-from there.
+End the race: the views, the projection and the clips as they were before
+`racetrack drive`, the car and the pickups gone. `racetrack drive` starts a new
+race.
 
 ## `racetrack reset`
 
-The car back on the starting grid, stopped, the gates open again: a new
-run. The runs driven are kept.
+A new race, from the lights.
 
 ## `racetrack camera ?chase|cockpit|overview?`
 
@@ -112,33 +122,42 @@ current one.
 The car: one of FoldPark's five, `comet`, `pulse`, `nova`, `skylark`,
 `orbit`. With none, the current one.
 
-## `racetrack runs`
+## `racetrack map ?on|off?`
 
-The runs driven on this stage: `{last {t …} best t}`, the last five newest
-first, in seconds (the clock, the penalties, less the gate bonuses).
-Building again clears them.
+The maps on the screen.
+
+## `racetrack rival ?auto|flat-out|careful|expert|best|off?`
+
+The ghost to race.
+
+## `racetrack records ?clear?`
+
+This circuit's records.
 
 ## `racetrack status`
 
-Where the drive is: a dict of `state` (`idle`, `ready`, `driving`,
-`paused`, `stopped`), `camera`, `car`, `s` (m along the road), `d` (m across,
-+ right), `v` (m/s), `time` (s, the run's), `finished`, `best`, `flex` (the
-flexibility used: `bfactor`, `plddt`, `trajectory` or `none`), `mutations`
-and `length` (m).
+Where the race is: a dict of `state` (`idle`, `ready`, `lights`, `racing`,
+`paused`, `finished`), `lap` and `laps`, `s` (m along the road since the start
+line), `d` (m across, + left), `v` (m/s), `time` (s, the race's; negative at
+the lights), `lap_time`, `best`, `medal`, `rival`, `charge` (the boost tank, 0
+to 1), `residue` and `element` (where the car is: `Lys 27`, `helix 1`),
+`camera`, `car`, `flex` (the flexibility used: `bfactor`, `plddt`,
+`trajectory` or `none`), `mutations`, `length` (m a lap), `loops` and `jumps`.
 
 ## `racetrack input ?action on|off?`
 
-The driving actions held: `throttle`, `brake`, `left`, `right`. With an
-action and `on` or `off`, holds or lets it go. The window's keys hold
-them; a script can too.
+The driving actions held: `throttle`, `brake`, `left`, `right`, `boost`. With
+an action and `on` or `off`, holds or lets it go. The window's keys hold
+them; a script can too. Boost pulls without the throttle too.
 
 ## `racetrack gui`
 
-The window: build a stage, drive it, and the run board.
+The window: build a circuit, race on it, and the board.
 
 ## `racetrack clear`
 
-Everything RaceTrack made deleted (the road and the car), VMD as it found it.
+Everything RaceTrack made deleted (the road, the car and the rest), VMD as it
+found it.
 
 ## `racetrack version`
 

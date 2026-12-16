@@ -1,4 +1,4 @@
-# racetrack — Unfold a protein chain into a race stage and drive it against the clock.
+# racetrack — Race round a protein: its chain as a closed circuit, driven against the clock.
 # Built on VMDKit (vendor/vmdkit); docs/commands.md describes the commands.
 # The cars and the chain reader are FoldPark's (https://contessotolab.org/foldpark/,
 # https://github.com/contessoto/Foldpark, MIT), copied in lib/fp.
@@ -10,7 +10,10 @@ package require vmdkit
 vmdkit need RaceTrack 1.9
 package require vmdkit::vmd
 package require vmdkit::spec
-package require racetrack::stage 0.1
+package require racetrack::circuit 0.1
+package require racetrack::car 0.1
+package require racetrack::driver 0.1
+package require racetrack::race 0.1
 package require racetrack::features 0.1
 package require racetrack::source 0.1
 package require racetrack::road 0.1
@@ -19,22 +22,23 @@ package require racetrack::drive 0.1
 namespace eval ::racetrack {
     variable version 0.1.0
     # (subcommands go to cmd_<name>: some are named like Tcl's commands, T-NS2)
-    variable SUBCOMMANDS {build pieces drive pause stop reset camera car runs status input clear gui version}
-    # the stage built: {mol label stage placement residues f stretches disp
-    # gates flex mutations color road}; "" before a build
+    variable SUBCOMMANDS {build pieces drive pause stop reset camera car map rival records status input clear gui version}
+    # the circuit built: {mol label circuit placement residues f stretches
+    # samples disp flex mutations color laps road id}, id its fingerprint; ""
+    # before a build
     variable State ""
     variable BUILD [vmdkit spec parse {
         name build
-        title "Build a stage"
-        help {Unfold a protein chain of a molecule loaded in VMD into a race
-              stage and draw it under the structure. Returns the number of the
-              road's molecule.}
+        title "Build a circuit"
+        help {Lay a protein chain of a molecule loaded in VMD out as a closed
+              racing circuit and draw it under the structure. Returns the number
+              of the road's molecule.}
         param mol mol top "Molecule" {The molecule whose chain is raced.}
         param piece text "" "Chain" {The chain or segment to race, as racetrack pieces labels it (chain A, segment PROA); empty: the first protein chain.}
-        param mutations text "" "Mutations" {Mutations to drive through as gates, like K48R A28V (the residue's letter, its number, the new letter), separated by spaces or commas.}
+        param mutations text "" "Mutations" {Mutations made to the chain before it is raced, like K48R A28V (the residue's letter, its number, the new letter), separated by spaces or commas. One to a big hydrophobic residue adds a pickup, one away from it takes one.}
         param flex choice auto "Flexibility" {Where the road sways and slips: from a trajectory's motion, the pLDDT of a predicted model, the B-factor, or nowhere. Auto: the trajectory when there are frames, pLDDT for a file named like a predicted model, else the B-factor.} values {auto bfactor plddt trajectory none} labels {auto Auto bfactor B-factor plddt pLDDT trajectory Trajectory none None}
         param color choice ss "Colour" {The road's colours: secondary structure (VMD's Structure colours) or flexibility (VMD's colour scale).} values {ss flex} labels {ss Structure flex Flexibility}
-        param layout choice stage "Layout" {How the chain is laid out: an unfolded stage from the first residue to the last.} values {stage} labels {stage Stage}
+        param laps choice auto "Laps" {The laps of a race. Auto: about 3.5 km of them, 3, 2 or 1.} values {auto 1 2 3 4 5 6 7 8 9} labels {auto Auto 1 1 2 2 3 3 4 4 5 5 6 6 7 7 8 8 9 9}
     }]
     namespace ensemble create -command ::racetrack \
         -map [dict create {*}[concat {*}[lmap c $SUBCOMMANDS {list $c ::racetrack::cmd_$c}]]]
@@ -73,7 +77,7 @@ proc ::racetrack::Molid {spec call} {
     ::racetrack::source::check $m $call
 }
 
-# Build a stage; see the spec BUILD.
+# Build a circuit; see the spec BUILD.
 proc ::racetrack::cmd_build {args} {
     variable BUILD
     set P [Rethrow { vmdkit spec values $BUILD $args -call "racetrack build" }]
@@ -87,12 +91,10 @@ proc ::racetrack::Build {P progress} {
     set call "racetrack build"
     set m [Molid [dict get $P mol] $call]
     vmdkit tick $progress 0 10
-    # (a drive going on stops first, so that the view put back is the user's)
-    ::racetrack::drive::stop
     set src [::racetrack::source::residues_of $m [dict get $P piece] $call]
     set residues [dict get $src residues]
     set muts [::racetrack::features::mutations [dict get $P mutations] $residues]
-    vmdkit tick $progress 3 10
+    vmdkit tick $progress 1 10
     set flex [dict get $P flex]
     if {$flex eq "auto"} { set flex [::racetrack::features::auto_source [dict get $src frames] [dict get $src file]] }
     set disp {}
@@ -103,21 +105,28 @@ proc ::racetrack::Build {P progress} {
         }
         set frames [::racetrack::source::frames $m $residues]
         set values [::racetrack::features::rmsf $frames]
-        set disp [::racetrack::features::displacements $frames [lindex [dict get $src placement] 3]]
+        set disp [::racetrack::features::displacements $frames [lindex [::racetrack::circuit::axes_of $residues] 3]]
     } else {
         set values [lmap r $residues {dict get $r b}]
     }
     set f [::racetrack::features::flex $values $flex]
     set stretches [::racetrack::features::stretches $f]
-    vmdkit tick $progress 5 10
-    set stage [::racetrack::stage::layout $residues]
-    set gates [::racetrack::features::gates $muts $stage]
+    set residues [::racetrack::features::mutate $residues $muts]
+    vmdkit tick $progress 2 10
+    set c [::racetrack::car::ready [::racetrack::circuit::build $residues $f [vmdkit part $progress 0.2 0.6]]]
+    set placement [::racetrack::circuit::placement $c $residues]
+    set laps [dict get $P laps]
+    if {$laps eq "auto"} { set laps [::racetrack::driver::laps_for [dict get $c n]] }
     vmdkit tick $progress 7 10
-    set road [::racetrack::road::paint $stage [dict get $src placement] [dict get $src label] $m \
-        [dict create color [dict get $P color] f $f stretches $stretches residues $residues gates $gates]]
-    set State [dict create mol $m label [dict get $src label] stage $stage placement [dict get $src placement] \
-        residues $residues f $f stretches $stretches disp $disp gates $gates flex $flex \
-        mutations [lmap x $muts {dict get $x label}] color [dict get $P color] road $road]
+    # (a race going on stops here, when nothing can be refused any more, so that
+    # the view put back is the user's)
+    ::racetrack::drive::stop
+    set road [::racetrack::road::paint $c $placement [dict get $src label] $m \
+        [dict create color [dict get $P color] f $f residues $residues]]
+    set State [dict create mol $m label [dict get $src label] circuit $c placement $placement residues $residues \
+        f $f stretches $stretches samples [dict get [::racetrack::features::sway_runs $c $stretches] samples] disp $disp \
+        flex $flex mutations [lmap x $muts {dict get $x label}] color [dict get $P color] laps $laps road $road \
+        id [::racetrack::race::fingerprint $c $laps]]
     ::racetrack::drive::take $State
     vmdkit tick $progress 10 10
     return $road
@@ -134,7 +143,8 @@ proc ::racetrack::cmd_pieces {args} {
 }
 
 # Everything RaceTrack made deleted, VMD as it found it.
-proc ::racetrack::cmd_clear {} {
+proc ::racetrack::cmd_clear {args} {
+    NoArgs clear {*}$args
     variable State
     ::racetrack::drive::forget
     ::racetrack::road::clear
@@ -142,7 +152,7 @@ proc ::racetrack::cmd_clear {} {
     return ""
 }
 
-# The stage forgotten (its molecules gone).
+# The circuit forgotten (its molecules gone).
 proc ::racetrack::Forget {} { variable State; set State "" }
 
 proc ::racetrack::NoArgs {call args} {
@@ -151,16 +161,16 @@ proc ::racetrack::NoArgs {call args} {
     }
 }
 
-# Drive: start, or go on after a pause.
+# Start a race at the lights, or go on after a pause.
 proc ::racetrack::cmd_drive {args} { NoArgs drive {*}$args; ::racetrack::drive::start }
 
-# Pause the drive; racetrack drive goes on.
+# Pause the race; racetrack drive goes on.
 proc ::racetrack::cmd_pause {args} { NoArgs pause {*}$args; ::racetrack::drive::halt }
 
-# Stop: the user's view back.
+# End the race: the user's view back.
 proc ::racetrack::cmd_stop {args} { NoArgs stop {*}$args; ::racetrack::drive::stop }
 
-# The car back on the starting grid, for a new run.
+# A new race, from the lights.
 proc ::racetrack::cmd_reset {args} { NoArgs reset {*}$args; ::racetrack::drive::reset }
 
 # The camera: chase, cockpit or overview; with none, the current one.
@@ -179,10 +189,17 @@ proc ::racetrack::cmd_car {args} {
     ::racetrack::drive::car {*}$args
 }
 
-# The last runs and the best.
-proc ::racetrack::cmd_runs {args} { NoArgs runs {*}$args; ::racetrack::drive::runs }
+# The maps on the screen, the rival to race, this circuit's records.
+foreach {name words} {map ?on|off? rival ?auto|flat-out|careful|expert|best|off? records ?clear?} {
+    proc ::racetrack::cmd_$name {args} [string map [list %n $name %w $words] {
+        if {[llength $args] > 1} {
+            return -code error -errorcode {RACETRACK USAGE} "wrong # args: should be \"racetrack %n %w\""
+        }
+        return -code error -errorcode {RACETRACK STATE} "racetrack %n: not yet"
+    }]
+}
 
-# Where the drive is.
+# Where the race is.
 proc ::racetrack::cmd_status {args} { NoArgs status {*}$args; ::racetrack::drive::status }
 
 # The driving actions held; an action and on|off sets one.
@@ -200,8 +217,8 @@ proc ::racetrack::cmd_gui {args} {
     ::racetrack::gui::show
 }
 
-# The stage built, "" before a build (for the window and the tests).
-proc ::racetrack::stage_built {} { variable State; return $State }
+# The circuit built, "" before a build (for the window and the tests).
+proc ::racetrack::circuit_built {} { variable State; return $State }
 
 package provide racetrack 0.1.0
 

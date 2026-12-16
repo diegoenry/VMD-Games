@@ -2,9 +2,8 @@
 #
 # Flexibility f (0..1) for each residue, from the B-factor, pLDDT, or the
 # motion of a trajectory; the flexible stretches (two or more residues at
-# f ≥ 0.4) sway and grip less. The mutations the player types (K48R) are
-# gates: the lane tells the change in hydrophobicity (Kyte–Doolittle), left
-# when the mutant is more hydrophobic, right when more polar.
+# f ≥ 0.4) sway, and grip less (racetrack::circuit). The mutations the player
+# types (K48R) change the chain that is raced: which residues are pickups.
 
 package require Tcl 8.6-
 package require racetrack::fp::vec 0.1
@@ -12,16 +11,12 @@ package require racetrack::fp::chain 0.1
 
 namespace eval ::racetrack::features {
     variable SCALE 1.65
-    variable STEP 12.0
     variable FLEX_MIN 0.4      ;# f from which a residue is flexible
     variable SWAY 1.5          ;# m of sway at f = 1
     variable SWAY_PERIOD 2.0   ;# s
     variable SWAY_PHASE 0.5    ;# rad a residue
     variable FPS 8.0           ;# a trajectory's frames a second
     variable DISP_MAX 2.5      ;# m
-    variable GRIP_LOSS 0.6
-    variable LANE 2.2          ;# m between lanes
-    variable LANE_KD 1.0       ;# the change in Kyte–Doolittle that moves a gate off the centre lane
     variable PREDICTED {alphafold colabfold esmfold boltz chai _unrelaxed_ _relaxed_ ranked_}
     # residue names standing for an amino acid (CHARMM, AMBER, modified)
     variable PARENT {HSD HIS HSE HIS HSP HIS HSC HIS HID HIS HIE HIS HIP HIS HIS1 HIS HIS2 HIS
@@ -106,12 +101,6 @@ proc ::racetrack::features::stretches {f} {
     return $out
 }
 
-# The grip left at flexibility f.
-proc ::racetrack::features::grip {f} {
-    variable GRIP_LOSS
-    expr {1.0 - $GRIP_LOSS * $f}
-}
-
 # --- trajectories -------------------------------------------------------------------------------
 
 # Each residue's RMSF (Å) over frames of α-carbon positions, already fitted.
@@ -152,27 +141,6 @@ proc ::racetrack::features::displacements {frames up} {
 }
 
 # --- sway ---------------------------------------------------------------------------------------
-
-# The samples of the flexible stretches: {sample residue rfrac} each, rfrac
-# the residue index with the sample's place along it.
-proc ::racetrack::features::StretchSamples {stage f} {
-    variable STEP
-    set inside [dict create]
-    foreach st [stretches $f] {
-        lassign $st a b
-        for {set r $a} {$r <= $b} {incr r} { dict set inside $r 1 }
-    }
-    set out {}
-    set rs [dict get $stage rs]
-    set i 0
-    foreach r [dict get $stage res] {
-        if {$r >= 0 && [dict exists $inside $r]} {
-            lappend out [list $i $r [expr {$r + ($i - [lindex $rs $r]) / $STEP}]]
-        }
-        incr i
-    }
-    return $out
-}
 
 # Where a circuit's road sways: {runs samples}. runs are stretches of metres
 # {first last}, one after the other; samples a dict run → {metre residue place
@@ -217,12 +185,11 @@ proc ::racetrack::features::sway_runs {c stretches} {
     dict create runs $runs samples $samples
 }
 
-# The sway at time t (s): a dict sample → height offset (m), for the
-# flexible stretches' samples only (or those of samples, StretchSamples'
-# list or a part of it). Without a trajectory, a travelling wave; with one
-# (disp: each frame's displacements), the frames in turn.
-proc ::racetrack::features::sway {stage f t {disp {}} {samples ""}} {
-    if {$samples eq ""} { set samples [StretchSamples $stage $f] }
+# The sway at time t (s): a dict metre → height offset (m), at samples (a
+# run's of sway_runs), of road whose residues' flexibility is f. Without a
+# trajectory, a travelling wave; with one (disp: each frame's displacements),
+# the frames in turn.
+proc ::racetrack::features::sway {f t disp samples} {
     variable SWAY
     variable SWAY_PERIOD
     variable SWAY_PHASE
@@ -264,11 +231,9 @@ proc ::racetrack::features::Parent {name} {
 }
 
 # The mutations typed (K48R, separated by spaces or commas), in the chain's
-# residues: a list of {label wt num mut index lane d}.
+# residues: a list of {label wt num mut index}.
 proc ::racetrack::features::mutations {text residues} {
     variable ONE
-    variable LANE
-    variable LANE_KD
     set three [dict create]
     dict for {k v} $ONE { dict set three $v $k }
     set out {}
@@ -295,24 +260,18 @@ proc ::racetrack::features::mutations {text residues} {
         set have "?"
         if {[dict exists $ONE $name]} { set have [dict get $ONE $name] }
         if {$have ne $wt} { Refuse "$tok: residue $num is $name ($have), not $wt" }
-        set dkd [expr {9.0 * ([::racetrack::fp::chain::hydro [dict get $three $mut]] - [::racetrack::fp::chain::hydro $name])}]
-        if {$dkd > $LANE_KD} {
-            set lane left; set d [expr {-$LANE}]
-        } elseif {$dkd < -$LANE_KD} {
-            set lane right; set d $LANE
-        } else {
-            set lane centre; set d 0.0
-        }
-        lappend out [dict create label $tok wt $wt num $num mut $mut index $index lane $lane d $d]
+        lappend out [dict create label $tok wt $wt num $num mut $mut index $index]
     }
     return $out
 }
 
-# The gates on the stage: {label s d state} each, at the residue's centre.
-proc ::racetrack::features::gates {mutations stage} {
-    lmap m $mutations {
-        dict create label [dict get $m label] s [lindex [dict get $stage rs] [dict get $m index]] d [dict get $m d] state open
-    }
+# The residues as the mutations make them.
+proc ::racetrack::features::mutate {residues mutations} {
+    variable ONE
+    set three [dict create]
+    dict for {k v} $ONE { dict set three $v $k }
+    foreach m $mutations { lset residues [dict get $m index] [dict replace [lindex $residues [dict get $m index]] name [dict get $three [dict get $m mut]]] }
+    return $residues
 }
 
 package provide racetrack::features 0.1.0

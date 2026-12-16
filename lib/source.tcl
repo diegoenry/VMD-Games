@@ -3,14 +3,12 @@
 # The copied FoldPark chain reader gives each piece's residues in order,
 # with STRIDE's secondary structure (the user's own put back), ligands
 # written in a chain left out. Here they become RaceTrack's residues
-# {name num ins xyz ss b index}, with the molecule's file, its frames and
-# the stage's placement.
+# {name num ins xyz ss b index}, with the molecule's file and its frames.
 
 package require Tcl 8.6-
 package require vmdkit
 package require vmdkit::vmd
 package require racetrack::fp::chain 0.1
-package require racetrack::stage 0.1
 
 namespace eval ::racetrack::source {
     variable MIN_RESIDUES 8
@@ -37,7 +35,7 @@ proc ::racetrack::source::check {m call} {
 
 # The chain to race of molecule m: piece, a label as `racetrack pieces`
 # gives it, or "" for the first protein piece. A dict {residues file frames
-# placement label piece isNucleic mol}.
+# label piece isNucleic mol}.
 proc ::racetrack::source::residues_of {m piece {call "racetrack build"}} {
     variable MIN_RESIDUES
     check $m $call
@@ -62,13 +60,12 @@ proc ::racetrack::source::residues_of {m piece {call "racetrack build"}} {
             b [dict get $r bFactor] index [dict get $r index]
     }]
     if {[llength $residues] < $MIN_RESIDUES} {
-        Refuse "$call: [dict get $c label] of $name has [llength $residues] residues: a stage needs $MIN_RESIDUES residues or more"
+        Refuse "$call: [dict get $c label] of $name has [llength $residues] residues: a circuit needs $MIN_RESIDUES residues or more"
     }
     set file ""
     set files [molinfo $m get filename]
     if {[llength [lindex $files 0]]} { set file [file tail [lindex $files 0 0]] }
     dict create residues $residues file $file frames [molinfo $m get numframes] \
-        placement [::racetrack::stage::placement [lmap r $residues {dict get $r xyz}]] \
         label "$m:[dict get $c label]" piece [dict get $c label] isNucleic 0 mol $m
 }
 

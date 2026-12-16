@@ -67,7 +67,7 @@ proc ::racetrack::gui::Make {} {
     set tb [vmdkit toolbar make [vmdkit window part $w toolbar].tb -prefix Rt]
     pack $tb -fill x
     set S(tb) $tb
-    vmdkit toolbar ring $tb -tip "Building the stage"
+    vmdkit toolbar ring $tb -tip "Building the circuit"
     set main [vmdkit window part $w main]
     StagePart $main.stage
     DrivePart $main.drive
@@ -98,7 +98,7 @@ proc ::racetrack::gui::Make {} {
     if {[dict get [racetrack status] state] eq "idle"} {
         vmdkit window status $w "Choose a molecule and a chain, then Build."
     } else {
-        vmdkit window status $w "A stage is built. Drive!"
+        vmdkit window status $w "A circuit is built. Race!"
     }
 }
 
@@ -150,7 +150,7 @@ proc ::racetrack::gui::StagePart {f} {
     variable Kept
     variable FLEX
     variable COLORS
-    ttk::labelframe $f -text Stage -padding 6
+    ttk::labelframe $f -text Circuit -padding 6
     dict for {k v} $Kept { set S(v,$k) $v }
     ttk::label $f.lmol -text Molecule
     set S(mol) [vmdkit molpick make $f.mol -prefix Rt -top 0 -width 16 -command ::racetrack::gui::FillPieces]
@@ -165,7 +165,7 @@ proc ::racetrack::gui::StagePart {f} {
         -textvariable ::racetrack::gui::S(v,color)]
     ttk::label $f.lmut -text Mutations
     set S(mutations) [ttk::entry $f.mut -width 24 -textvariable ::racetrack::gui::S(v,mutations)]
-    vmdkit tip add $S(mutations) "Gates to drive through, like K48R A28V"
+    vmdkit tip add $S(mutations) "Made to the chain before it is raced, like K48R A28V"
     set S(build) [ttk::button $f.build -text Build -command ::racetrack::gui::Build]
     grid $f.lmol $f.mol $f.lpiece $f.piece -sticky w -padx 3 -pady 2
     grid $f.lflex $f.flex $f.lcolor $f.color -sticky w -padx 3 -pady 2
@@ -203,7 +203,7 @@ proc ::racetrack::gui::Build {} {
         -flex [Key2 $FLEX $S(v,flex)] -color [Key2 $COLORS $S(v,color)]]
     SetBusy 1
     vmdkit toolbar progress $S(tb) busy -text "Building…"
-    Status "Building the stage…"
+    Status "Building the circuit…"
     vmdkit job start [list ::racetrack::gui::BuildWork $argv] -host RaceTrack -label "RaceTrack build" \
         -progress ::racetrack::gui::BuildProgress -done ::racetrack::gui::Built
 }
@@ -230,10 +230,8 @@ proc ::racetrack::gui::Built {status} {
     switch -- [dict get $status state] {
         done {
             set st [racetrack status]
-            set gates [llength [dict get $st mutations]]
-            set plural s
-            if {$gates == 1} { set plural "" }
-            Status [format "Stage built: %.0f m, %d gate%s. Drive!" [dict get $st length] $gates $plural]
+            Status [format "Circuit built: %d m, loops: %d, jumps: %d, laps: %d. Race!" \
+                [dict get $st length] [dict get $st loops] [dict get $st jumps] [dict get $st laps]]
         }
         stopped { Status "Build stopped." }
         default { Status [dict get $status error] }
@@ -268,9 +266,9 @@ proc ::racetrack::gui::Able {widget on} {
 proc ::racetrack::gui::DrivePart {f} {
     variable S
     variable CAMERAS
-    ttk::labelframe $f -text Drive -padding 6
-    set S(drive) [ttk::button $f.drive -text "Drive ▶" -command ::racetrack::gui::DriveOrPause]
-    set S(reset) [ttk::button $f.reset -text "New run" -command {::racetrack::gui::Do reset}]
+    ttk::labelframe $f -text Race -padding 6
+    set S(drive) [ttk::button $f.drive -text "Race ▶" -command ::racetrack::gui::DriveOrPause]
+    set S(reset) [ttk::button $f.reset -text "New race" -command {::racetrack::gui::Do reset}]
     set S(stop) [ttk::button $f.stop -text Stop -command {::racetrack::gui::Do stop}]
     ttk::label $f.lcamera -text Camera
     set S(v,camera) [dict get $CAMERAS [racetrack camera]]
@@ -287,7 +285,7 @@ proc ::racetrack::gui::DrivePart {f} {
 
 proc ::racetrack::gui::DriveOrPause {} {
     variable w
-    if {[dict get [racetrack status] state] eq "driving"} {
+    if {[dict get [racetrack status] state] in {lights racing}} {
         Do pause
     } elseif {[Do drive]} {
         # the keys go to this window
@@ -303,8 +301,8 @@ proc ::racetrack::gui::Buttons {} {
     set built [expr {$st ne "idle" && !$Busy}]
     Able $S(drive) $built
     Able $S(reset) $built
-    Able $S(stop) [expr {$st in {driving paused}}]
-    if {$st eq "driving"} { $S(drive) configure -text "Pause ❚❚" } else { $S(drive) configure -text "Drive ▶" }
+    Able $S(stop) [expr {$st in {lights racing paused finished}}]
+    if {$st in {lights racing}} { $S(drive) configure -text "Pause ❚❚" } else { $S(drive) configure -text "Race ▶" }
 }
 
 proc ::racetrack::gui::CameraShown {args} {
@@ -324,10 +322,10 @@ proc ::racetrack::gui::BoardPart {f} {
     variable S
     ttk::labelframe $f -text "Run board" -padding 6
     set c 0
-    foreach {k label} {run "This run" last Last best Best speed Speed used Flexibility} {
+    foreach {k label} {lap Lap run "Race time" laptime "This lap" speed Speed where Where} {
         ttk::label $f.l$k -text $label
         set S(v,$k) "–"
-        set S($k) [ttk::label $f.$k -textvariable ::racetrack::gui::S(v,$k) -width 9 -font RtUIBold]
+        set S($k) [ttk::label $f.$k -textvariable ::racetrack::gui::S(v,$k) -width 12 -font RtUIBold]
         grid $f.l$k -row 0 -column $c -sticky w -padx 4
         grid $f.$k -row 1 -column $c -sticky w -padx 4
         incr c
@@ -342,14 +340,11 @@ proc ::racetrack::gui::Time {t} {
 proc ::racetrack::gui::Board {st} {
     variable S
     if {![info exists S(run)]} return
+    set S(v,lap) "[dict get $st lap] / [dict get $st laps]"
     set S(v,run) [Time [dict get $st time]]
-    set runs [racetrack runs]
-    set S(v,last) [Time [lindex [dict get $runs last] 0]]
-    set S(v,best) [Time [dict get $runs best]]
+    set S(v,laptime) [Time [dict get $st lap_time]]
     set S(v,speed) [format "%.0f km/h" [expr {3.6 * [dict get $st v]}]]
-    set used [dict get $st flex]
-    if {$used eq ""} { set used "–" }
-    set S(v,used) $used
+    set S(v,where) [string trim "[dict get $st residue] [dict get $st element]"]
 }
 
 # The drive's news: the board, the buttons, the status line.
@@ -359,8 +354,8 @@ proc ::racetrack::gui::Heard {event st} {
     Board $st
     switch -- $event {
         state { Buttons }
-        finish { Status [format "Finished in %.2f s." [lindex [dict get [racetrack runs] last] 0]] }
-        reset { Status "On the grid: throttle to start the clock." }
+        finish { Status [format "Finished in %.2f s." [dict get $st time]] }
+        reset { Status "At the lights." }
     }
 }
 
@@ -412,8 +407,8 @@ proc ::racetrack::gui::Act {what} {
     switch -- $what {
         space {
             switch -- [dict get [racetrack status] state] {
-                driving { Do pause }
-                ready - paused - stopped { Do drive }
+                lights - racing { Do pause }
+                ready - paused - finished { Do drive }
             }
         }
         camera {

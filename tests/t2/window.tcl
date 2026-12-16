@@ -32,7 +32,7 @@ if {$::invmd} {
 testkit same window_shown [racetrack gui] $w
 settle 250
 set missing {}
-foreach part {mol piece flex mutations color build drive reset stop camera car run last best speed used} {
+foreach part {mol piece flex mutations color build drive reset stop camera car lap run laptime speed where} {
     if {![info exists ::racetrack::gui::S($part)] || ![winfo exists [S $part]]} { lappend missing $part }
 }
 testkit same window_parts $missing ""
@@ -111,14 +111,14 @@ set disp [list [display get projection] [display get nearclip] [display get farc
 [S build] invoke
 for {set k 0} {$k < 100 && [vmdkit job running -host RaceTrack] ne ""} {incr k} { settle 100 }
 set said [vmdkit window status $w]
-if {[string match "Stage built*" $said]} { set said built }
+if {[string match "Circuit built*" $said]} { set said built }
 testkit same "window_build: the status line" $said built
 testkit same window_build [list [dict get [racetrack status] state] [[S build] instate disabled] [[S drive] instate disabled]] {ready 0 0}
 set views [vmdkit vmd views [list $ubq]]
 
 [S drive] invoke
 settle
-testkit same "window_drive_buttons: driving" [list [dict get [racetrack status] state] [[S drive] cget -text]] [list driving "Pause ❚❚"]
+testkit same "window_drive_buttons: racing" [list [dict get [racetrack status] state] [[S drive] cget -text]] [list lights "Pause ❚❚"]
 [S drive] invoke
 settle
 testkit same "window_drive_buttons: paused" [dict get [racetrack status] state] paused
@@ -126,28 +126,28 @@ key down space
 settle 40
 key up space
 settle 40
-testkit same "window_space: drives again" [dict get [racetrack status] state] driving
+testkit same "window_space: goes on" [dict get [racetrack status] state] lights
 [S stop] invoke
 settle
-testkit same "window_drive_buttons: stopped" [dict get [racetrack status] state] stopped
+testkit same "window_drive_buttons: stopped" [dict get [racetrack status] state] ready
 testkit same "window_drive_buttons: the views back" [vmdkit vmd views [list $ubq]] $views
 
-# a run
+# a race
 racetrack drive
-::racetrack::drive::set_car [expr {[dict get [racetrack status] length] - 85.0}] 20.0
+for {set k 0} {$k < 60} {incr k} { ::racetrack::drive::step 0.06 }
 key down Up
 settle 40
-for {set k 0} {$k < 100} {incr k} { ::racetrack::drive::step 0.05 }
+for {set k 0} {$k < 60} {incr k} { ::racetrack::drive::step 0.05 }
 settle
-set best [dict get [racetrack runs] best]
-testkit check "window_board: a run" {$best ne ""}
-testkit same "window_board: Last and Best shown" [list [S v,last] [S v,best]] [list [format "%.2f s" $best] [format "%.2f s" $best]]
+set st [racetrack status]
+testkit same "window_board: the lap and the time" [list [S v,lap] [S v,run]] [list "1 / 3" [format "%.2f s" [dict get $st time]]]
+testkit check "window_board: the key drives" {[dict get $st v] > 5}
 
 # closed mid-drive
 destroy $w
 settle 100
 testkit same window_close_mid_drive_views [vmdkit vmd views [list $ubq]] $views
-testkit same window_close_mid_drive_state [list [dict get [racetrack status] state] [racetrack input]] {stopped {}}
+testkit same window_close_mid_drive_state [list [dict get [racetrack status] state] [racetrack input]] {ready {}}
 testkit same window_close_mid_drive_no_bgerror $::bgerrors {}
 racetrack clear
 mol delete $ubq

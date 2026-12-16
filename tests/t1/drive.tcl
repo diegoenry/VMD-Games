@@ -1,8 +1,7 @@
-# T1 · driving in VMD (lib/drive.tcl): the car moves under the keys, runs
-# are timed, the views, projection and clips come back exactly, the source
-# deleted mid-drive ends it all quietly, only the flexible stretches are
-# redrawn each tick, the overview camera leaves the user's view alone, and a
-# FoldPark ride ends before a drive starts.
+# T1 · driving in VMD (lib/drive.tcl): the lights, the car under the keys, laps
+# and the finish, the views, projection and clips put back exactly, what only a
+# drive needs gone after it, the source deleted mid-race, the soft road redrawn
+# alone, the overview camera leaving the user's view, a FoldPark ride ended first.
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 package require racetrack
@@ -13,58 +12,99 @@ set ::bgerrors {}
 interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
 proc display_now {} { list [display get projection] [display get nearclip] [display get farclip] }
 proc steps {n {dt 0.016}} { for {set k 0} {$k < $n} {incr k} { ::racetrack::drive::step $dt } }
+proc st {key} { dict get [racetrack status] $key }
+proc owned {} { lsort [dict keys [vmdkit vmd owned_all -host RaceTrack]] }
+proc start {} { racetrack drive; steps 190 }
 
 set ubq [mol new [file join $data 1UBQ.pdb] waitfor all]
 set other [mol new [file join $data 1MBN.pdb] waitfor all]
 mol top $ubq
-testkit err "drive_state: no stage" { racetrack drive } "*build a stage first*" {RACETRACK STATE*}
+testkit err "drive_state: no circuit" { racetrack drive } "*build one first*" {RACETRACK STATE*}
 racetrack build -mol $ubq -flex none
-set mols [list $ubq $other [::racetrack::road::road_mol]]
+set mols [list $ubq $other [::racetrack::road::mol_of road]]
 set views [vmdkit vmd views $mols]
 set disp [display_now]
-testkit same "drive_state: ready after a build" [dict get [racetrack status] state] ready
-racetrack drive
-testkit same "drive_state: driving" [dict get [racetrack status] state] driving
-testkit same "drive_display: perspective" [display get projection] Perspective
+testkit same "drive_state: ready after a build" [st state] ready
+testkit same "drive_only_molecules: the road alone" [owned] racetrack/road
+
+# the lights: 3 s, the throttle dead
 racetrack input throttle on
-steps 125
-set st [racetrack status]
-testkit near "drive_moves: 2 s of throttle, 14 m/s" [dict get $st v] 14.0 0.3
-testkit near "drive_moves: 14 m along" [dict get $st s] 44.0 0.5
-testkit check "drive_moves: the views follow the car" {[vmdkit vmd views [list $ubq]] ne [dict create $ubq [dict get $views $ubq]]}
-testkit same "drive_car: the car shown" [molinfo [::racetrack::road::car_molecule] get drawn] 1
-racetrack pause
-testkit same "drive_pause: paused" [dict get [racetrack status] state] paused
-set s0 [dict get [racetrack status] s]
-steps 10
-testkit same "drive_pause: a paused car does not move" [dict get [racetrack status] s] $s0
 racetrack drive
+testkit same "drive_lights: waiting" [list [st state] [st time] [st lap]] {lights -3.0 0}
+testkit same "drive_display: perspective" [display get projection] Perspective
+steps 100
+testkit same "drive_lights: the throttle does nothing" [list [st state] [st v] [st s]] {lights 0.0 -10.0}
+steps 88
+testkit same "drive_lights: then off" [list [st state] [st lap]] {racing 1}
+set t0 [st time]
+steps 125
+testkit near "drive_moves: 2 s of throttle" [st v] 14.4 0.5
+testkit near "drive_moves: the clock runs with it" [expr {[st time] - $t0}] 2.0 0.02
+testkit check "drive_moves: the views follow the car" {[vmdkit vmd views [list $ubq]] ne [dict create $ubq [dict get $views $ubq]]}
+testkit check "drive_only_molecules: the car and the pickups too" {"racetrack/car" in [owned] && "racetrack/pickups" in [owned]}
+testkit same "drive_car: the car shown" [molinfo [::racetrack::road::mol_of car] get drawn] 1
+racetrack pause
+testkit same "drive_pause: paused" [st state] paused
+set s0 [st s]
+steps 10
+testkit same "drive_pause: a paused car does not move" [st s] $s0
+racetrack drive
+testkit same "drive_pause: and goes on" [list [st state] [st s]] [list racing $s0]
 racetrack stop
 testkit same "drive_views_back: every view as before" [vmdkit vmd views $mols] $views
 testkit same "drive_views_back: projection and clips" [display_now] $disp
-testkit same "drive_views_back: stopped" [dict get [racetrack status] state] stopped
-testkit same "drive_views_back: the car hidden" [molinfo [::racetrack::road::car_molecule] get drawn] 0
+testkit same "drive_views_back: ready" [st state] ready
 testkit same "drive_views_back: the top kept" [molinfo top] $ubq
+testkit same "drive_only_molecules: gone with the race" [owned] racetrack/road
 
-# a run
+# paused at the lights, and gone on
 racetrack drive
-::racetrack::drive::set_car [expr {[dict get [racetrack status] length] - 85.0}] 20.0
-steps 100
-set r [racetrack runs]
-testkit same "drive_run_recorded: one run" [llength [dict get $r last]] 1
-testkit same "drive_run_recorded: the best is it" [dict get $r best] [lindex [dict get $r last] 0]
+steps 50
+racetrack pause
+racetrack drive
+testkit same "drive_pause: at the lights too" [st state] lights
+racetrack stop
+
+# laps and the finish
+racetrack build -mol $ubq -flex none -laps 2
+start
+set n [st length]
+testkit same "drive_stop_drive: a new race, from the lights" [list [st lap] [expr {[st s] < 5}]] {1 1}
+::racetrack::drive::set_car [expr {$n - 5}] 30
+steps 20
+testkit same "drive_laps: the second" [st lap] 2
+testkit check "drive_laps: the lap's own time" {[st lap_time] < 1.0}
+::racetrack::drive::set_car [expr {2 * $n - 5}] 30
+steps 20
+testkit same "drive_laps: the finish" [list [st state] [st lap]] {finished 2}
+set t [st time]
+steps 400
+testkit same "drive_laps: the clock stopped, the car too, whatever is held" [list [expr {[st time] == $t}] [st v]] {1 0.0}
+racetrack drive
+testkit same "drive_laps: and again from the lights" [list [st state] [st s]] {lights -10.0}
+steps 200
 racetrack reset
-testkit near "drive_reset: back on the grid" [dict get [racetrack status] s] 30.0 1e-9
-testkit same "drive_reset: the runs kept" [llength [dict get [racetrack runs] last]] 1
+testkit same "drive_reset: a new race from the lights" [list [st state] [st s]] {lights -10.0}
+racetrack stop
 racetrack input throttle off
+
+# a pickup taken
+racetrack build -mol $ubq -flex none
+start
+set c [dict get [racetrack::circuit_built] circuit]
+lassign [lindex [dict get $c pickups] 0] s d
+::racetrack::drive::set_car [expr {$s - 2}] 20 $d
+steps 12
+testkit same "drive_pickup: in the tank, and off the road" \
+    [list [format %.2f [st charge]] [expr {"p0" in [lmap x [vmdkit vmd drawn -host RaceTrack] {lindex $x 0}]}]] {0.20 0}
+testkit check "drive_where: the residue and its element" {[regexp {^[A-Z][a-z]{2} \d+$} [st residue]] && [regexp {^(helix|strand|loop)} [st element]]}
 racetrack stop
 
 # overview: the user's view untouched while driving
 racetrack camera overview
 set views [vmdkit vmd views $mols]
-racetrack drive
 racetrack input throttle on
-steps 20
+start
 testkit same "drive_camera_overview: views untouched" [vmdkit vmd views [list $ubq $other]] [dict filter $views key $ubq $other]
 racetrack camera chase
 steps 2
@@ -72,19 +112,18 @@ racetrack stop
 racetrack input throttle off
 testkit same "drive_camera_overview: back to chase and stopped, the views as before" [vmdkit vmd views $mols] $views
 
-# the sway: only the flexible stretches redrawn by a tick
+# the sway: only the soft stretches redrawn by a tick
 set s [atomselect $ubq "resid 8 to 14"]
 set beta [$s get beta]
 $s set beta 90
 racetrack build -mol $ubq
 $s set beta $beta
 $s delete
-testkit check "drive_sway_ticks: a stretch" {[llength [dict get [racetrack::stage_built] stretches]] >= 1}
-racetrack drive
-set r [::racetrack::road::road_mol]
-set live [vmdkit vmd owned racetrack/sway -host RaceTrack]
+testkit check "drive_sway_ticks: a stretch" {[llength [dict get [racetrack::circuit_built] stretches]] >= 1}
+start
+set r [::racetrack::road::mol_of road]
+set live [::racetrack::road::mol_of sway]
 set road_before [graphics $r list]
-steps 1
 # (the ids come back the same in a molecule emptied and drawn again: what they are tells)
 proc shapes {m} { lmap i [graphics $m list] { graphics $m info $i } }
 set before [shapes $live]
@@ -97,16 +136,15 @@ testkit check "drive_sway_ticks: a tick moves the swaying triangles" {$moved > [
 testkit same "drive_sway_ticks: the road untouched" [graphics $r list] $road_before
 racetrack stop
 
-# the source deleted mid-drive
+# the source deleted mid-race
 set views [vmdkit vmd views [list $other]]
-racetrack drive
-steps 3
+start
 mol delete $ubq
 after 200 {set ::waited 1}; vwait ::waited
-testkit same "drive_source_deleted: all cleared" [list [dict get [racetrack status] state] [vmdkit vmd owned_all -host RaceTrack]] {idle {}}
+testkit same "drive_source_deleted: all cleared" [list [st state] [vmdkit vmd owned_all -host RaceTrack]] {idle {}}
 testkit same "drive_source_deleted: the other view back" [vmdkit vmd views [list $other]] $views
 testkit same "drive_source_deleted: no background error" $::bgerrors {}
-testkit same "drive_source_deleted: the stage forgotten" [racetrack::stage_built] {}
+testkit same "drive_source_deleted: the circuit forgotten" [racetrack::circuit_built] {}
 
 # FoldPark's ride ends first
 # (FoldPark for VMD: $FOLDPARK_ROOT, else beside this plugin's folder)
@@ -127,7 +165,7 @@ if {[file exists [file join $fp pkgIndex.tcl]]} {
     foldpark ride
     racetrack drive
     testkit same "drive_foldpark_first: FoldPark's ride left" [dict get [foldpark status] state] built
-    testkit same "drive_foldpark_first: RaceTrack drives" [dict get [racetrack status] state] driving
+    testkit same "drive_foldpark_first: RaceTrack drives" [st state] lights
     racetrack stop
     testkit same "drive_foldpark_first: the user's views back, not FoldPark's ride's" [vmdkit vmd views [list $ubq $other]] $views
     foldpark clear
@@ -138,4 +176,4 @@ if {[file exists [file join $fp pkgIndex.tcl]]} {
 }
 mol delete $other
 testkit same "drive: no background error" $::bgerrors {}
-testkit done -min 30
+testkit done -min 44

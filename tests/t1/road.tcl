@@ -1,133 +1,131 @@
-# T1 · the stage drawn in VMD (lib/road.tcl) through racetrack build: one
-# road molecule of RaceTrack's own, the user's top molecule and views kept,
-# reused when built again; ramps at gaps; gates for the mutations, bad ones
-# refused before anything is made; the flexible stretches redrawn alone;
-# the car drawn once and seated; racetrack clear leaving VMD as found.
+# T1 · a circuit drawn in VMD: its parts and where they are, the flexible
+# stretches swaying in molecules of their own, the pickups, the ghost, the ball
+# on the protein, and VMD otherwise as it was.
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
+package require racetrack::circuit
+package require racetrack::features
+package require racetrack::source
+package require racetrack::road
 package require vmdkit::sandbox
-package require racetrack
-interp alias {} sandbox {} ::vmdkit::sandbox
 testkit begin road
+set C ::racetrack::circuit
+set W ::racetrack::road
 set data [file join $::plugintest::root tests data]
 proc owned {} { vmdkit vmd owned_all -host RaceTrack }
-proc ids {m} { graphics $m list }
-
-set ubq [mol new [file join $data 1UBQ.pdb] waitfor all]
-set other [mol new [file join $data 1MBN.pdb] waitfor all]
-mol top $ubq
-set views [vmdkit vmd views [list $ubq $other]]
-set road ""
-sandbox check "road_build_one_molecule: only the road molecule is new" {
-    set road [racetrack build -mol $ubq]
-} -changes {molecules traces}
-# (RaceTrack hears VMD's molecules once a stage is built: deleting the source ends it)
-# (1UBQ's B-factors give it flexible stretches: they are drawn in two
-# molecules of their own, at rest and swaying)
-testkit same "road_build_one_molecule: RaceTrack's own" [dict keys [owned]] {racetrack/road racetrack/flex racetrack/sway}
-testkit same "road_build_one_molecule: the road's" [dict get [owned] racetrack/road] $road
-testkit same "road_build_one_molecule: named for the chain" [lindex [molinfo $road get name] 0] "RaceTrack road $ubq:chain A"
-testkit same "road_build_one_molecule: the top molecule kept" [molinfo top] $ubq
-testkit same "road_build_one_molecule: the views kept" [vmdkit vmd views [list $ubq $other]] $views
-testkit same "road_build_one_molecule: the road in the source's view" [dict get [vmdkit vmd views [list $road]] $road] [dict get $views $ubq]
-testkit check "road_build_one_molecule: drawn" {[llength [ids $road]] > 1000}
-set keys [lsort -unique [lmap d [vmdkit vmd drawn -host RaceTrack] { if {[string match flex* [lindex $d 0]]} continue; lindex $d 0 }]]
-testkit same "road_build: its parts (and a flex<k> a flexible stretch)" $keys {ends ground kerbs lanes markers ramps surface}
-testkit same "road_rebuild_reuses: the same molecule" [racetrack build -mol $ubq] $road
-
-# a gap: 1UBQ without residues 10–12
-set gapped [mol fromsels [list [set s [atomselect $ubq "not resid 10 to 12"]]]]
-$s delete
-racetrack build -mol $gapped
-set ramps [lsearch -inline -index 0 [vmdkit vmd drawn -host RaceTrack] ramps]
-testkit check "road_gap_ramp: a ramp drawn" {[lindex $ramps 2] > 10}
-testkit same "road_gap_ramp: one gap" [llength [dict get [racetrack::stage_built] stage gaps]] 1
-mol delete $gapped
-
-# mutations
-racetrack build -mol $ubq -mutations "K48R I23K"
-set keys [lsort -unique [lmap d [vmdkit vmd drawn -host RaceTrack] {lindex $d 0}]]
-testkit check "road_gates: a gate a mutation" {"gate0" in $keys && "gate1" in $keys}
-testkit same "road_gates: their lanes" [lmap g [dict get [racetrack::stage_built] gates] {dict get $g d}] {0.0 2.2}
-racetrack clear
-testkit err "road_gates: a bad mutation refused" { racetrack build -mol $ubq -mutations A48R } "*48 is LYS (K), not A*" {RACETRACK VALUE*}
-testkit same "road_gates: nothing made when refused" [owned] {}
-
-# flexibility: B-factors raised on residues 8–14
-set flexy [mol new [file join $data 1UBQ.pdb] waitfor all]
-set s [atomselect $flexy "resid 8 to 14"]
-$s set beta 90
-$s delete
-racetrack build -mol $flexy
-testkit same "road_flex: the B-factor read" [dict get [racetrack::stage_built] flex] bfactor
-testkit check "road_flex: a flexible stretch" {[llength [dict get [racetrack::stage_built] stretches]] >= 1}
-set r [::racetrack::road::road_mol]
-set rest [dict get [owned] racetrack/flex]
-set live [dict get [owned] racetrack/sway]
-set nflex [llength [ids $rest]]
-testkit same "road_redraw_flex_only: at the build, every stretch at rest" [llength [ids $live]] 0
-set before [ids $r]
-set st [racetrack::stage_built]
-set sw [::racetrack::features::sway [dict get $st stage] [dict get $st f] 0.7]
-::racetrack::road::redraw_flex $sw
-testkit same "road_redraw_flex_only: the road untouched" [ids $r] $before
-testkit same "road_redraw_flex_only: with no place, every stretch swaying" [list [llength [ids $rest]] [llength [ids $live]]] [list 1 $nflex]
-testkit check "road_redraw_flex_only: some" {$nflex > 10}
-# near the car only: the others at rest, every stretch drawn once
-set ranges [dict get $::racetrack::road::Drawn ranges]
-set first [lindex [dict get $ranges 0] 0]
-set ks [::racetrack::road::near $first]
-testkit check "road_near: the stretch under the car" {0 in $ks}
-testkit check "road_near: not one 2 km ahead" {[llength [::racetrack::road::near [expr {$first + 2000}]]] == 0 || [::racetrack::road::near [expr {$first + 2000}]] ne $ks}
-::racetrack::road::redraw_flex $sw $first
-set n1 [list [llength [ids $rest]] [llength [ids $live]]]
-testkit same "road_near: every stretch drawn once, at rest or swaying" [expr {[lindex $n1 0] - 1 + [lindex $n1 1]}] $nflex
-set before [ids $rest]
-::racetrack::road::redraw_flex $sw [expr {$first + 0.5}]
-testkit same "road_near: the same stretches near, the ones at rest not redrawn" [ids $rest] $before
-# the swaying stretch drawn from its kept edges: every corner where the
-# full computation puts it
-set D $::racetrack::road::Drawn
-set sw [::racetrack::features::sway [dict get $st stage] [dict get $st f] 0.7]
-set idx [dict get $D flex 0]
-set fast [::racetrack::road::FlexItems [dict get $D bases 0] [dict get $D placement] $sw]
-set full [::racetrack::road::SurfaceItems [dict get $D stage] [dict get $D placement] $idx [dict get $D mode] [dict get $D f] [dict get $D residues] $sw]
-proc numbers {items} { set out {}; foreach it $items { foreach w [concat {*}[lrange $it 1 end]] { if {[string is double -strict $w]} { lappend out $w } } }; return $out }
-set worst 0.0
-foreach a [numbers $fast] b [numbers $full] { set worst [expr {max($worst, abs($a - $b))}] }
-testkit same "road_flex_kept_edges: as many" [list [llength $fast] [llength [numbers $fast]]] [list [llength $full] [llength [numbers $full]]]
-testkit check "road_flex_kept_edges: the same corners (within 0.002 Å)" {$worst <= 0.002}
-testkit same "road_flex: -flex none" [dict get [racetrack::stage_built] flex] bfactor
-racetrack build -mol $flexy -flex none -color flex
-testkit same "road_flex: none, no stretch" [dict get [racetrack::stage_built] stretches] {}
-mol delete $flexy
-
-# the car
-mol top $ubq
-racetrack build -mol $ubq
-set views [vmdkit vmd views [list $ubq $other]]
-set car [::racetrack::road::car comet]
-testkit check "road_car: its molecule, RaceTrack's" {[vmdkit vmd owned racetrack/car -host RaceTrack] eq $car}
-set n [llength [ids $car]]
-testkit check "road_car: drawn" {$n > 100}
-testkit same "road_car: the same car is not redrawn" [list [::racetrack::road::car comet] [llength [ids $car]]] [list $car $n]
-set pl [dict get [racetrack::stage_built] placement]
-::racetrack::road::seat [dict create position [::racetrack::stage::to_world $pl {30 0 0}] right [lindex $pl 2] up [lindex $pl 3] forward [lindex $pl 1]] [expr {1 / 1.65}]
-testkit same "road_car: seated and shown" [molinfo $car get drawn] 1
-testkit same "road_car: the other views kept" [vmdkit vmd views [list $ubq $other]] $views
-testkit same "road_car: the top kept" [molinfo top] $ubq
-
-# clear
-racetrack clear
-testkit same "road_clear: nothing of RaceTrack's left" [owned] {}
-sandbox check "road_clear: build then clear leaves VMD as found" {
-    racetrack build -mol $ubq -mutations K48R
-    ::racetrack::road::car pulse
-    racetrack clear
+proc parts {m} { lsort [lmap d [vmdkit vmd drawn -host RaceTrack] { if {[lindex $d 1] != $m} continue; lindex $d 0 }] }
+proc shapes {m} { lmap i [graphics $m list] { graphics $m info $i } }
+# The circuit of a molecule's first chain, and what draw takes.
+proc made {m {color ss}} {
+    set src [::racetrack::source::residues_of $m ""]
+    set residues [dict get $src residues]
+    set f [::racetrack::features::flex [lmap r $residues {dict get $r b}] bfactor]
+    set c [::racetrack::circuit::build $residues $f]
+    dict create c $c pl [::racetrack::circuit::placement $c $residues] residues $residues \
+        opts [dict create color $color f $f residues $residues]
 }
-testkit same "road_pieces" [lmap p [racetrack pieces $ubq] {dict get $p label}] {{chain A}}
-testkit err "road_pieces: not of its own" { racetrack build -mol $ubq; racetrack pieces [::racetrack::road::road_mol] } "*RaceTrack's own*" {RACETRACK VALUE*}
-racetrack clear
-mol delete $ubq
-mol delete $other
-testkit done -min 30
+
+set mbn [mol new [file join $data 1CLL.pdb] waitfor all]
+set ema [mol new [file join $data 1EMA.pdb] waitfor all]
+mol top $mbn
+set views [vmdkit vmd views [list $mbn $ema]]
+set M [made $mbn]
+set c [dict get $M c]; set pl [dict get $M pl]
+set road ""
+vmdkit sandbox check "road_parts: only RaceTrack's molecules are new" {
+    set road [${W}::paint $c $pl "0:chain A" $mbn [dict get $M opts]]
+} -changes {molecules}
+testkit same "road_parts: 1CLL, loops and no jump" [parts $road] {asphalt bands fence grass ground kerbs line loops start}
+testkit same "road_parts: the top molecule kept" [molinfo top] $mbn
+testkit same "road_parts: the views kept" [vmdkit vmd views [list $mbn $ema]] $views
+testkit same "road_parts: the road in the protein's view" [dict get [vmdkit vmd views [list $road]] $road] [dict get $views $mbn]
+
+# where things are: each corner of the asphalt is on the circuit
+proc corners {m} { concat {*}[lmap s [shapes $m] { if {[lindex $s 0] ne "trinorm"} continue; lrange $s 1 3 }] }
+proc nearest {points p} {
+    set best 1e9
+    foreach q $points { set best [expr {min($best, [::racetrack::fp::vec::dist2 $p $q])}] }
+    expr {sqrt($best)}
+}
+set all [corners $road]
+set want {}
+foreach s {10 731 1500} { foreach d {-2.5 2.5} { lappend want [${C}::to_world $pl [${C}::on $c $s $d]] } }
+set loop [lindex [dict get $c stands] 0]
+foreach d {-2.5 2.5} { lappend want [${C}::to_world $pl [${C}::on $c [lindex $loop 1] $d [expr {acos(-1)}]]] }
+set far 0.0
+foreach p $want { set far [expr {max($far, [nearest $all $p])}] }
+testkit check "road_where: the asphalt's edges on the circuit, at the top of a loop too (within [format %.3f $far] Å)" {$far < 0.65}
+
+# the flexible stretches: at rest in one molecule, those near the car in another
+set rest [dict get [owned] racetrack/flex]; set live [dict get [owned] racetrack/sway]
+testkit check "road_flex_only: drawn at rest" {[llength [graphics $rest list]] > 50 && [llength [graphics $live list]] == 0}
+set runs [dict get $::racetrack::road::Laid runs]
+lassign [lindex $runs 0] a b
+set before [shapes $road]
+set sway [::racetrack::features::sway [dict get $M opts f] 0.4 {} [dict get $::racetrack::road::Laid samples 0]]
+${W}::sway_road $sway [expr {$a - 20}]
+testkit same "road_flex_only: the road untouched" [shapes $road] $before
+testkit check "road_flex_only: the stretch ahead sways" {[llength [graphics $live list]] > 10}
+set was [shapes $live]
+${W}::sway_road [::racetrack::features::sway [dict get $M opts f] 0.9 {} [dict get $::racetrack::road::Laid samples 0]] [expr {$a - 20}]
+testkit check "road_flex_only: and moves" {[shapes $live] ne $was}
+testkit same "road_flex_only: its ends stay on the road" \
+    [list [lindex [dict get $::racetrack::road::Laid samples 0] 0 3] [lindex [dict get $::racetrack::road::Laid samples 0] end 3]] {0.0 0.0}
+testkit check "road_join: a stretch past the line is near from before it" {[llength $runs] > 1 && 0 in [${W}::near [expr {[dict get $c n] + $a - 20}]]}
+testkit check "road_join: from 100 m before the line, the first metres of the next lap" \
+    {[set ::racetrack::road::Laid [dict replace $::racetrack::road::Laid runs [concat [list {20 40}] [lrange $runs 1 end]]]] ne "" && 0 in [${W}::near [expr {[dict get $c n] - 100}]]}
+dict set ::racetrack::road::Laid runs $runs
+
+# the pickups
+set p [${W}::pickups_shown $c {}]
+set n [llength [dict get $c pickups]]
+testkit same "road_pickups: one each" [llength [lsearch -all -glob [parts $p] p*]] $n
+${W}::pickups_shown $c {3}
+testkit same "road_pickups: a taken one gone" [list [llength [parts $p]] [expr {"p3" in [parts $p]}]] [list [expr {$n - 1}] 0]
+${W}::pickups_shown $c {}
+testkit same "road_pickups: there again" [llength [parts $p]] $n
+
+# the ghost and the car
+${W}::car comet
+${W}::ghost comet
+set pose [${C}::frame_at $c 100]
+proc framed {pl f} {
+    lassign $f pos fw up left
+    dict create position [::racetrack::circuit::to_world $pl $pos] right [::racetrack::fp::vec::mul [::racetrack::circuit::direction $pl $left] -1] \
+        up [::racetrack::circuit::direction $pl $up] forward [::racetrack::circuit::direction $pl $fw]
+}
+${W}::seat_at car [framed $pl $pose] [expr {1 / 1.65}]
+${W}::seat_at ghost [framed $pl [${C}::frame_at $c 110]] [expr {1 / 1.65}]
+testkit same "road_ghost: both shown" [lmap k {car ghost} {molinfo [dict get [owned] racetrack/$k] get drawn}] {1 1}
+testkit check "road_ghost: see-through" {[lsearch [material list] Transparent] in [lmap s [shapes [dict get [owned] racetrack/ghost]] { if {[lindex $s 0] ne "material"} continue; lindex $s 1 }]}
+
+# the ball on the residue, in whatever frame VMD shows
+animate dup frame now $mbn
+set s [atomselect $mbn all frame 1]; $s moveby {5 0 0}; $s delete
+set r [lindex [dict get $M residues] 40]
+foreach frame {0 1} {
+    animate goto $frame
+    molinfo $mbn set frame $frame
+    ${W}::marker $mbn [dict get $r index]
+    set ball [lindex [lsearch -all -inline -index 0 [shapes [dict get [owned] racetrack/marker]] sphere] 0]
+    set s [atomselect $mbn "index [dict get $r index]" frame $frame]; set at [lindex [$s get {x y z}] 0]; $s delete
+    testkit near "road_marker: on the α carbon, frame $frame" [::racetrack::fp::vec::dist [lindex $ball 1] $at] 0 1e-2
+}
+set id [graphics [dict get [owned] racetrack/marker] list]
+${W}::drive_only
+testkit same "road_drive_only: the road's molecules stay" [lsort [dict keys [owned]]] {racetrack/flex racetrack/road racetrack/sway}
+testkit same "road_drive_only: the top and the views kept" [list [molinfo top] [vmdkit vmd views [list $mbn $ema]]] [list $mbn $views]
+
+# another circuit in the same molecules; the colours of the flexibility
+set E [made $ema flex]
+set t0 [clock milliseconds]
+set again [${W}::paint [dict get $E c] [dict get $E pl] "1:chain A" $ema [dict get $E opts]]
+set ms [expr {[clock milliseconds] - $t0}]
+testkit same "road_parts: the same molecule again" $again $road
+testkit check "road_parts: 1EMA, jumps and no loop" {"jumps" in [parts $road] && "loops" ni [parts $road]}
+testkit note "road_time: 1EMA ([dict get $E c n] m) drawn in $ms ms, [llength [graphics $road list]] objects"
+testkit check "road_time: 2 s or less" {$ms <= 2000}
+${W}::clear
+testkit same "road_clear: nothing left" [list [owned] [lsort [molinfo list]]] [list {} [lsort [list $mbn $ema]]]
+mol delete $mbn; mol delete $ema
+testkit done -min 26

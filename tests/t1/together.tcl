@@ -36,7 +36,7 @@ set ubq [mol new [file join $data 1UBQ.pdb] waitfor all]
 foldpark build -mol $ubq
 racetrack build -mol $ubq
 testkit same "together_builds: FoldPark's track kept" [dict get [foldpark status] state] built
-testkit same "together_builds: RaceTrack's stage" [dict get [racetrack status] state] ready
+testkit same "together_builds: RaceTrack's circuit" [dict get [racetrack status] state] ready
 testkit check "together_builds: their molecules apart" {[llength [lsort -unique [concat [dict values [vmdkit vmd owned_all -host FoldPark]] [dict values [vmdkit vmd owned_all -host RaceTrack]]]]] == [llength [dict values [vmdkit vmd owned_all -host FoldPark]]] + [llength [dict values [vmdkit vmd owned_all -host RaceTrack]]]}
 racetrack clear
 testkit same "together_clear: RaceTrack's clear leaves FoldPark's track" [dict get [foldpark status] state] built
