@@ -92,6 +92,11 @@ testkit check "hud_card: the shell closed" {"HEPATITIS B CORE" in $said && "42 c
 set t [${G}::start $l clock 6]; while {[dict get $t over] eq ""} { set t [${G}::tick $t 5] }
 ${H}::refresh $t 0 0 [set now [expr {$now + 10}]] -best "" -state lost
 testkit check "hud_card: lost, and why" {"THE PROTEIN CLUMPED" in [texts]}
+# a shell that grows up says so
+set l4 [vatest::level 3E8K]; set e4 [${G}::start $l4 calm 1]; while {[dict get $e4 over] eq ""} { set e4 [${G}::dock $e4 {*}[${P}::choose $e4 best]] }
+${H}::show $l4; ${H}::refresh $e4 0 0 [set now [expr {$now + 10}]] -state closed
+testkit check "hud_card: what HK97 becomes" {"and it grows into the HK97 head" in [texts]}
+${H}::show $l
 ${H}::refresh $g $site $spin [set now [expr {$now + 10}]] -best "" -state paused
 testkit check "hud_card: paused" {"PAUSED" in [texts]}
 
@@ -105,4 +110,4 @@ testkit note [format "hud_time: %.0f µs when only the time changes" $us]
 testkit check "hud_time: 2 ms or less" {$us <= 2000}
 ${H}::hide
 testkit same "hud_hide: gone" [${H}::mols] {}
-testkit done -min 24
+testkit done -min 25

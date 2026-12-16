@@ -118,6 +118,21 @@ steps 2
 testkit same "play_pause: on it goes" [list [expr {[st time] > $t}] [molinfo [${S}::mol_of shell] get drawn]] {1 1}
 virusassembler stop
 
+# --- at rest
+virusassembler play 3 -mode calm
+steps 20
+set ::drawn 0
+proc drew {call op} { if {[lindex $call 1] eq "update"} { incr ::drawn } }
+trace add execution ::display enter drew
+steps 40
+set rest $::drawn
+${A}::press Right
+steps 10
+set moving [expr {$::drawn - $rest}]
+trace remove execution ::display enter drew
+testkit check "play_rest: when nothing moves nothing is drawn ($rest, then $moving)" {$rest == 0 && $moving >= 6}
+virusassembler stop
+
 # --- keys while something moves
 virusassembler play 3 -mode calm
 lassign [best] s k; virusassembler site $s; virusassembler turn [expr {$k - [st spin]}]
@@ -200,4 +215,4 @@ testkit same "play_on: heard" [lsort -unique $::heard] {game state}
 virusassembler clear
 mol delete $mine
 vmdkit logto ""
-testkit done -min 70
+testkit done -min 71

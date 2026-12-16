@@ -14,6 +14,7 @@ package require virusassembler::records 0.1
 package require virusassembler::view 0.1
 package require virusassembler::scene 0.1
 package require virusassembler::hud 0.1
+package require virusassembler::mature 0.1
 package require virusassembler::look 0.1
 package require virusassembler::hotkeys 0.1
 
@@ -23,7 +24,8 @@ namespace eval ::virusassembler::play {
     variable SLIDE 0.25        ;# s: a piece goes home,
     variable FLY 0.6           ;# what fell goes away,
     variable LOOK 0.3          ;# the eye goes to another site,
-    variable CLOSE 4.0         ;# the closed shell turns once
+    variable CLOSE 4.0         ;# the closed shell turns once,
+    variable GROW 3.5          ;# and one that can grows
     variable SHAKE 0.007       ;# radians either way, what trembles
     variable DRIFT 0.06        ;# radians a second, the loose protein
 
@@ -32,7 +34,8 @@ namespace eval ::virusassembler::play {
     variable Site 0
     variable Spin 0
     variable Moves {}          ;# {what t …}: the first is going on
-    variable Eye ""            ;# {from to pivot0 pivot1 t}: the eye on its way
+    variable Eye ""            ;# {t long turn0 turn1 pivot0 pivot1 scale0 scale1 shift0 shift1}:
+                               ;# the eye on its way; turn1 "": whatever turns it meanwhile
     variable Want ""           ;# the turn the eye goes to or has come to
     variable Stale 0           ;# the piece in hand is to be drawn when the queue is empty
     variable Records ""
@@ -130,6 +133,7 @@ proc ::virusassembler::play::stop {} {
     End
     set was $G
     set G ""; set Moves {}; set Eye ""
+    ::virusassembler::mature::drop
     catch {::virusassembler::hud::hide}
     ::virusassembler::scene::shut
     ::virusassembler::look::give_back
@@ -185,8 +189,9 @@ proc ::virusassembler::play::again {} {
     set New {}
     set Site [lindex [::virusassembler::game::stands $G] 0]
     SetState playing
+    ::virusassembler::mature::away
     Fresh
-    Look
+    Look 0 [list [::virusassembler::scene::full_scale] $::virusassembler::scene::SHIFT]
     Draw
     Say_to game
     return ""
@@ -334,6 +339,7 @@ proc ::virusassembler::play::Docked {} {
     variable SLIDE
     variable FLY
     variable CLOSE
+    variable GROW
     set docked {}; set fell {}
     foreach n [::virusassembler::game::news $G] {
         switch -- [lindex $n 0] {
@@ -351,7 +357,11 @@ proc ::virusassembler::play::Docked {} {
         if {[dict get $G mode] eq "clock"} { append many ": +[expr {$::virusassembler::game::FELL * [llength $fell]}] s" }
         ::virusassembler::hud::say $many
     }
-    if {[dict get $G over] eq "closed"} { lappend Moves [list close 0.0 $CLOSE {}] }
+    ::virusassembler::mature::prepare [dict get $G level]
+    if {[dict get $G over] eq "closed"} {
+        lappend Moves [list close 0.0 $CLOSE {}]
+        if {[dict exists $G level then]} { lappend Moves [list grow 0.0 $GROW {}] }
+    }
     if {[dict get $G over] eq ""} { Nearest }
 }
 
@@ -395,8 +405,13 @@ proc ::virusassembler::play::Closed {} {
     variable G
     variable Records
     variable New
+    variable Eye
     ::virusassembler::scene::no_piece
     ::virusassembler::scene::cursor "" 0 0
+    # the eye goes back, to see it whole over the card
+    lassign [::virusassembler::scene::seen] R pivot scale shift
+    lassign [::virusassembler::scene::whole] far up
+    set Eye [list 0.0 0.8 $R "" $pivot {0.0 0.0 0.0} $scale $far $shift $up]
     set mode [dict get $G mode]
     set score [::virusassembler::game::score $G]
     set medal [::virusassembler::game::medal [dict get $G level] $mode $score]
@@ -407,12 +422,14 @@ proc ::virusassembler::play::Closed {} {
 
 # --- time -----------------------------------------------------------------------------------------------------
 
-# The eye to the cursor's site: on its way, or there at once.
-proc ::virusassembler::play::Look {{now 0}} {
+# The eye to the cursor's site: on its way, or there at once; with a scale and a shift
+# of its own, or those there are.
+proc ::virusassembler::play::Look {{now 0} {home {}}} {
     variable G
     variable Site
     variable Eye
     variable Want
+    variable LOOK
     set level [dict get $G level]
     set from $Want
     if {$from eq ""} { set from $::virusassembler::vec::SAME }
@@ -423,8 +440,16 @@ proc ::virusassembler::play::Look {{now 0}} {
         ::virusassembler::scene::look_from $Want $pivot
         return
     }
-    lassign [::virusassembler::scene::seen] R at
-    set Eye [list $R $Want $at $pivot 0.0]
+    lassign [::virusassembler::scene::seen] R at scale shift
+    if {[llength $home]} {
+        lassign $home scale1 shift1
+    } elseif {$Eye ne ""} {
+        # (what it was on its way to, it still is)
+        lassign [lrange $Eye 7 9] scale1 - shift1
+    } else {
+        set scale1 $scale; set shift1 $shift
+    }
+    set Eye [list 0.0 $LOOK $R $Want $at $pivot $scale $scale1 $shift $shift1]
 }
 
 # dt seconds go by.
@@ -435,11 +460,16 @@ proc ::virusassembler::play::step {dt} {
     variable Moves
     variable Eye
     variable Clock
-    variable LOOK
     variable SHAKE
     variable DRIFT
     if {$G eq "" || $State eq "paused"} { return }
     set Clock [expr {$Clock + $dt}]
+    if {$::virusassembler::scene::Disturbed} {
+        # the user loaded a molecule, and VMD turned everything to show it
+        set ::virusassembler::scene::Disturbed 0
+        ::virusassembler::hud::still
+        if {$State eq "playing"} { Look 1 }
+    }
     if {$State eq "playing" && $dt > 0} {
         set G [::virusassembler::game::tick $G $dt]
         foreach n [::virusassembler::game::news $G] {
@@ -455,27 +485,32 @@ proc ::virusassembler::play::step {dt} {
         }
         if {[dict get $G mode] eq "clock" && [dict get $G over] ne "closed"} { ::virusassembler::scene::loose [::virusassembler::game::loose $G] }
     }
+    # (nothing on its way, nothing trembling, nothing drifting: nothing to draw)
+    set moves [expr {$Eye ne "" || [llength $Moves] || [dict size [dict get $G weak]] || $::virusassembler::scene::Beads > 0 || $dt == 0}]
     # the eye
     if {$Eye ne ""} {
-        lassign $Eye A B p q t
+        lassign $Eye t long A B p q s0 s1 h0 h1
         set t [expr {$t + $dt}]
-        set u [Ease [expr {$t / $LOOK}]]
-        lassign [::virusassembler::scene::seen] - - scale shift
-        ::virusassembler::scene::look_from [::virusassembler::view::between $A $B $u] \
-            [::virusassembler::vec::along $p [::virusassembler::vec::sub $q $p] $u] $scale $shift
-        if {$u >= 1} { set Eye "" } else { lset Eye 4 $t }
+        set u [Ease [expr {$t / $long}]]
+        if {$B eq ""} { lassign [::virusassembler::scene::seen] R } else { set R [::virusassembler::view::between $A $B $u] }
+        ::virusassembler::scene::look_from $R [::virusassembler::vec::along $p [::virusassembler::vec::sub $q $p] $u] \
+            [expr {$s0 + $u * ($s1 - $s0)}] [::virusassembler::vec::along $h0 [::virusassembler::vec::sub $h1 $h0] $u]
+        if {$u >= 1} { set Eye "" } else { lset Eye 0 $t }
     }
     # the queue
     set spacing [dict get $G level spacing]
     set out $spacing; set fly 0.0
     if {[llength $Moves]} {
         lassign [lindex $Moves 0] what t long
-        set t [expr {$t + $dt}]
+        set t0 $t
+        # (it grows when that is worked out)
+        if {$what ne "grow" || [::virusassembler::mature::is_ready]} { set t [expr {$t + $dt}] }
         set u [expr {min(1.0, $t / $long)}]
         switch -- $what {
             slide { set out [expr {$spacing * (1 - [Ease $u])}] }
             fly { set fly [expr {0.9 * $u * $u}] }
-            close { ::virusassembler::scene::spin [expr {2 * acos(-1) * $dt / $long}] }
+            grow { if {$t > 0} { ::virusassembler::mature::show [Ease $u] } }
+            close { ::virusassembler::scene::spin [expr {2 * acos(-1) * (min($t, $long) - $t0) / $long}] }
         }
         if {$t >= $long} {
             set Moves [lassign $Moves move]
@@ -486,13 +521,15 @@ proc ::virusassembler::play::step {dt} {
             lset Moves 0 1 $t
         }
     }
+    if {!$moves} { Draw 0; return }
     ::virusassembler::scene::follow -out $out -shake [expr {$SHAKE * sin(34 * $Clock)}] -fly $fly -drift [expr {$DRIFT * $Clock}]
     Draw
 }
 
 proc ::virusassembler::play::Ease {u} { set u [expr {max(0.0, min(1.0, $u))}]; expr {$u * $u * (3 - 2 * $u)} }
 
-proc ::virusassembler::play::Draw {} {
+# The words, and the picture; with 0, only when the words changed.
+proc ::virusassembler::play::Draw {{all 1}} {
     variable G
     if {$G eq ""} { return }
     variable State
@@ -504,8 +541,8 @@ proc ::virusassembler::play::Draw {} {
     # (closed, and the last piece still on its way)
     set state $State
     if {$state eq "playing" && [dict get $G over] ne ""} { set state settling }
-    ::virusassembler::hud::refresh $G $Site $Spin $Clock -best $Best -state $state -new $New
-    display update
+    set drew [::virusassembler::hud::refresh $G $Site $Spin $Clock -best $Best -state $state -new $New]
+    if {$all || $drew} { display update }
 }
 
 # The next step, PERIOD ms after the last one began.

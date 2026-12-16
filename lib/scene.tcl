@@ -13,7 +13,8 @@
 # A surface once made is shown and hidden in a millisecond or two; that is why they
 # are all made at the beginning. Nothing is drawn again to move: each molecule has a
 # view of its own, and all of them follow the shell's, which the mouse may turn.
-# (mol new resets the view of every molecule: they are kept and put back round it.)
+# (A molecule made or loaded resets the view of all the others: they are kept and put
+# back round the game's own, and Disturbed says when the user loaded one.)
 
 package require Tcl 8.6-
 package require vmdkit
@@ -51,6 +52,7 @@ namespace eval ::virusassembler::scene {
     variable Views {}
     variable Top -1
     variable Listening ""
+    variable Disturbed 0       ;# 1: a molecule of the user's came, and VMD turned everything
 }
 
 proc ::virusassembler::scene::mol_of {what} {
@@ -174,6 +176,13 @@ proc ::virusassembler::scene::open_level {level {progress ""}} {
             mol showrep $m $i 0
         }
         set Slots {}
+        variable Disturbed 0
+        # (for its second state, worked out later: made now, while nothing is in its place)
+        if {[dict exists $level then]} {
+            set n 0
+            foreach c [dict get $level chains] { foreach x $c { incr n [llength [lindex [dict get $level then from] [lindex $x 0]]] } }
+            molinfo [Molecule mature "Virus Assembler grown up" $n] set drawn 0
+        }
         Molecule frame "Virus Assembler frame"
         Molecule loose "Virus Assembler loose protein"
         set Beads -1
@@ -212,12 +221,14 @@ proc ::virusassembler::scene::shut {} {
 proc ::virusassembler::scene::Heard {what} {
     variable HOST
     variable Theirs
+    variable Disturbed
     if {![is_open]} { return }
     set ours [dict values [vmdkit vmd owned_all -host $HOST]]
     foreach m [molinfo list] {
         if {$m in $ours || [dict exists $Theirs $m]} { continue }
         dict set Theirs $m [molinfo $m get drawn]
         molinfo $m set drawn 0
+        set Disturbed 1
     }
 }
 
@@ -425,6 +436,17 @@ proc ::virusassembler::scene::spin {angle} {
     look_from [::virusassembler::vec::compose [::virusassembler::vec::turning {0.0 1.0 0.0} $angle] $R] $pivot $scale $shift
 }
 
+# A view of the whole closed shell, above the card: {scale shift}.
+proc ::virusassembler::scene::whole {} {
+    variable Level
+    set far 0.0
+    foreach c [dict get $Level centre] { set far [expr {max($far, [::virusassembler::vec::len $c])}] }
+    set far [expr {$far + [dict get $Level spacing]}]
+    # (it may grow)
+    if {[dict exists $Level then]} { set far [expr {1.25 * $far}] }
+    list [expr {0.8 * [full_scale] * ([dict get $Level depth] + [dict get $Level spacing]) / $far}] {0.0 0.3 0.0}
+}
+
 # Everything else seen with the shell: the piece held -out Å off its place; what
 # trembles turned by -shake radians, what falls -fly of its way out; the loose
 # protein turned by -drift radians.
@@ -435,7 +457,9 @@ proc ::virusassembler::scene::follow {args} {
     variable Axis
     set o [dict merge {-out 0.0 -shake 0.0 -fly 0.0 -drift 0.0} $args]
     lassign [seen] R pivot scale shift
-    set views [dict create [mol_of frame] [::virusassembler::view::matrices $R $pivot $scale $shift]]
+    set same [::virusassembler::view::matrices $R $pivot $scale $shift]
+    set views [dict create [mol_of frame] $same]
+    if {[mol_of mature] ne ""} { dict set views [mol_of mature] $same }
     set T [::virusassembler::vec::compose $R [::virusassembler::vec::turning {0.0 0.6 0.8} [dict get $o -shake]]]
     dict set views [mol_of weak] [::virusassembler::view::matrices $T $pivot [expr {$scale * (1 + [dict get $o -fly])}] $shift]
     dict set views [mol_of loose] [::virusassembler::view::matrices [::virusassembler::vec::turning {0.0 0.0 1.0} [dict get $o -drift]] {0.0 0.0 0.0} $scale $shift]

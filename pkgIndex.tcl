@@ -18,6 +18,7 @@ package ifneeded virusassembler::look     0.1.0 [list source -encoding utf-8 [fi
 package ifneeded virusassembler::hotkeys  0.1.0 [list source -encoding utf-8 [file join $dir lib hotkeys.tcl]]
 package ifneeded virusassembler::play     0.1.0 [list source -encoding utf-8 [file join $dir lib play.tcl]]
 package ifneeded virusassembler::gui      0.1.0 [list source -encoding utf-8 [file join $dir lib gui.tcl]]
+package ifneeded virusassembler::mature   0.1.0 [list source -encoding utf-8 [file join $dir lib mature.tcl]]
 package ifneeded virusassembler::shell    0.1.0 [list source -encoding utf-8 [file join $dir lib shell.tcl]]
 
 # >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)

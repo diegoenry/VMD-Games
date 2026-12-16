@@ -110,19 +110,26 @@ proc ::virusassembler::hud::mols {} {
     lmap what {hud hudlive} { set m [::virusassembler::scene::mol_of $what]; if {$m eq ""} { continue }; set m }
 }
 
-proc ::virusassembler::hud::show {level} {
+# Both seen as the HUD is, and fixed there. (VMD goes on drawing a fixed molecule as it
+# last saw it, whatever its matrices say: it is let go while they are set.)
+proc ::virusassembler::hud::still {} {
     variable Z
+    foreach m [mols] {
+        mol free $m
+        vmdkit vmd set_views [dict create $m [::virusassembler::view::matrices $::virusassembler::vec::SAME {0.0 0.0 0.0} 1.0 [list 0.0 0.0 $Z]]]
+        mol fix $m
+    }
+}
+
+proc ::virusassembler::hud::show {level} {
     variable Level
     variable L
     variable Seen
     variable At
     variable Message
     hide
-    foreach what {hud hudlive} {
-        set m [::virusassembler::scene::Molecule $what "Virus Assembler $what"]
-        vmdkit vmd set_views [dict create $m [::virusassembler::view::matrices $::virusassembler::vec::SAME {0.0 0.0 0.0} 1.0 [list 0.0 0.0 $Z]]]
-        mol fix $m
-    }
+    foreach what {hud hudlive} { ::virusassembler::scene::Molecule $what "Virus Assembler $what" }
+    still
     set Level $level
     set L {}; set Seen [dict create]; set At -1000.0; set Message ""
     return ""
@@ -236,7 +243,8 @@ proc ::virusassembler::hud::Places {} {
 }
 
 # Everything as a game, its cursor and the time have it. -state playing, paused,
-# settling (the last piece on its way), closed or lost; -best the best score in this mode, or ""; -new what was bettered.
+# settling (the last piece on its way), closed or lost; -best the best score in this
+# mode, or ""; -new what was bettered. 1 when something had to be drawn.
 proc ::virusassembler::hud::refresh {g site spin now args} {
     variable Level
     variable L
@@ -246,7 +254,8 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     variable Now
     variable WORDS
     variable Message
-    if {$Level eq "" || [llength [mols]] < 2} { return }
+    if {$Level eq "" || [llength [mols]] < 2} { return 0 }
+    set drew 0
     set o [dict merge {-best "" -state playing -new {}} $args]
     set state [dict get $o -state]
     set over [expr {$state in {closed lost}}]
@@ -261,6 +270,7 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     set sign [list [dict keys $shell] $weak]
     if {![dict exists $Seen net] || [dict get $Seen net] ne $sign} {
         dict set Seen net $sign
+        set drew 1
         set trembling {}
         foreach id $weak { lappend trembling {*}[dict get $g pieces $id] }
         set five {}; set six {}; set loose {}
@@ -281,6 +291,7 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     set sign [list $over $state $site $spin [dict get $g n] [dict get $g piece]]
     if {![dict exists $Seen spot] || [dict get $Seen spot] ne $sign} {
         dict set Seen spot $sign
+        set drew 1
         set items {}
         if {$state eq "playing"} {
             set here [::virusassembler::game::here $g $site $spin]
@@ -294,6 +305,7 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     set sign [list $over [dict get $g coming]]
     if {![dict exists $Seen next] || [dict get $Seen next] ne $sign} {
         dict set Seen next $sign
+        set drew 1
         set items {}
         if {!$over && [dict get $g coming] ne ""} {
             lassign [lindex [Places] 2] x0 y0 x1 y1
@@ -310,12 +322,13 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     }
 
     # the words
-    if {!$due} { return }
+    if {!$due} { return $drew }
     set said [Said $g $site $spin $o]
-    if {[dict exists $Seen words] && [dict get $Seen words] eq $said} { return }
+    if {[dict exists $Seen words] && [dict get $Seen words] eq $said} { return $drew }
     dict set Seen words $said
     set At $now
     Draw hudlive words $said
+    return 1
 }
 
 # The words' drawing: the boxes it needs first, then bars, then the words.
@@ -377,6 +390,7 @@ proc ::virusassembler::hud::Said {g site spin o} {
                 bronze { lappend rows orange "BRONZE MEDAL" 1.5 }
             }
             if {"best" in [dict get $o -new]} { lappend rows green "your best" 1.0 }
+            if {[dict exists $Level then]} { lappend rows white "and it grows into the [dict get $Level then name]" 0.9 }
             lappend rows silver "R the same deal again    Esc leave" 0.8
         }
         lost {

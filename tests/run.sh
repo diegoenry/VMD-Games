@@ -128,8 +128,11 @@ for t in tests/t2/*.tcl; do
     [ -f "$t" ] || continue
     suite=$(basename "$t" .tcl)
     wanted "$suite" || continue
-    in_tk "$suite" "$t" tk86 "$TCLSH86"
-    in_tk "$suite" "$t" tk9 "$TCLSH9"
+    # (a suite with a line "# VMD only" has nothing to do in tclsh)
+    if ! grep -q '^# VMD only' "$t"; then
+        in_tk "$suite" "$t" tk86 "$TCLSH86"
+        in_tk "$suite" "$t" tk9 "$TCLSH9"
+    fi
     in_vmd "$suite" "$t" t2 win
 done
 
