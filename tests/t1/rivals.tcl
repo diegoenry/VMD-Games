@@ -67,16 +67,23 @@ testkit check "rivals_kept: another flexibility is another circuit" {[llength [v
 
 # a build in the middle of it
 settle 50
+set old [dict get [racetrack::circuit_built] id]
 racetrack build -mol $mbn
 set id [dict get [racetrack::circuit_built] id]
+# (a rival of another circuit coming in late, whatever sent it)
+::racetrack::drive::RivalCame $old flat-out {t 1.0 trace {{0.0 {} 0.0 0.0}}}
+testkit same "rivals_stale: another circuit's rival is not let in" [rivals] {}
+settle 40
+testkit same "rivals_stale: the old circuit's job is stopped by a new build" [llength [vmdkit job running -host $::racetrack::drive::RIVALS_HOST]] 1
 wait_rivals
 set c [dict get [racetrack::circuit_built] circuit]
 testkit near "rivals_stale: the new circuit's own times" [dict get [rivals] expert] [dict get [::racetrack::driver::race $c expert 2] t] 1e-6
-racetrack build -mol $ubq -flex none
-set other [dict get [racetrack::circuit_built] id]
+racetrack build -mol $ubq -flex none -laps 9
+settle 30
+testkit same "rivals_stale: (a long race's rivals on their way)" [llength [vmdkit job running -host $::racetrack::drive::RIVALS_HOST]] 1
 racetrack clear
-settle 600
-testkit same "rivals_stale: cleared, the job ends" [vmdkit job running -host $::racetrack::drive::RIVALS_HOST] {}
+settle 40
+testkit same "rivals_stale: cleared, the job ends at once" [vmdkit job running -host $::racetrack::drive::RIVALS_HOST] {}
 testkit same "rivals_stale: without an error" $::bgerrors {}
 
 # choosing one
@@ -154,4 +161,4 @@ testkit same "records_clear: and the rival auto again" [list [racetrack rival] [
 racetrack clear
 mol delete $ubq; mol delete $mbn
 testkit same "rivals: no background error" $::bgerrors {}
-testkit done -min 32
+testkit done -min 35

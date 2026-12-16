@@ -44,9 +44,17 @@ proc ::racetrack::sky::on {} {
     color Display BackgroundBot $horizon
     display backgroundgradient on
     if {[dict get $k mode] ne ""} { display backgroundmode gradient }
-    foreach {c v} $CUE { display $c $v }
+    Cue $CUE
     axes location Off
     return ""
+}
+
+# The haze set. (VMD refuses, without a word, a start not before the end it has:
+# so the start goes out of the way first, and is set last.)
+proc ::racetrack::sky::Cue {cue} {
+    display cuestart 0
+    foreach {c v} $cue { if {$c ne "cuestart"} { display $c $v } }
+    display cuestart [dict get $cue cuestart]
 }
 
 # The user's display back as it was.
@@ -59,7 +67,7 @@ proc ::racetrack::sky::put_back {} {
     foreach {item name} [dict get $k colours] { color Display $item $name }
     display backgroundgradient [dict get $k gradient]
     if {[dict get $k mode] ne ""} { display backgroundmode [dict get $k mode] }
-    foreach {c v} [dict get $k cue] { display $c $v }
+    Cue [dict get $k cue]
     axes location [dict get $k axes]
     return ""
 }

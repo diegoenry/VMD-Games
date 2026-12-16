@@ -72,14 +72,18 @@ proc ::racetrack::race::at {trace t} {
 }
 
 # The medal of a race of t s, times the rivals' (name → s, those known): the
-# best whose rival is beaten. A rival who never gets there gives none.
+# best whose rival is beaten, and every rival before them. (On a short chain the
+# flat-out driver may be the faster of two.) One who never gets there is not
+# counted.
 proc ::racetrack::race::medal {t times} {
     variable LADDER
     set medal none
     foreach {who what} $LADDER {
         if {![dict exists $times $who]} { continue }
         set his [dict get $times $who]
-        if {$his < Inf && $t < $his} { set medal $what }
+        if {$his == Inf} { continue }
+        if {$t >= $his} { break }
+        set medal $what
     }
     return $medal
 }
@@ -164,6 +168,7 @@ proc ::racetrack::race::Checked {said} {
             name - chain - mutations { dict set rec $k $v }
         }
     }
+    if {[dict exists $rec best] && ![dict exists $rec trace]} { error "a best race without its trace" }
     return $rec
 }
 

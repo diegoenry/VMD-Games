@@ -36,4 +36,7 @@ set x [rtest::fixture 1UBQ]
 set c [::racetrack::car::ready [dict filter $x key n K slope grip stands pickups]]
 ${V}::race $c expert 1 hear
 testkit check "driver_progress: told about every second, to the end" {[llength $seen] > 60 && [lindex $seen end] == [dict get $x n] && [lindex $seen end-1] <= [lindex $seen end]}
-testkit done -min 48
+# a long race takes its rivals long: 36 laps of ubiquitin, 40 km
+set long [${V}::race $c flat-out 36]
+testkit check "driver_patience: a race of [format %.0f [dict get $long t]] s is finished" {[dict get $long t] > 1500 && [dict get $long t] < Inf && [llength [dict get $long marks]] == 36}
+testkit done -min 49

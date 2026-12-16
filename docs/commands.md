@@ -88,7 +88,8 @@ under a sky and a haze of the race's own (two of VMD's colours, 31 and 32, are
 lent for it), and the axes are hidden. An orange ball on the structure is at the
 residue the car is on. When the race ends, by `racetrack stop` or any other way,
 the views, the display's settings, the colours and the 3D window's keys are as
-they were. A FoldPark ride going on is left first: both move every molecule's
+they were (a race ended in the `overview` camera leaves your view as you last
+turned it). A FoldPark ride going on is left first: both move every molecule's
 view.
 
 The car: throttle 9 m/s² up to 144 km/h, brake 20. A bend asks v²·curvature of
@@ -149,6 +150,9 @@ your car and your rules, and no boost:
 - `flat-out` never brakes; beat it for bronze;
 - `careful` corners at 90% of what the grip allows; silver;
 - `expert` at all of it, on the inside line; gold.
+
+A medal takes every rival before it too: on a short chain the flat-out driver
+may be faster than the careful one, and silver then means beating both.
 
 `auto` (at first) is the slowest of them you have not beaten on this circuit,
 then your own best race. A name chooses one, `best` your own best race, `off`

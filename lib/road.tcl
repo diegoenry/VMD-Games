@@ -74,6 +74,15 @@ proc ::racetrack::road::mol_of {what} {
     vmdkit vmd owned racetrack/$what -host $HOST
 }
 
+# What RaceTrack drew in one of its molecules gone. (All at once first: VMD looks
+# for each object it deletes through all the others, which took 17 s for the
+# road of 884 residues.)
+proc ::racetrack::road::Wipe {m} {
+    variable HOST
+    graphics $m delete all
+    vmdkit vmd erase -mol $m -host $HOST
+}
+
 # Molecule t seen as molecule src is (FoldPark's SameView).
 proc ::racetrack::road::SameView {t src} {
     if {$src eq "" || $src ni [molinfo list] || $t ni [molinfo list]} return
@@ -145,7 +154,7 @@ proc ::racetrack::road::paint {c pl label src opts} {
     variable VERGE
     variable FENCE
     set r [Molecule racetrack/road "RaceTrack road $label"]
-    vmdkit vmd erase -mol $r -host $HOST
+    Wipe $r
     set n [dict get $c n]
     set sways [::racetrack::features::sway_runs $c [::racetrack::features::stretches [dict get $opts f]]]
     set swaying [dict create]
@@ -244,14 +253,14 @@ proc ::racetrack::road::paint {c pl label src opts} {
     if {[llength [dict get $sways runs]]} {
         set rest [Molecule racetrack/flex "RaceTrack flex $label"]
         set live [Molecule racetrack/sway "RaceTrack sway $label"]
-        foreach m [list $rest $live] { vmdkit vmd erase -mol $m -host $HOST }
+        foreach m [list $rest $live] { Wipe $m }
         vmdkit vmd overlay $rest flex [SoftItems [dict keys $bases] {}] -host $HOST
         SameView $rest $src
         SameView $live $src
     } else {
         foreach what {flex sway} {
             set m [mol_of $what]
-            if {$m ne ""} { vmdkit vmd erase -mol $m -host $HOST }
+            if {$m ne ""} { Wipe $m }
         }
     }
     SameView $r $src
@@ -579,6 +588,8 @@ proc ::racetrack::road::marker {m index} {
     variable BALL
     variable BallOn
     set made [expr {[mol_of marker] eq ""}]
+    # (its coordinates deleted: nowhere to put it)
+    if {[molinfo $m get numframes] == 0} return
     set on [list $m $index [molinfo $m get frame]]
     if {!$made && $on eq $BallOn} return
     set t [Molecule racetrack/marker "RaceTrack you are here"]
@@ -616,6 +627,10 @@ proc ::racetrack::road::clear {} {
     variable HOST
     variable Laid
     drive_only
+    foreach what {road flex sway} {
+        set m [mol_of $what]
+        if {$m ne ""} { Wipe $m }
+    }
     vmdkit vmd erase -host $HOST
     vmdkit vmd remove_owned -host $HOST
     set Laid ""

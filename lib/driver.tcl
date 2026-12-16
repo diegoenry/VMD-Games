@@ -19,7 +19,8 @@ namespace eval ::racetrack::driver {
     variable SKILL {careful 0.9 expert 1.0 boost 1.0}
     variable REACTION 12       ;# ticks
     variable RACE 3500.0       ;# m: about how long a race is
-    variable PATIENCE 1500     ;# s: a race not done by then never is
+    variable PATIENCE 1500     ;# s: a race not done by then never is,
+    variable CRAWL 4.0         ;# unless it is so long that this many m/s would not do it
 }
 
 # The laps of a race on a circuit n metres long: 3, 2 or 1.
@@ -126,12 +127,14 @@ proc ::racetrack::driver::input {who brief car c} {
 # hears the metres done and the metres in all every second.
 proc ::racetrack::driver::race {c who laps {progress ""}} {
     variable PATIENCE
+    variable CRAWL
     set brief [brief $who $c]
     set car [::racetrack::car::new $laps]
     set total [expr {$laps * [dict get $c n]}]
+    set patience [expr {max($PATIENCE, $total / $CRAWL)}]
     set trace {}
     set off 0; set wall 0; set fall 0
-    while {![dict get $car finished] && [dict get $car clock] < 60 * $PATIENCE} {
+    while {![dict get $car finished] && [dict get $car clock] < 60 * $patience} {
         set clock [dict get $car clock]
         if {$clock % 6 == 0} { lappend trace [dict values [::racetrack::car::spot $car $c]] }
         if {$clock % 60 == 0} { vmdkit tick $progress [expr {int(max(0, min($total, [dict get $car s])))}] $total }

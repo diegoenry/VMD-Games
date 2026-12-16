@@ -247,6 +247,7 @@ settle 80
 set rec [racetrack records]
 testkit same "window_board: the race won" [list [S v,best] [S v,bestlap] [S v,medal]] \
     [list [::racetrack::hud::clock_words [dict get $rec best]] [::racetrack::hud::clock_words [dict get $rec lap]] Bronze]
+testkit same "window_board: a rival who never gets there" [::racetrack::gui::Time Inf] "–"
 testkit check "window_board: said" {[string match "*bronze*" [vmdkit window status $w]]}
 racetrack records clear
 settle
@@ -314,4 +315,4 @@ testkit same "window_close_mid_drive: VMD's keys given back" [list [expr {[lleng
 testkit same window_close_mid_drive_no_bgerror $::bgerrors {}
 racetrack clear
 mol delete $ubq
-testkit done -min 49
+testkit done -min 50

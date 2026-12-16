@@ -121,6 +121,13 @@ testkit check "hud_text: a fall says why" {"FELL: TOO SLOW" in [texts]}
 steps 140
 testkit check "hud_text: for 2 seconds" {"FELL: TOO SLOW" ni [texts]}
 
+# the fence: it takes most of the speed, and says so
+::racetrack::drive::set_car [expr {$n + 60}] 25 6.7
+racetrack input left on
+steps 40
+racetrack input left off
+testkit check "hud_text: the fence says so" {"INTO THE FENCE" in [texts]}
+
 # the maps off and on
 testkit same "hud_map: on at first" [racetrack map] on
 set many [llength [graphics [hud] list]]
@@ -153,4 +160,4 @@ testkit check "hud_time: 1.5 ms or less" {$us <= 1500}
 racetrack stop
 racetrack clear
 mol delete $cll; mol delete $ema
-testkit done -min 29
+testkit done -min 30

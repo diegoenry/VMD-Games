@@ -119,6 +119,10 @@ proc ::racetrack::Build {P progress} {
     set laps [dict get $P laps]
     if {$laps eq "auto"} { set laps [::racetrack::driver::laps_for [dict get $c n]] }
     vmdkit tick $progress 7 10
+    # (built in the background: the molecule may be gone by now)
+    if {$m ni [molinfo list]} {
+        return -code error -errorcode {RACETRACK VALUE} "$call: molecule $m was deleted while its circuit was being built"
+    }
     # (a race going on stops here, when nothing can be refused any more, so that
     # the view put back is the user's)
     ::racetrack::drive::stop

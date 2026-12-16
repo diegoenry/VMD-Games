@@ -389,7 +389,7 @@ proc ::racetrack::gui::BoardPart {f} {
 }
 
 proc ::racetrack::gui::Time {t} {
-    if {$t eq ""} { return "–" }
+    if {$t eq "" || $t == Inf} { return "–" }
     ::racetrack::hud::clock_words [expr {max(0.0, $t)}]
 }
 

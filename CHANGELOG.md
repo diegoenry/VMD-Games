@@ -65,11 +65,16 @@ and crashed 13 times finished in 117 s, and one who took every bend cleanly in
   HUD draws its panels first.
 - `user add key` with a description writes it over the command, and a command
   on the space bar never runs. RaceTrack uses neither.
+- Deleting a molecule's graphics one by one takes time with the square of their
+  number: building 884 residues again took 20.6 s, and clearing them 17.4 s.
+  All at once, 3.5 s and 0.01 s.
+- A `display cuestart` not before the `cueend` there is, is ignored without a
+  word. RaceTrack sets them in an order that works, and the user's back too.
 
 **Measured** on a Mac with an M1 Max and other work to do, in VMD 2.1.0a3: a
 tick of a whole race 1.8 ms on 1UBQ, 2.7 ms on 1EMA, 3.0 ms on 884 residues
 (the budget is 6 ms); 1EMA built in 1.1 s, 884 residues in 3.5 s; 1EMA's three
-rivals in 0.5 s.
+rivals in 0.5 s. Built again and cleared: as above.
 
 **Played** in VMD at its own pace, a script holding the keys: ubiquitin in
 121.5 s, myoglobin in 164.0 s and GFP in 102.1 s, each a gold medal with the

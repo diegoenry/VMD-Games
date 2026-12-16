@@ -16,6 +16,7 @@ testkit same "race_medal: by the time" [lmap t {89 94 99 101} {${R}::medal $t $t
 testkit same "race_medal: level rivals beaten together, the better medal" [${R}::medal 94 {flat-out 95.0 careful 95.0 expert 90.0}] silver
 testkit same "race_medal: the expert not there yet" [${R}::medal 80 {flat-out 100.0 careful 95.0}] silver
 testkit same "race_medal: a rival who never gets there" [${R}::medal 80 {flat-out Inf careful 95.0 expert Inf}] silver
+testkit same "race_medal: silver only for who beats the flat-out driver too" [lmap t {74.0 72.8 71.0 59.0} {${R}::medal $t {flat-out 71.8 careful 73.8 expert 60.0}}] {none none silver gold}
 testkit same "race_medal: nobody there yet" [${R}::medal 80 {}] none
 
 testkit same "race_target: the slowest not beaten, then your own best" \
@@ -79,7 +80,7 @@ set aside [glob -nocomplain $file.bad-*]
 set ch [open [lindex $aside 0]]; set was [read $ch]; close $ch
 testkit same "records_damaged: set aside as it was" [list [llength $aside] $was [file exists $file]] [list 1 "{\"best\": 1" 0]
 testkit same "records_damaged: and a new one kept" [list [${R}::keep_record $id $rec] [dict get [${R}::read_record $id] best]] {1 140.5}
-foreach junk {{[1,2]} {{"best":"fast"}} {{"best":12.0,"trace":[[1]]}}} {
+foreach junk {{[1,2]} {{"best":"fast"}} {{"version":1,"best":12.0}} {{"best":12.0,"trace":[[1]]}}} {
     set ch [open $file w]; puts -nonewline $ch $junk; close $ch
     testkit same "records_damaged: $junk" [${R}::read_record $id] {}
 }
@@ -103,4 +104,4 @@ ${R}::keep_record $id $rec
 testkit same "records_round_trip: a rival who never gets there" [dict get [${R}::read_record $id] rivals flat-out t] Inf
 lassign [${R}::improve $rec {t 90.0 lap 30.0 trace {{0.0 {} 0.0 0.0}}}] rec new
 testkit same "records_improve: a medal won" [list [dict get $rec medal] $new] {silver {best lap medal}}
-testkit done -min 33
+testkit done -min 35

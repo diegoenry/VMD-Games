@@ -161,6 +161,12 @@ foreach r {20 47} {
 racetrack stop
 
 # --- everything put back, however a race ends
+racetrack build -mol $ubq
+set cue [list [display get cuestart] [display get cueend]]
+start
+testkit same "drive_haze: from 18 to 75, as designed, over VMD's own" [list [display get cuestart] [display get cueend]] {18.000000 75.000000}
+racetrack clear
+testkit same "drive_haze: VMD's own again" [list [display get cuestart] [display get cueend]] $cue
 # The user's own display, with a background, a haze and a colour of their own.
 color change rgb 31 0.11 0.22 0.33
 color Display Background tan
@@ -168,6 +174,8 @@ color Display BackgroundTop pink
 display backgroundgradient on
 display depthcue off
 display cuemode Exp2
+display cueend 100
+display cuestart 80
 display cuedensity 0.21
 axes location LowerRight
 user add key w {puts "a key of the user's own"}
@@ -186,8 +194,11 @@ proc theirs {} {
 # race's until it ends)
 proc screen {all} { lreplace [lreplace $all end end] 3 3 }
 racetrack build -mol $ubq
+start
+testkit same "drive_haze: from 18 to 75, as designed" [list [display get cuestart] [display get cueend]] {18.000000 75.000000}
 racetrack clear
 set want [theirs]
+testkit same "drive_haze: and the user's own again" [list [display get cuestart] [display get cueend]] {80.000000 100.000000}
 foreach how {stop clear build tick delete} {
     racetrack build -mol $ubq
     start
@@ -233,6 +244,47 @@ racetrack camera overview
 testkit same "drive_overview: and the user's again" [screen [theirs]] $want
 racetrack camera chase
 racetrack stop
+# a view turned in the overview camera, the user's own, is kept at the end
+start
+racetrack camera overview
+mol fix $other
+rotate y by 30
+mol free $other
+set turned [vmdkit vmd views [list $ubq]]
+steps 5
+racetrack stop
+testkit same "drive_overview: a view turned in it is kept by stop" [vmdkit vmd views [list $ubq]] $turned
+racetrack camera chase
+
+# a race that cannot start leaves nothing of the race behind
+racetrack build -mol $ubq
+set want [theirs]
+rename ::racetrack::road::car ::racetrack::road::car_kept
+proc ::racetrack::road::car {args} { error "a fault on purpose" }
+testkit err "drive_start_fails: the error said" { racetrack drive } "*a fault on purpose*"
+rename ::racetrack::road::car {}
+rename ::racetrack::road::car_kept ::racetrack::road::car
+testkit same "drive_start_fails: everything as it was" [list [st state] [theirs]] [list ready $want]
+start
+testkit same "drive_start_fails: and the next race starts" [st state] racing
+racetrack stop
+# the structure's coordinates deleted: a race without the ball
+set bare [mol new [file join $data 1UBQ.pdb] waitfor all]
+racetrack build -mol $bare
+animate delete all $bare
+start
+testkit same "drive_no_coordinates: the race goes on without the ball" [st state] racing
+racetrack clear
+# the structure deleted while its circuit is being built in the background
+mol delete $bare
+set bare [mol new [file join $data 1EMA.pdb] waitfor all]
+proc doomed {} { racetrack::Build [vmdkit spec values $::racetrack::BUILD [list -mol $::bare]] {vmdkit job tick} }
+set token [vmdkit job start doomed -host RaceTrackTest -slice 0]
+after 60 {set ::waited 1}; vwait ::waited
+mol delete $bare
+testkit err "drive_deleted_in_build: said" { vmdkit job await $token } "*was deleted while its circuit was being built*" {RACETRACK VALUE*}
+testkit same "drive_deleted_in_build: refused, nothing built" [list [dict get [vmdkit job status $token] state] [st state] [racetrack::circuit_built] [owned]] {failed idle {} {}}
+mol top $ubq
 
 # a piece of the race deleted: the race goes on without it
 foreach what {hud hudlive ghost marker car pickups} {
@@ -269,6 +321,7 @@ if {[info exists ::env(FOLDPARK_ROOT)]} {
 } else {
     set fp [file join [file dirname $::plugintest::root] FoldPark VMD-FoldPark]
 }
+set min 84
 if {[file exists [file join $fp pkgIndex.tcl]]} {
     lappend ::auto_path $fp
     package require foldpark
@@ -288,8 +341,9 @@ if {[file exists [file join $fp pkgIndex.tcl]]} {
     racetrack clear
     mol delete $ubq
 } else {
-    testkit skip "drive_foldpark_first: FoldPark is not at $fp"
+    testkit skip drive_foldpark_first "FoldPark is not at $fp"
+    set min 82
 }
 mol delete $other
 testkit same "drive: no background error" $::bgerrors {}
-testkit done -min 73
+testkit done -min $min

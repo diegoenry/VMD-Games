@@ -101,6 +101,16 @@ rivals
 set us [tick_us]
 testkit note [format "budget_tick_long: %.0f µs a tick on 884 residues (%d stretches)" $us [llength [dict get [racetrack::circuit_built] stretches]]]
 testkit check "budget_tick_long: 6 ms or less" {$us <= 6000}
+# built again, as after a change of mutations or laps, and cleared
+set t0 [clock milliseconds]
+racetrack build -mol $m -laps 2
+set again [expr {[clock milliseconds] - $t0}]
+vmdkit job stop -host $::racetrack::drive::RIVALS_HOST
+set t0 [clock milliseconds]
 racetrack clear
+set cleared [expr {[clock milliseconds] - $t0}]
+testkit note [format "budget_again: 884 residues built again in %.2f s, cleared in %.2f s" [expr {$again / 1000.0}] [expr {$cleared / 1000.0}]]
+testkit check "budget_again: built again in 5 s or less" {$again <= 5000}
+testkit check "budget_again: cleared in 0.5 s or less" {$cleared <= 500}
 mol delete $m
-testkit done -min 10
+testkit done -min 12

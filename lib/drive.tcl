@@ -355,7 +355,16 @@ proc ::racetrack::drive::reset {} {
     return ""
 }
 
+# To the lights. When that fails, VMD's display and keys are the user's again.
 proc ::racetrack::drive::Lights {} {
+    if {[catch {ToLights} err opts]} {
+        catch {stop}
+        return -options $opts $err
+    }
+    return ""
+}
+
+proc ::racetrack::drive::ToLights {} {
     variable Built
     variable Saved
     variable Camera
@@ -403,10 +412,13 @@ proc ::racetrack::drive::stop {} {
     variable State
     variable Saved
     variable Built
+    variable Camera
     End
     if {$Saved ne ""} {
         ::racetrack::hotkeys::put_back
-        SavedDisplay
+        # (with the overview camera the display is the user's already, turned as
+        # they like)
+        if {$Camera ne "overview"} { SavedDisplay }
         set Saved ""
         ::racetrack::road::drive_only
     }
@@ -453,6 +465,7 @@ proc ::racetrack::drive::step {dt} {
                     if {[lindex $e 1] == [dict get $Car laps] - 1} { ::racetrack::hud::say "LAST LAP" }
                 }
                 fell { ::racetrack::hud::say "FELL: TOO SLOW" 2 }
+                fence { ::racetrack::hud::say "INTO THE FENCE" 1.5 }
                 finish {
                     Finish
                     SetState finished
