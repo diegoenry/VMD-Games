@@ -1,4 +1,4 @@
-# ShellGame: build a virus shell — design
+# Virus Assembler — design
 
 2026-12-16. Approved by the owner, who also had it built before FoldPark's
 contact game. Calls the owner did not make themselves are marked *(call)*.
@@ -285,7 +285,7 @@ It writes one file with
 
 Files are data, checked and never evaluated; a damaged one is refused with
 its reason. The five come with the game. The same script makes a level of any
-shell it can read, and `shellgame play <file>` plays it.
+shell it can read, and `virusassembler play <file>` plays it.
 
 **Licence.** MIT, like all the games (the owner's decision). PDB entries are
 free to use; each level names its entry and the paper. The lattices the
@@ -295,7 +295,7 @@ now, and was checked against the first ones as numbers only.
 
 ### Commands
 
-`shellgame`, with errors `{SHELLGAME USAGE|VALUE|STATE}`.
+`virusassembler`, with errors `{VIRUSASSEMBLER USAGE|VALUE|STATE}`.
 
 | Command | Does |
 |---|---|
@@ -312,11 +312,11 @@ now, and was checked against the first ones as numbers only.
 
 Level and mode, Play/Pause, Calm, Undo, Hint, Start again, Stop; a board of
 medals for both modes; a line of keys; a short page on the shell being built.
-Under Extensions › Visualization › ShellGame.
+Under Extensions › Visualization › Virus Assembler.
 
 ### The code
 
-A plugin of its own, `VMD-ShellGame`, made with VMDKit's scaffold, in its own
+A plugin of its own, `VMD-VirusAssembler`, made with VMDKit's scaffold, in its own
 repository, with the three tiers of tests its siblings have.
 
 | File | |
@@ -381,7 +381,8 @@ care, and that twelve places for rings of five is not true of every virus.
 
 ## Calls made in this design (not the owner's)
 
-1. The name, ShellGame, and a plugin and repository of its own.
+1. A plugin and repository of its own. (The name, Virus Assembler, is the
+   owner's; the document was first written for "ShellGame".)
 2. Capsomers as the unit, and the lattice as a visible frame.
 3. Pieces wait in the hand; the pressure is the loose protein.
 4. Trembling, not chance, decides what falls; the same in both modes.
