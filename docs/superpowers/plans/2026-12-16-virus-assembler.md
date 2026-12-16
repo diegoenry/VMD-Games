@@ -74,7 +74,7 @@
 
 ### Task 1: The plugin, empty
 
-**Files:** Create by `tools/scaffold.tcl plugin` of VMDKit (tag v1.9.0), moved round the `docs/` that is there: `virusassembler.tcl`, `pkgIndex.tcl`, `LICENSE` (MIT, © 2026 Diego Gomes), `README.md`, `CHANGELOG.md`, `vendor/vmdkit`, `VENDOR.json`, `tests/`. Modify: `tests/run.sh`, `tests/in_vmd.tcl`, `tests/in_tk.tcl`, `tests/setup.tcl` to RaceTrack's three tiers.
+**Files:** Create by `tools/scaffold.tcl plugin` of VMDKit (tag v1.9.0), moved round the `docs/` that is there: `virusassembler.tcl`, `pkgIndex.tcl`, `LICENSE` (MIT, the Virus Assembler authors), `README.md`, `CHANGELOG.md`, `vendor/vmdkit`, `VENDOR.json`, `tests/`. Modify: `tests/run.sh`, `tests/in_vmd.tcl`, `tests/in_tk.tcl`, `tests/setup.tcl` to RaceTrack's three tiers.
 
 **Interfaces:**
 - Produces: `package require virusassembler`; `virusassembler version` → `0.1.0`; `sh tests/run.sh ?suite …?`, `TIERS=…`, ending `ALL GREEN (n runs)` or `RED: …`.

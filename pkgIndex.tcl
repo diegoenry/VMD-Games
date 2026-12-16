@@ -1,0 +1,11 @@
+# The package index of VirusAssembler. The copy of VMDKit it carries is declared
+# below by VMDKit's tools/vendor.tcl, so that Tcl knows the copy's
+# packages before it loads any.
+
+if {![package vsatisfies [package provide Tcl] 8.6-]} { return }
+
+package ifneeded virusassembler 0.1.0 [list source -encoding utf-8 [file join $dir virusassembler.tcl]]
+
+# >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
+::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]
+# <<< VMDKit
