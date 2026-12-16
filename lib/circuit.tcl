@@ -46,6 +46,15 @@ namespace eval ::racetrack::circuit {
     variable LOOP_MIN 8        ;# residues of helix, at least, for a loop
     variable LOOP_ROOM 80.0    ;# m of straight, at least
     variable LOOP_SHIFT 8.0    ;# m a loop moves the road sideways
+    variable ROUND 64          ;# frames a loop
+    variable RAMP_ANGLE [expr {8 * acos(-1) / 180}]
+    variable HILL 2.5          ;# m: the highest and lowest the chain makes the road
+    variable STEEP 0.12        ;# its steepest, a metre
+    variable LEVEL 30          ;# m either side of a loop's foot without hills
+    variable GRIP_LOSS 0.4     ;# the share of the grip the most flexible road takes
+    variable PICK {VAL LEU ILE MET MSE PHE TRP}   ;# the residues that are pickups
+    variable SIDE 2.0          ;# m: where they stand from the middle
+    variable BELOW 6.0         ;# Å from the lowest α carbon to the circuit's plane
 }
 
 # --- the chain's axes and burial ----------------------------------------------------------------
@@ -728,6 +737,436 @@ proc ::racetrack::circuit::ResidueAt {c} {
         for {set i 0} {$i < $m} {incr i} { lappend out [expr {$a + int($count * ($i + 0.5) / $m)}] }
     }
     return $out
+}
+
+# --- the road -----------------------------------------------------------------------------------
+
+# The whole circuit of residues whose flexibility is f (0 to 1 each).
+proc ::racetrack::circuit::build {residues f {progress ""}} {
+    set c [ring $residues [vmdkit part $progress 0.0 0.7]]
+    Hills c $residues $f
+    dict set c pickups [PickupsOf $c $residues]
+    vmdkit tick $progress 8 10
+    Frames c
+    vmdkit tick $progress 10 10
+    return $c
+}
+
+# The nearest-rank percentile p (0..1) of numbers.
+proc ::racetrack::circuit::Rank {values p} {
+    lindex [lsort -real $values] [expr {max(0, int(ceil($p * [llength $values])) - 1)}]
+}
+
+# Each with its neighbours, averaged.
+proc ::racetrack::circuit::Averaged {values} {
+    set out {}
+    set n [llength $values]
+    for {set i 0} {$i < $n} {incr i} {
+        set q [lrange $values [expr {max(0, $i - 1)}] [expr {$i + 1}]]
+        lappend out [expr {[tcl::mathop::+ {*}$q] / double([llength $q])}]
+    }
+    return $out
+}
+
+# Values at places at (ascending), at every metre 0 to n−1, linear between.
+proc ::racetrack::circuit::Spread {at values n} {
+    set out {}
+    set k 0
+    set last [expr {[llength $at] - 1}]
+    for {set i 0} {$i < $n} {incr i} {
+        while {$k < $last - 1 && [lindex $at $k+1] <= $i} { incr k }
+        set a [lindex $at $k]; set b [lindex $at $k+1]
+        set u [lindex $values $k]
+        if {$b > $a} { set u [expr {$u + ([lindex $values $k+1] - $u) * ($i - $a) / double($b - $a)}] }
+        lappend out $u
+    }
+    return $out
+}
+
+# Sets a circuit's height, slope and grip at every metre. The road dips where
+# the chain is buried and climbs where it is exposed, level on the start
+# straight, on a gap's straight and round a loop's foot; up a jump's ramp and
+# down after its landing.
+proc ::racetrack::circuit::Hills {cVar residues f} {
+    upvar 1 $cVar c
+    variable HILL
+    variable STEEP
+    variable LEVEL
+    variable GRIP_LOSS
+    variable RAMP
+    variable RAMP_ANGLE
+    set n [dict get $c n]
+    set deep [burial $residues]
+    set lo [Rank $deep 0.1]; set hi [Rank $deep 0.9]
+    if {$hi > $lo} {
+        set up [Averaged [lmap b $deep { expr {max(-$HILL, min($HILL, $HILL - 2 * $HILL * ($b - $lo) / double($hi - $lo)))} }]]
+    } else {
+        set up [lrepeat [llength $residues] 0.0]
+    }
+    set at {0.0}; set hs {0.0}; set fs {0.0}
+    set B [concat [dict get $c B] $n]
+    set j 0
+    foreach s [dict get $c segs] {
+        set m0 [lindex $B $j]; set m1 [lindex $B [incr j]]
+        lassign $s t - - a b
+        if {$t ni {H E L} || $a < 0} { continue }
+        for {set i $a} {$i <= $b} {incr i} {
+            lappend at [expr {$m0 + ($m1 - $m0) * ($i - $a + 0.5) / ($b - $a + 1)}]
+            lappend hs [lindex $up $i]
+            lappend fs [lindex $f $i]
+        }
+    }
+    lappend at [expr {double($n)}]; lappend hs 0.0; lappend fs 0.0
+    set h [Spread $at $hs $n]
+    set soft [Spread $at $fs $n]
+    set level [lmap k [dict get $c kind] { expr {$k in {grid G}} }]
+    foreach o [dict get $c stands] {
+        if {[lindex $o 0] ne "loop"} { continue }
+        set foot [expr {int([lindex $o 1])}]
+        for {set i [expr {$foot - $LEVEL}]} {$i <= $foot + $LEVEL} {incr i} { lset level $i 1 }
+    }
+    for {set i 0} {$i < $n} {incr i} {
+        if {[lindex $level $i]} { lset h $i 0.0; lset soft $i 0.0 }
+    }
+    # no steeper than STEEP: forward round the lap, then back
+    for {set k 0} {$k < 3 * $n} {incr k} {
+        set i [expr {$k % $n}]
+        if {[lindex $level $i]} { continue }
+        set x [lindex $h [expr {($i - 1 + $n) % $n}]]
+        lset h $i [expr {max($x - $STEEP, min($x + $STEEP, [lindex $h $i]))}]
+    }
+    for {set k [expr {3 * $n}]} {$k > 0} {incr k -1} {
+        set i [expr {$k % $n}]
+        if {[lindex $level $i]} { continue }
+        set x [lindex $h [expr {($i + 1) % $n}]]
+        lset h $i [expr {max($x - $STEEP, min($x + $STEEP, [lindex $h $i]))}]
+    }
+    set slope [lmap b [concat [lrange $h 1 end] [lindex $h 0]] a [concat [lindex $h end] [lrange $h 0 end-1]] { expr {($b - $a) / 2.0} }]
+    set climb [expr {tan($RAMP_ANGLE)}]
+    set rise [expr {$RAMP * $climb}]
+    foreach o [dict get $c stands] {
+        lassign $o what lip size a b
+        if {$what ne "jump"} { continue }
+        set lip [expr {int($lip)}]
+        set land [expr {int($lip + $size)}]
+        set down [expr {-$rise / max(1, $b - $land - 5)}]
+        for {set i [expr {$lip - int($RAMP)}]} {$i < $lip} {incr i} { lset slope $i $climb }
+        for {set i [expr {$land + 5}]} {$i < $b} {incr i} { lset slope $i $down }
+        for {set i [expr {$lip - int($RAMP)}]} {$i < $b} {incr i} {
+            if {$i < $lip} {
+                lset h $i [expr {$climb * ($i - $lip + $RAMP)}]
+            } elseif {$i < $land + 5} {
+                lset h $i $rise
+            } else {
+                lset h $i [expr {$rise + $down * ($i - $land - 5)}]
+            }
+        }
+    }
+    dict set c height $h
+    dict set c slope $slope
+    dict set c grip [lmap x $soft { expr {1.0 - $GRIP_LOSS * $x} }]
+}
+
+# The pickups {s d residue}: the big hydrophobic residues, each on the side its
+# side chain points to (away from its neighbours' α carbons): in a strand by
+# turns, elsewhere as seen from above the chain.
+proc ::racetrack::circuit::PickupsOf {c residues} {
+    variable PICK
+    variable SIDE
+    set ez [lindex [dict get $c axes] 3]
+    set xyz [lmap r $residues {dict get $r xyz}]
+    set count [llength $xyz]
+    set B [concat [dict get $c B] [dict get $c n]]
+    set out {}
+    set j 0
+    foreach s [dict get $c segs] {
+        set m0 [lindex $B $j]; set m1 [lindex $B [incr j]]
+        lassign $s t - - a b
+        if {$t ni {H E L} || $a < 0} { continue }
+        set ref ""
+        for {set i [expr {max(1, $a)}]} {$i <= min($count - 2, $b)} {incr i} {
+            set v [::racetrack::fp::vec::sub [::racetrack::fp::vec::mul [lindex $xyz $i] 2.0] \
+                [::racetrack::fp::vec::add [lindex $xyz $i-1] [lindex $xyz $i+1]]]
+            set v [::racetrack::fp::vec::mul $v [expr {1.0 / max(1e-9, [::racetrack::fp::vec::len $v])}]]
+            if {$t eq "E"} {
+                if {$ref eq ""} { set ref $v }
+                set side [::racetrack::fp::vec::dot $v $ref]
+            } else {
+                set left [::racetrack::fp::vec::cross $ez [::racetrack::fp::vec::sub \
+                    [lindex $xyz [expr {min($count - 1, $i + 3)}]] [lindex $xyz [expr {max(0, $i - 3)}]]]]
+                set side [expr {[::racetrack::fp::vec::dot $v $left] / max(1e-9, [::racetrack::fp::vec::len $left])}]
+            }
+            if {[dict get [lindex $residues $i] name] ni $PICK} { continue }
+            set d 0.0
+            if {$side > 0.35} { set d $SIDE } elseif {$side < -0.35} { set d [expr {-$SIDE}] }
+            lappend out [list [expr {$m0 + ($m1 - $m0) * ($i - $a + 0.5) / ($b - $a + 1)}] $d $i]
+        }
+    }
+    return $out
+}
+
+# How far the road has drifted to the left, for a loop, at s.
+proc ::racetrack::circuit::Drift {loop s} {
+    variable LOOP_SHIFT
+    lassign $loop - at - a b
+    if {$s < $at} { return [expr {-$LOOP_SHIFT / 2 * [Smooth [expr {($s - $a) / double(max(1, $at - $a - 5))}]]}] }
+    expr {$LOOP_SHIFT / 2 * (1 - [Smooth [expr {($s - $at - 5) / double(max(1, $b - $at - 5))}]])}
+}
+
+# Sets a circuit's frames, one a metre, and its rounds.
+proc ::racetrack::circuit::Frames {cVar} {
+    upvar 1 $cVar c
+    variable ROUND
+    variable LOOP_SHIFT
+    set n [dict get $c n]
+    # the centre line at s = 0, 1, 2 …: P's entries are where each metre ends
+    set P [concat [list [lindex [dict get $c P] end]] [lrange [dict get $c P] 0 end-1]]
+    set h [dict get $c height]
+    set spots {}
+    for {set i 0} {$i < $n} {incr i} { lappend spots [list {*}[lindex $P $i] [lindex $h $i]] }
+    # the loops, by the metre each foot ends or lies in: at in (metre, metre + 1]
+    set feet [dict create]
+    set k 0
+    foreach o [dict get $c stands] {
+        lassign $o what at - a b
+        if {$what eq "loop"} {
+            dict set feet [expr {int(ceil($at)) - 1}] $k
+            for {set i $a} {$i < $b} {incr i} {
+                set off [Drift $o $i]
+                if {$off == 0} { continue }
+                lassign [lindex $P [expr {$i - 1}]] x0 y0
+                lassign [lindex $P [expr {($i + 1) % $n}]] x1 y1
+                set len [expr {max(1e-9, hypot($x1 - $x0, $y1 - $y0))}]
+                lassign [lindex $spots $i] x y z
+                lset spots $i [list [expr {$x - ($y1 - $y0) / $len * $off}] [expr {$y + ($x1 - $x0) / $len * $off}] $z]
+            }
+        }
+        incr k
+    }
+    set frames {}
+    for {set i 0} {$i < $n} {incr i} {
+        set a [expr {($i - 1 + $n) % $n}]; set b [expr {($i + 1) % $n}]
+        # (across a loop's foot the road leaps sideways: one side only)
+        if {[dict exists $feet $i]} { set b $i }
+        if {[dict exists $feet [expr {$i - 1}]]} { set a $i }
+        lappend frames [FrameOf [lindex $spots $i] [::racetrack::fp::vec::sub [lindex $spots $b] [lindex $spots $a]]]
+    }
+    dict set c frames $frames
+    dict set c feet $feet
+    set rounds [dict create]
+    dict for {metre k} $feet {
+        lassign [lindex [dict get $c stands] $k] - at r
+        # the straight's own line at the foot, level
+        set u [expr {$at - $metre}]
+        lassign [lindex $P $metre] x0 y0
+        lassign [lindex $P [expr {$metre + 1}]] x1 y1
+        set base [list [expr {$x0 + $u * ($x1 - $x0)}] [expr {$y0 + $u * ($y1 - $y0)}] 0.0]
+        set t [::racetrack::fp::vec::norm [list [expr {$x1 - $x0}] [expr {$y1 - $y0}] 0.0]]
+        set l [list [expr {-[lindex $t 1]}] [lindex $t 0] 0.0]
+        set around {}
+        for {set q 0} {$q <= $ROUND} {incr q} {
+            set f [expr {$q / double($ROUND)}]
+            set phi [expr {2 * acos(-1) * $f}]
+            set off [expr {$LOOP_SHIFT * ($f * $f * (3 - 2 * $f) - 0.5)}]
+            set pos [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::addscaled $base $t [expr {$r * sin($phi)}]] $l $off]
+            lset pos 2 [expr {$r * (1 - cos($phi))}]
+            set drift [expr {$LOOP_SHIFT * 6 * $f * (1 - $f) / (2 * acos(-1) * $r)}]
+            set fw [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::mul $t [expr {cos($phi)}]] $l $drift]
+            lset fw 2 [expr {sin($phi)}]
+            set fw [::racetrack::fp::vec::norm $fw]
+            set up [::racetrack::fp::vec::mul $t [expr {-sin($phi)}]]
+            lset up 2 [expr {cos($phi)}]
+            lappend around [list $pos $fw $up [::racetrack::fp::vec::cross $up $fw]]
+        }
+        dict set rounds $k $around
+    }
+    dict set c rounds $rounds
+}
+
+# A frame {pos forward up left} on the level road at pos, going along v: its up
+# is square to the slope and leans neither left nor right.
+proc ::racetrack::circuit::FrameOf {pos v} {
+    set fw [::racetrack::fp::vec::norm $v]
+    set left [::racetrack::fp::vec::norm [list [expr {-[lindex $fw 1]}] [lindex $fw 0] 0.0]]
+    list $pos $fw [::racetrack::fp::vec::cross $fw $left] $left
+}
+
+# Between two frames, u of the way: its axes unit and square again.
+proc ::racetrack::circuit::Between {f g u} {
+    lassign $f p0 w0 u0
+    lassign $g p1 w1 u1
+    set fw [::racetrack::fp::vec::norm [::racetrack::fp::vec::lerp $w0 $w1 $u]]
+    set up [::racetrack::fp::vec::lerp $u0 $u1 $u]
+    set up [::racetrack::fp::vec::norm [::racetrack::fp::vec::addscaled $up $fw [expr {-[::racetrack::fp::vec::dot $up $fw]}]]]
+    list [::racetrack::fp::vec::lerp $p0 $p1 $u] $fw $up [::racetrack::fp::vec::cross $up $fw]
+}
+
+# The road's frame {pos forward up left} at s (any lap), or at angle phi round
+# the loop whose foot is at s; m, in the circuit's own space, z up.
+proc ::racetrack::circuit::frame_at {c s {phi ""}} {
+    set n [dict get $c n]
+    set s [expr {$s - $n * floor($s / double($n))}]
+    set i [expr {int(floor($s))}]
+    if {$i >= $n} { set i 0; set s 0.0 }
+    if {$phi ne ""} {
+        # the loop whose foot this is
+        set foot [dict get $c feet [expr {int(ceil($s - 1e-6)) - 1}]]
+        set around [dict get $c rounds $foot]
+        set q [expr {max(0.0, min(1.0, $phi / (2 * acos(-1)))) * ([llength $around] - 1)}]
+        set k [expr {min(int($q), [llength $around] - 2)}]
+        return [Between [lindex $around $k] [lindex $around $k+1] [expr {$q - $k}]]
+    }
+    set f [lindex [dict get $c frames] $i]
+    set g [lindex [dict get $c frames] [expr {($i + 1) % $n}]]
+    set u [expr {$s - $i}]
+    if {[dict exists $c feet $i]} {
+        # a loop's foot in this metre: before it, up to where the loop begins; after it, from where it ends
+        set foot [dict get $c feet $i]
+        set at [expr {[lindex [dict get $c stands] $foot 1] - $i}]
+        if {$u < $at} { return [Between $f [lindex [dict get $c rounds $foot] 0] [expr {$u / $at}]] }
+        return [Between [lindex [dict get $c rounds $foot] end] $g [expr {($u - $at) / (1 - $at)}]]
+    }
+    Between $f $g $u
+}
+
+# The point d m to the left of the middle of the road, on it.
+proc ::racetrack::circuit::on {c s d {phi ""}} {
+    lassign [frame_at $c $s $phi] pos - - left
+    ::racetrack::fp::vec::addscaled $pos $left $d
+}
+
+# {s phi} m further along the road (or back, m < 0), round any loop on the way;
+# phi "" off the loops.
+proc ::racetrack::circuit::ahead {c s phi m} {
+    set n [dict get $c n]
+    set tau [expr {2 * acos(-1)}]
+    set loops [lmap o [dict get $c stands] { if {[lindex $o 0] ne "loop"} { continue }; lrange $o 1 2 }]
+    if {$phi ne ""} {
+        # out of the loop it is in first
+        set r ""
+        set here [expr {$s - $n * floor($s / double($n))}]
+        foreach o $loops { if {abs([lindex $o 0] - $here) < 1e-3} { set r [lindex $o 1] } }
+        if {$r ne ""} {
+            if {$m >= 0} {
+                set rest [expr {$r * ($tau - $phi)}]
+                if {$m < $rest} { return [list $s [expr {$phi + $m / $r}]] }
+                set m [expr {$m - $rest}]
+            } else {
+                set rest [expr {$r * $phi}]
+                if {-$m < $rest} { return [list $s [expr {$phi + $m / $r}]] }
+                set m [expr {$m + $rest}]
+            }
+        }
+    }
+    if {$m >= 0} { set way 1 } else { set way -1; set m [expr {-$m}] }
+    if {![llength $loops]} { return [list [expr {$s + $way * $m}] ""] }
+    set passed 0
+    while {1} {
+        # the next foot that way, not the one it stands on
+        set best ""
+        foreach o $loops {
+            lassign $o at r
+            set gap [expr {$way * ($at - $s)}]
+            set gap [expr {$gap - $n * floor($gap / double($n))}]
+            if {$gap < 1e-9 && ($passed || $phi ne "")} { set gap [expr {$gap + $n}] }
+            if {$best eq "" || $gap < [lindex $best 0]} { set best [list $gap $r] }
+        }
+        lassign $best gap r
+        if {$m < $gap} { return [list [expr {$s + $way * $m}] ""] }
+        set s [expr {$s + $way * $gap}]
+        set m [expr {$m - $gap}]
+        if {$m < $tau * $r} {
+            if {$way > 0} { return [list $s [expr {$m / $r}]] }
+            return [list $s [expr {$tau - $m / $r}]]
+        }
+        set m [expr {$m - $tau * $r}]
+        set passed 1
+    }
+}
+
+# --- the circuit in VMD's space -----------------------------------------------------------------
+
+# Whether {x y} is inside the closed line pts (x y x y …), and how far from it.
+proc ::racetrack::circuit::Clear {pts x y} {
+    set inside 0
+    set best 1e300
+    set x0 [lindex $pts end-1]; set y0 [lindex $pts end]
+    foreach {x1 y1} $pts {
+        if {($y0 > $y) != ($y1 > $y) && $x < ($x1 - $x0) * ($y - $y0) / ($y1 - $y0) + $x0} { set inside [expr {!$inside}] }
+        set d [expr {($x - $x1) * ($x - $x1) + ($y - $y1) * ($y - $y1)}]
+        if {$d < $best} { set best $d }
+        set x0 $x1; set y0 $y1
+    }
+    list $inside [expr {sqrt($best)}]
+}
+
+# Where the circuit lies under its chain: {origin ex ey ez}, Å. Its plane is
+# BELOW Å under the lowest α carbon, and the middle of the infield's widest
+# free circle under the chain's centre.
+proc ::racetrack::circuit::placement {c residues} {
+    variable BELOW
+    variable SCALE
+    set P [drawn $c]
+    set every [expr {max(4, [llength $P] / 600)}]
+    set pts {}
+    for {set i 0} {$i < [llength $P]} {incr i $every} { lappend pts {*}[lindex $P $i] }
+    set xs [lsort -real [lmap {x y} $pts {set x}]]; set ys [lsort -real [lmap {x y} $pts {set y}]]
+    set x0 [lindex $xs 0]; set y0 [lindex $ys 0]
+    set w [expr {[lindex $xs end] - $x0}]; set h [expr {[lindex $ys end] - $y0}]
+    set spots {}
+    for {set i 0} {$i < 24} {incr i} {
+        for {set j 0} {$j < 24} {incr j} {
+            set x [expr {$x0 + $w * ($i + 0.5) / 24}]; set y [expr {$y0 + $h * ($j + 0.5) / 24}]
+            lassign [Clear $pts $x $y] inside free
+            if {$inside} { lappend spots [list $free $x $y] }
+        }
+    }
+    # the best few looked at closer
+    set found [list -1 [expr {$x0 + $w / 2}] [expr {$y0 + $h / 2}]]
+    foreach best [lrange [lsort -real -decreasing -index 0 $spots] 0 5] {
+        set step [expr {max($w, $h) / 24}]
+        for {set round 0} {$round < 5} {incr round} {
+            lassign $best - bx by
+            foreach dx {-1 -0.5 0 0.5 1} {
+                foreach dy {-1 -0.5 0 0.5 1} {
+                    set x [expr {$bx + $dx * $step}]; set y [expr {$by + $dy * $step}]
+                    lassign [Clear $pts $x $y] inside free
+                    if {$inside && $free > [lindex $best 0]} { set best [list $free $x $y] }
+                }
+            }
+            set step [expr {$step / 2}]
+        }
+        if {[lindex $best 0] > [lindex $found 0]} { set found $best }
+    }
+    lassign $found - x y
+    lassign [dict get $c axes] centre ex ey ez
+    set low 1e300
+    foreach r $residues {
+        set low [expr {min($low, [::racetrack::fp::vec::dot [::racetrack::fp::vec::sub [dict get $r xyz] $centre] $ez])}]
+    }
+    set origin [::racetrack::fp::vec::addscaled $centre $ez [expr {$low - $BELOW}]]
+    set origin [::racetrack::fp::vec::addscaled $origin $ex [expr {-$x / $SCALE}]]
+    set origin [::racetrack::fp::vec::addscaled $origin $ey [expr {-$y / $SCALE}]]
+    list $origin $ex $ey $ez
+}
+
+# A point of the circuit's space (m) in VMD's (Å).
+proc ::racetrack::circuit::to_world {placement p} {
+    variable SCALE
+    lassign $placement o ex ey ez
+    lassign $p x y z
+    foreach {ox oy oz} $o {ax ay az} $ex {bx by bz} $ey {cx cy cz} $ez {}
+    list [expr {$ox + ($ax * $x + $bx * $y + $cx * $z) / $SCALE}] \
+        [expr {$oy + ($ay * $x + $by * $y + $cy * $z) / $SCALE}] \
+        [expr {$oz + ($az * $x + $bz * $y + $cz * $z) / $SCALE}]
+}
+
+# A direction of the circuit's space, in VMD's.
+proc ::racetrack::circuit::direction {placement v} {
+    lassign $placement - ex ey ez
+    lassign $v x y z
+    foreach {ax ay az} $ex {bx by bz} $ey {cx cy cz} $ez {}
+    list [expr {$ax * $x + $bx * $y + $cx * $z}] [expr {$ay * $x + $by * $y + $cy * $z}] [expr {$az * $x + $bz * $y + $cz * $z}]
 }
 
 package provide racetrack::circuit 0.1.0

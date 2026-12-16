@@ -7,6 +7,7 @@ source [file join [file dirname [file dirname [file normalize [info script]]]] s
 source [file join $::plugintest::root tests residues.tcl]
 source [file join $::plugintest::root tests fixture.tcl]
 package require racetrack::circuit
+package require racetrack::features
 testkit begin circuit
 set C ::racetrack::circuit
 set STRUCTURES {1UBQ A 1MBN {} 1EMA A 1CLL {} 1AOI A 1UBQ_CA {}}
@@ -182,4 +183,124 @@ testkit note [format "ring_time: 1EMA %.2f s, 1768 residues %.2f s" [expr {($t1 
 testkit check "ring_time: 1EMA in 2 s" {$t1 - $t0 <= 2000}
 testkit check "ring_time: 1768 residues in 12 s" {$t2 - $t1 <= 12000}
 
-testkit done -min 80
+# --- the road: hills, grip, pickups, frames -------------------------------------------------------
+
+proc soft {residues} { ::racetrack::features::flex [lmap r $residues {dict get $r b}] bfactor }
+foreach {id chain} $STRUCTURES { set road($id) [${C}::build $res($id) [soft $res($id)]] }
+foreach {id chain} $::rtest::FIXTURES {
+    set x [rtest::fixture $id]
+    set c $road($id)
+    testkit near "road_$id: the slope at every metre" [worst [dict get $c slope] [dict get $x slope]] 0 1e-3
+    testkit near "road_$id: the grip at every metre" [worst [dict get $c grip] [dict get $x grip]] 0 1e-3
+    testkit same "road_$id: the same pickups, on the same sides" [lmap p [dict get $c pickups] {expr {double([lindex $p 1])}}] \
+        [lmap p [dict get $x pickups] {expr {double([lindex $p 1])}}]
+    testkit near "road_$id: in the same places" [worst [lmap p [dict get $c pickups] {lindex $p 0}] [lmap p [dict get $x pickups] {lindex $p 0}]] 0 2
+}
+set wrong {}
+foreach p [dict get $road(1EMA) pickups] {
+    if {[dict get [lindex $res(1EMA) [lindex $p 2]] name] ni {VAL LEU ILE MET PHE TRP}} { lappend wrong $p }
+}
+testkit same "road_pickups: on the big hydrophobic residues" $wrong {}
+
+proc near_unit {v} { expr {abs([::racetrack::fp::vec::len $v] - 1) < 1e-6} }
+foreach id {1UBQ 1MBN 1EMA} {
+    set c $road($id)
+    set bad 0
+    set all [dict get $c frames]
+    dict for {k round} [dict get $c rounds] { lappend all {*}$round }
+    foreach f $all {
+        lassign $f pos fw up left
+        if {!([near_unit $fw] && [near_unit $up] && [near_unit $left])} { incr bad }
+        if {abs([::racetrack::fp::vec::dot $fw $up]) > 1e-6} { incr bad }
+        if {[::racetrack::fp::vec::dist $left [::racetrack::fp::vec::cross $up $fw]] > 1e-6} { incr bad }
+    }
+    testkit same "frames_unit_$id: axes unit and perpendicular, left = up × forward" $bad 0
+    # all along the road, round the loops, half a metre at a time
+    set s 0.2; set phi ""
+    set last [lindex [${C}::frame_at $c $s] 0]
+    set far 0.0
+    set turn 0.0
+    set up0 [lindex [${C}::frame_at $c $s] 2]
+    while {$s < [dict get $c n] + 5} {
+        lassign [${C}::ahead $c $s $phi 0.5] s phi
+        lassign [${C}::frame_at $c $s $phi] pos fw up
+        set far [expr {max($far, [::racetrack::fp::vec::dist $pos $last])}]
+        set turn [expr {max($turn, acos(max(-1.0, min(1.0, [::racetrack::fp::vec::dot $up $up0]))))}]
+        set last $pos; set up0 $up
+    }
+    testkit check "frames_whole_$id: half a metre on is never over 0.75 m away (got [format %.2f $far])" {$far < 0.75}
+    testkit check "frames_whole_$id: nor does the road's up jump (got [format %.1f [expr {$turn * 57.3}]]°)" {$turn < 0.16}
+}
+set c $road(1MBN)
+foreach o [dict get $c stands] {
+    lassign $o what at r
+    set foot [lindex [${C}::frame_at $c $at 0.0] 0]
+    lassign [${C}::frame_at $c $at [expr {acos(-1)}]] top - up
+    testkit near "frames_loop: the top of the loop at $at, twice its radius up" [expr {[lindex $top 2] - [lindex $foot 2]}] [expr {2 * $r}] 0.1
+    testkit check "frames_loop: upside down there" {[lindex $up 2] < -0.99}
+}
+set zs {}
+foreach o [dict get $c stands] { for {set d -30} {$d <= 30} {incr d 5} { lappend zs [lindex [${C}::frame_at $c [expr {[lindex $o 1] + $d}]] 0 2] } }
+for {set s 0} {$s < 50} {incr s 5} { lappend zs [lindex [${C}::frame_at $c $s] 0 2] }
+testkit near "level: the start straight, and 30 m either side of a loop" [worst $zs [lrepeat [llength $zs] 0.0]] 0 1e-6
+set c $road(1EMA)
+lassign [lindex [dict get $c stands] 0] - lip size a b
+testkit near "level: a jump's lip 1.41 m up its ramp" [lindex [${C}::frame_at $c $lip] 0 2] 1.405 0.02
+testkit near "level: its landing as high" [lindex [${C}::frame_at $c [expr {$lip + $size}]] 0 2] 1.405 0.02
+testkit near "level: down again at the end of its straight" [lindex [${C}::frame_at $c $b] 0 2] 0 0.15
+
+# along the road
+set c $road(1MBN)
+lassign [lindex [dict get $c stands] 1] - at r
+set end [expr {2 * acos(-1) * $r}]
+lassign [${C}::ahead $c [expr {$at - 5}] "" 20] s phi
+testkit near "ahead: 15 m up a loop from 5 m before it" $phi [expr {15.0 / $r}] 1e-9
+testkit near "ahead: at its foot" $s $at 1e-9
+lassign [${C}::ahead $c $at [expr {($end - 5) / $r}] 20] s phi
+testkit same "ahead: 15 m past it from 5 m before its end" [list [format %.3f [expr {$s - $at}]] $phi] {15.000 {}}
+lassign [${C}::ahead $c [expr {$at + 5}] "" -20] s phi
+testkit near "ahead: backward into a loop" $phi [expr {($end - 15) / $r}] 1e-9
+lassign [${C}::ahead $c $at [expr {5.0 / $r}] -20] s phi
+testkit same "ahead: backward out of one" [list [format %.3f [expr {$s - $at}]] $phi] {-15.000 {}}
+lassign [${C}::ahead $c [expr {[dict get $c n] - 5.0}] "" 20] s phi
+testkit near "ahead: over the line" $s [expr {[dict get $c n] + 15}] 1e-9
+testkit near "frame: the same a lap later" [::racetrack::fp::vec::dist [lindex [${C}::frame_at $c 100.3] 0] [lindex [${C}::frame_at $c [expr {100.3 + [dict get $c n]}]] 0]] 0 1e-9
+testkit near "on: 2 m to the left" [::racetrack::fp::vec::dist [${C}::on $c 100.3 2.0] [lindex [${C}::frame_at $c 100.3] 0]] 2 1e-9
+
+# --- the placement --------------------------------------------------------------------------------
+
+foreach {id chain} $STRUCTURES {
+    set c $road($id)
+    set pl [${C}::placement $c $res($id)]
+    lassign $pl origin ex ey ez
+    set low 1e9
+    set mid {0 0 0}
+    foreach r $res($id) {
+        set low [expr {min($low, [::racetrack::fp::vec::dot [::racetrack::fp::vec::sub [dict get $r xyz] $origin] $ez])}]
+        set mid [::racetrack::fp::vec::addscaled $mid [dict get $r xyz] [expr {1.0 / [llength $res($id)]}]]
+    }
+    testkit near "placement_under_$id: the lowest α carbon 6 Å above the plane" $low 6.0 1e-6
+    # the protein's centre on the plan, and its distance to the road
+    set d [::racetrack::fp::vec::sub $mid $origin]
+    set x [expr {1.65 * [::racetrack::fp::vec::dot $d $ex]}]; set y [expr {1.65 * [::racetrack::fp::vec::dot $d $ey]}]
+    set pts {}
+    set P [${C}::drawn $c]
+    for {set i 0} {$i < [llength $P]} {incr i 5} { lappend pts {*}[lindex $P $i] }
+    lassign [${C}::Clear $pts $x $y] inside free
+    set most 0.0
+    set xs [lsort -real [lmap {u v} $pts {set u}]]; set ys [lsort -real [lmap {u v} $pts {set v}]]
+    for {set i 0} {$i < 40} {incr i} {
+        for {set j 0} {$j < 40} {incr j} {
+            set u [expr {[lindex $xs 0] + ([lindex $xs end] - [lindex $xs 0]) * ($i + 0.5) / 40}]
+            set v [expr {[lindex $ys 0] + ([lindex $ys end] - [lindex $ys 0]) * ($j + 0.5) / 40}]
+            lassign [${C}::Clear $pts $u $v] in f
+            if {$in && $f > $most} { set most $f }
+        }
+    }
+    testkit check "placement_under_$id: inside the circuit, [format %.0f $free] m from the road (a grid finds [format %.0f $most])" {$inside && $free > $most - 3}
+}
+set pl [${C}::placement $road(1UBQ) $res(1UBQ)]
+testkit near "to_world: 1.65 m an Å" [::racetrack::fp::vec::dist [${C}::to_world $pl {0 0 0}] [${C}::to_world $pl {3.0 4.0 12.0}]] [expr {13.0 / 1.65}] 1e-9
+testkit near "to_world: right-handed" [::racetrack::fp::vec::dot [::racetrack::fp::vec::cross [${C}::direction $pl {1 0 0}] [${C}::direction $pl {0 1 0}]] [${C}::direction $pl {0 0 1}]] 1 1e-9
+
+testkit done -min 145
