@@ -108,4 +108,19 @@ proc ::virusassembler::vec::turn_of {m} {
     list $axis $angle
 }
 
+# --- flat ---------------------------------------------------------------------------------------
+
+# A regular polygon of n sides, anticlockwise, its first side from x0 y0 to x1 y1.
+proc ::virusassembler::vec::polygon {n x0 y0 x1 y1} {
+    set out [list $x0 $y0 $x1 $y1]
+    set dx [expr {$x1 - $x0}]; set dy [expr {$y1 - $y0}]
+    set c [expr {cos(2 * acos(-1) / $n)}]; set s [expr {sin(2 * acos(-1) / $n)}]
+    for {set k 2} {$k < $n} {incr k} {
+        lassign [list [expr {$c * $dx - $s * $dy}] [expr {$s * $dx + $c * $dy}]] dx dy
+        set x1 [expr {$x1 + $dx}]; set y1 [expr {$y1 + $dy}]
+        lappend out $x1 $y1
+    }
+    return $out
+}
+
 package provide virusassembler::vec 0.1.0

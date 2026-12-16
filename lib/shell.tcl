@@ -321,7 +321,7 @@ proc ::virusassembler::shell::net {nb} {
 }
 
 proc ::virusassembler::shell::Unfold {nb root} {
-    set at [dict create $root [Polygon [llength [lindex $nb $root]] 0.0 0.0 1.0 0.0]]
+    set at [dict create $root [::virusassembler::vec::polygon [llength [lindex $nb $root]] 0.0 0.0 1.0 0.0]]
     set todo [list $root]
     while {[llength $todo]} {
         set todo [lassign $todo a]
@@ -331,7 +331,7 @@ proc ::virusassembler::shell::Unfold {nb root} {
             set next [expr {($k + 1) % ([llength $mine] / 2)}]
             if {![dict exists $at $b]} {
                 # b's edge toward a runs the other way along a's edge k
-                set p [Polygon [llength [lindex $nb $b]] {*}[lrange $mine [expr {2 * $next}] [expr {2 * $next + 1}]] \
+                set p [::virusassembler::vec::polygon [llength [lindex $nb $b]] {*}[lrange $mine [expr {2 * $next}] [expr {2 * $next + 1}]] \
                     {*}[lrange $mine [expr {2 * $k}] [expr {2 * $k + 1}]]]
                 set j [lsearch -integer [lindex $nb $b] $a]
                 set cut [expr {[llength $p] - 2 * $j}]
@@ -343,19 +343,6 @@ proc ::virusassembler::shell::Unfold {nb root} {
     }
     set out {}
     for {set i 0} {$i < [llength $nb]} {incr i} { lappend out [dict get $at $i] }
-    return $out
-}
-
-# A regular polygon of n sides, anticlockwise, its first side from x0 y0 to x1 y1.
-proc ::virusassembler::shell::Polygon {n x0 y0 x1 y1} {
-    set out [list $x0 $y0 $x1 $y1]
-    set dx [expr {$x1 - $x0}]; set dy [expr {$y1 - $y0}]
-    set c [expr {cos(2 * acos(-1) / $n)}]; set s [expr {sin(2 * acos(-1) / $n)}]
-    for {set k 2} {$k < $n} {incr k} {
-        lassign [list [expr {$c * $dx - $s * $dy}] [expr {$s * $dx + $c * $dy}]] dx dy
-        set x1 [expr {$x1 + $dx}]; set y1 [expr {$y1 + $dy}]
-        lappend out $x1 $y1
-    }
     return $out
 }
 

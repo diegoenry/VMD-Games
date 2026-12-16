@@ -33,8 +33,9 @@ namespace eval ::virusassembler::scene {
     variable FIVE_LIGHT 19
     variable SIX_LIGHT 20
     variable SLOTS 4
-    variable SHIFT {-0.25 0.0 0.0}                 ;# the shell a little left: the piece hangs right
-    variable FILL 1.15                             ;# the shell's radius on the screen, VMD's units
+    variable SHIFT {-0.25 -0.08 0.0}               ;# the shell a little left and low: the piece hangs right
+    variable FILL 1.0                              ;# the shell's radius on the screen, VMD's units,
+    variable WIDE 1.3                              ;# in a window at least so wide for its height
 
     variable Level ""
     variable Points {}          ;# for each capsomer its α carbons ({} for the body's)
@@ -383,12 +384,21 @@ proc ::virusassembler::scene::loose {n} {
 
 # --- the eye --------------------------------------------------------------------------------------------
 
+# The scale that shows the shell whole, smaller in a narrow window.
+proc ::virusassembler::scene::full_scale {} {
+    variable FILL
+    variable WIDE
+    variable Level
+    lassign [display get size] w h
+    set narrow 1.0
+    if {$w > 0 && $h > 0} { set narrow [expr {min(1.0, $w / double($h) / $WIDE)}] }
+    expr {$FILL * $narrow / ([dict get $Level depth] + [dict get $Level spacing])}
+}
+
 # The shell seen with a turn, about a point.
 proc ::virusassembler::scene::look_from {R pivot {scale ""} {shift ""}} {
     variable SHIFT
-    variable FILL
-    variable Level
-    if {$scale eq ""} { set scale [expr {$FILL / ([dict get $Level depth] + [dict get $Level spacing])}] }
+    if {$scale eq ""} { set scale [full_scale] }
     if {$shift eq ""} { set shift $SHIFT }
     vmdkit vmd set_views [dict create [mol_of shell] [::virusassembler::view::matrices $R $pivot $scale $shift]]
 }
