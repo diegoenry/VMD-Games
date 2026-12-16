@@ -410,9 +410,10 @@ def laps_for(n):
     return max(1, min(3, round(3500 / n)))
 
 
-def race(c, who, res, laps=None, p=CAR, seconds=1500, start=None):
+def race(c, who, res, laps=None, p=CAR, seconds=1500, start=None, trace=None):
     """A race from the lights by a scripted driver 0.2 s slow to react: hands-off, flat-out, careful,
-    expert or boost (the expert who also steers for pickups). {t, laps, off, wall, fall}."""
+    expert or boost (the expert who also steers for pickups). {t, laps, off, wall, fall}. The clock counts
+    whole ticks; a list given as trace gets [t, s, d, v] at each second, or the first tick after it."""
     K, n, dt = c["K"], len(c["K"]), 1 / 60
     laps = laps or laps_for(n)
     slope, grip_at = road(res, c)
@@ -428,12 +429,16 @@ def race(c, who, res, laps=None, p=CAR, seconds=1500, start=None):
         limit = np.minimum(99, skill * np.sqrt(p["GRIP"] * grip_at / kk))
         for i in [*range(n - 1, -1, -1)] * 2:          # braking starts in time
             limit[i] = min(limit[i], math.sqrt(limit[(i + 1) % n] ** 2 + 1.5 * p["BRAKE"]))
-    s, d, w, v, steer, t, charge, boosting = -10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, False
+    s, d, w, v, steer, t, charge, boosting = -10.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, False     # t in ticks
+    second = 0
     queue, marks, off, wall, fall, was, loop = [], [], 0, 0, 0, False, None
     if start is not None:                              # as after a fall at `start` (for the tests)
         s, v = start - p["BACK"] + n, p["BACK_V"]
         marks = [0.0]
-    while len(marks) < laps and t < seconds:
+    while len(marks) < laps and t < 60 * seconds:
+        if trace is not None and t >= 60 * second and not loop:
+            trace.append([t / 60, s, d, v])
+            second = t // 60 + 1
         i = int(s) % n
         k, gas, brake, turn, want = K[i], 1, 0, 0, 0
         if skill and not loop:
@@ -452,7 +457,7 @@ def race(c, who, res, laps=None, p=CAR, seconds=1500, start=None):
         gas, brake, turn = queue.pop(0) if len(queue) > 12 else (1, 0, 0)
         boosting = bool(want)
         charge = max(0.0, charge - boosting * p["BOOST_DRAIN"] * dt)
-        t += dt
+        t += 1
 
         # the car: along the road, then across it
         steer += (turn - steer) * min(1, dt / p["STEER"])
@@ -494,15 +499,15 @@ def race(c, who, res, laps=None, p=CAR, seconds=1500, start=None):
                     else:                              # in the air: no throttle, no brake, no steering
                         air = 2 * v * math.sin(RAMP) / G9
                         reach = v * math.cos(RAMP) * air
-                        t += air
+                        t += round(air / dt)
                         if reach < size:
                             fell = here
                         else:
                             s, d = here + reach, d + w * air
         if fell is not None:
-            fall, t, s, v, d, w, loop, queue = fall + 1, t + p["FALL"], fell - p["BACK"], p["BACK_V"], 0.0, 0.0, None, []
+            fall, t, s, v, d, w, loop, queue = fall + 1, t + round(p["FALL"] / dt), fell - p["BACK"], p["BACK_V"], 0.0, 0.0, None, []
         if s >= (len(marks) + 1) * n:
-            marks.append(t)
+            marks.append(t / 60)
     done = len(marks) == laps
     return dict(t=marks[-1] if done else float("inf"), laps=marks, off=off, wall=wall, fall=fall)
 
