@@ -199,6 +199,20 @@ proc ::racetrack::hud::Words {text x y size {side left}} {
     list text "$x $y [Layer 5]" $text size [format %.2f $size] thickness [expr {max(1, int(round($size * 1.6)))}]
 }
 
+# Where the panels are, {x0 y0 x1 y1} each: the times, the speed, the circuit's map,
+# the fold's.
+proc ::racetrack::hud::Places {} {
+    variable Drawn
+    set hw [dict get $Drawn layout hw]; set hh [dict get $Drawn layout hh]; set k [dict get $Drawn k]
+    set m [expr {0.02 * $k}]
+    set x0 [expr {-$hw + $m}]; set x1 [expr {$hw - $m}]; set y0 [expr {-$hh + $m}]; set y1 [expr {$hh - $m}]
+    set far [expr {$x1 - 0.37 * $k}]
+    dict create times [list $x0 [expr {$y1 - 0.235 * $k}] [expr {$x0 + 0.36 * $k}] $y1] \
+        speed [list $x0 $y0 [expr {$x0 + 0.28 * $k}] [expr {$y0 + 0.075 * $k}]] \
+        map [list $far [expr {$y1 - 0.25 * $k}] $x1 $y1] \
+        fold [list $far [expr {$y1 - 0.495 * $k}] $x1 [expr {$y1 - 0.265 * $k}]]
+}
+
 # The panels and the maps, for a screen.
 proc ::racetrack::hud::Panels {L} {
     variable HOST
@@ -210,10 +224,10 @@ proc ::racetrack::hud::Panels {L} {
     set k [expr {min($hw, $hh)}]
     dict set Drawn k $k
     set c [dict get $Drawn c]; set residues [dict get $Drawn residues]
-    set x1 [expr {$hw - 0.03 * $k}]; set x0 [expr {$x1 - 0.74 * $k}]
-    set y1 [expr {$hh - 0.03 * $k}]; set y0 [expr {$y1 - 0.50 * $k}]
-    set v1 [expr {$y0 - 0.02 * $k}]; set v0 [expr {$v1 - 0.46 * $k}]
-    set pad [expr {0.06 * $k}]
+    set places [Places]
+    lassign [dict get $places map] x0 y0 x1 y1
+    lassign [dict get $places fold] - v0 - v1
+    set pad [expr {0.03 * $k}]
     set map [map_points $c [list [expr {$x0 + $pad}] [expr {$y0 + $pad}] [expr {$x1 - $pad}] [expr {$y1 - $pad}]]]
     set fold [fold_points $residues [dict get $c axes] \
         [list [expr {$x0 + $pad}] [expr {$v0 + 2 * $pad}] [expr {$x1 - $pad}] [expr {$v1 - $pad}]]]
@@ -226,12 +240,10 @@ proc ::racetrack::hud::Panels {L} {
     set items [list {materials off}]
     # the boost's tank
     lassign [Tank] a b top bottom
-    lappend items {color black} {*}[Box [expr {$a - 0.016 * $k}] [expr {$bottom - 0.016 * $k}] [expr {$b + 0.016 * $k}] [expr {$top + 0.016 * $k}] 0]
+    lappend items {color black} {*}[Box [expr {$a - 0.011 * $k}] [expr {$bottom - 0.011 * $k}] [expr {$b + 0.011 * $k}] [expr {$top + 0.011 * $k}] 0]
     lappend items {color gray} {*}[Box $a $bottom $b $top 1]
     # the times', and the speed's
-    set t0 [expr {-$x1}]; set t1 [expr {$t0 + 0.70 * $k}]; set b0 [expr {$hh - 0.47 * $k}]
-    set v2 [expr {-$hh + 0.03 * $k}]; set v3 [expr {-$hh + 0.17 * $k}]; set t2 [expr {$t0 + 0.52 * $k}]
-    lappend items {color black} {*}[Box $t0 $b0 $t1 $y1 0] {*}[Box $t0 $v2 $t2 $v3 0]
+    lappend items {color black} {*}[Box {*}[dict get $places times] 0] {*}[Box {*}[dict get $places speed] 0]
     if {$Maps} {
         lappend items {color black} {*}[Box $x0 $y0 $x1 $y1 0] {*}[Box $x0 $v0 $x1 $v1 0]
         lappend items {color gray} {*}[Frame $x0 $y0 $x1 $y1 1] {*}[Frame $x0 $v0 $x1 $v1 1]
@@ -242,18 +254,18 @@ proc ::racetrack::hud::Panels {L} {
         foreach p $points q [concat [lrange $points 1 end] [list [lindex $points 0]]] {
             set shade [::racetrack::road::BandColor [lindex [dict get $c res] [lindex $p 2]] $opts]
             if {$shade ne $last} { lappend items [list color $shade]; set last $shade }
-            lappend items [Line $p $q 2 3]
+            lappend items [Line $p $q 2 2]
         }
         # the line, the loops (rings), the jumps (notches)
         set n [dict get $c n]
-        lappend items {color white} {*}[Notch $map $c 0 [expr {0.03 * $k}] 3]
+        lappend items {color white} {*}[Notch $map $c 0 [expr {0.018 * $k}] 2]
         foreach o [dict get $c stands] {
             dict incr marks [lindex $o 0]
             set at [expr {int([lindex $o 1]) % $n}]
             if {[lindex $o 0] eq "loop"} {
                 lassign [onto $map [lindex [dict get $c P] $at]] x y
                 lappend items {color white}
-                set r [expr {0.018 * $k}]
+                set r [expr {0.012 * $k}]
                 set was [list [expr {$x + $r}] $y]
                 for {set i 1} {$i <= 10} {incr i} {
                     set a [expr {$i * acos(-1) / 5}]
@@ -262,7 +274,7 @@ proc ::racetrack::hud::Panels {L} {
                     set was $now
                 }
             } else {
-                lappend items {color orange} {*}[Notch $map $c $at [expr {0.025 * $k}] 3]
+                lappend items {color orange} {*}[Notch $map $c $at [expr {0.016 * $k}] 2]
             }
         }
         # the fold
@@ -271,12 +283,12 @@ proc ::racetrack::hud::Panels {L} {
         foreach p [lrange $fold 0 end-1] q [lrange $fold 1 end] {
             set shade [::racetrack::road::BandColor $i $opts]
             if {$shade ne $last} { lappend items [list color $shade]; set last $shade }
-            lappend items [Line $p $q 2 3]
+            lappend items [Line $p $q 2 2]
             incr i
         }
     }
-    lappend items {color gray} {*}[Frame $t0 $b0 $t1 $y1 1] {*}[Frame $t0 $v2 $t2 $v3 1]
-    lappend items {color white} [Words BOOST 0 [expr {$bottom + 0.022 * $k}] 0.7 middle]
+    lappend items {color gray} {*}[Frame {*}[dict get $places times] 1] {*}[Frame {*}[dict get $places speed] 1]
+    lappend items {color white} [Words BOOST 0 [expr {$bottom + 0.016 * $k}] 0.5 middle]
     dict set Drawn marks $marks
     vmdkit vmd overlay $m panels $items -host $HOST
 }
@@ -297,8 +309,8 @@ proc ::racetrack::hud::Notch {map c at half width} {
 proc ::racetrack::hud::Tank {} {
     variable Drawn
     set k [dict get $Drawn k]
-    set y [expr {-[dict get $Drawn layout hh] + 0.06 * $k}]
-    list [expr {-0.4 * $k}] [expr {0.4 * $k}] [expr {$y + 0.045 * $k}] $y
+    set y [expr {-[dict get $Drawn layout hh] + 0.035 * $k}]
+    list [expr {-0.2 * $k}] [expr {0.2 * $k}] [expr {$y + 0.032 * $k}] $y
 }
 
 # A message in the middle of the screen, for some seconds of the race.
@@ -340,14 +352,14 @@ proc ::racetrack::hud::refresh {st ghost now} {
         set n [dict get $c n]
         if {$ghost ne ""} {
             set at [expr {int([dict get $ghost s]) % $n}]
-            lappend dots {color silver} [list sphere "[onto [dict get $Drawn map] [lindex [dict get $c P] $at]] [Layer 4]" radius [expr {0.016 * $k}] resolution 12]
+            lappend dots {color silver} [list sphere "[onto [dict get $Drawn map] [lindex [dict get $c P] $at]] [Layer 4]" radius [expr {0.010 * $k}] resolution 12]
         }
         set at [expr {int([dict get $st s]) % $n}]
-        lappend dots {color red} [list sphere "[onto [dict get $Drawn map] [lindex [dict get $c P] $at]] [Layer 4]" radius [expr {0.02 * $k}] resolution 12]
+        lappend dots {color red} [list sphere "[onto [dict get $Drawn map] [lindex [dict get $c P] $at]] [Layer 4]" radius [expr {0.012 * $k}] resolution 12]
         set r [lindex [dict get $c res] $at]
         if {$r >= 0} { dict set Drawn residue $r }
         if {[dict exists $Drawn residue]} {
-            lappend dots {color orange} [list sphere "[lindex [dict get $Drawn fold] [dict get $Drawn residue]] [Layer 4]" radius [expr {0.022 * $k}] resolution 12]
+            lappend dots {color orange} [list sphere "[lindex [dict get $Drawn fold] [dict get $Drawn residue]] [Layer 4]" radius [expr {0.013 * $k}] resolution 12]
         }
     }
     if {[dict get $st charge] > 0} {
@@ -360,59 +372,60 @@ proc ::racetrack::hud::refresh {st ghost now} {
     set state [dict get $st state]
     if {!$due && $state eq [lindex $Said 0]} return
     set text {}
-    set x [expr {-$hw + 0.07 * $k}]
+    lassign [dict get [Places] times] x0 - - y1
+    set x [expr {$x0 + 0.02 * $k}]
     set lap [expr {max(1, [dict get $st lap])}]
     set time [expr {max(0.0, [dict get $st time])}]
-    lappend text white [Words "LAP $lap/[dict get $st laps]" $x [expr {$hh - 0.13 * $k}] 1.4]
-    lappend text white [Words [clock_words $time] $x [expr {$hh - 0.24 * $k}] 1.6]
-    if {[dict get $st best] ne ""} { lappend text white [Words "BEST [clock_words [dict get $st best]]" $x [expr {$hh - 0.32 * $k}] 0.9] }
+    lappend text white [Words "LAP $lap/[dict get $st laps]" $x [expr {$y1 - 0.055 * $k}] 0.75]
+    lappend text white [Words [clock_words $time] $x [expr {$y1 - 0.12 * $k}] 0.95]
+    if {[dict get $st best] ne ""} { lappend text white [Words "BEST [clock_words [dict get $st best]]" $x [expr {$y1 - 0.165 * $k}] 0.5] }
     if {[dict get $st rival] ne "" && [dict get $st gap] ne "" && $state ne "lights"} {
         if {[dict get $st gap] > 0} { set shade orange } else { set shade green }
-        lappend text $shade [Words "[gap_words [dict get $st gap]] [dict get $st rival]" $x [expr {$hh - 0.41 * $k}] 1.1]
+        lappend text $shade [Words "[gap_words [dict get $st gap]] [dict get $st rival]" $x [expr {$y1 - 0.215 * $k}] 0.55]
     } elseif {[dict get $st rival] ne ""} {
-        lappend text white [Words "against: [dict get $st rival]" $x [expr {$hh - 0.41 * $k}] 1.1]
+        lappend text white [Words "against: [dict get $st rival]" $x [expr {$y1 - 0.215 * $k}] 0.55]
     }
-    lappend text white [Words "[expr {round(3.6 * [dict get $st v])}] km/h" $x [expr {-$hh + 0.07 * $k}] 1.7]
+    lappend text white [Words "[expr {round(3.6 * [dict get $st v])}] km/h" $x [expr {-$hh + 0.05 * $k}] 1.0]
     if {$Maps} {
         lassign [dict get $Drawn label] lx ly
-        lappend text white [Words [string trim "[dict get $st residue]  [dict get $st element]"] $lx $ly 0.8 middle]
+        lappend text white [Words [string trim "[dict get $st residue]  [dict get $st element]"] $lx $ly 0.5 middle]
     }
     set light ""
     if {$state in {lights racing}} { set light [::racetrack::race::lights [dict get $st time]] }
     if {$light eq "go"} {
-        lappend text green [Words "GO!" 0 [expr {0.25 * $k}] 4 middle]
+        lappend text green [Words "GO!" 0 [expr {0.25 * $k}] 2 middle]
     } elseif {$light ne ""} {
-        lappend text red [Words $light 0 [expr {0.25 * $k}] 5 middle]
+        lappend text red [Words $light 0 [expr {0.25 * $k}] 2.5 middle]
     } elseif {$state eq "finished"} {
         set res [dict get $st result]
-        set rows [list white FINISH 2.0 white [clock_words [dict get $res t]] 2.4 white "best lap [clock_words [dict get $res lap]]" 1.0]
+        set rows [list white FINISH 1.0 white [clock_words [dict get $res t]] 1.2 white "best lap [clock_words [dict get $res lap]]" 0.55]
         switch -- [dict get $res medal] {
-            gold { lappend rows yellow "GOLD MEDAL" 1.8 }
-            silver { lappend rows silver "SILVER MEDAL" 1.8 }
-            bronze { lappend rows orange "BRONZE MEDAL" 1.8 }
-            none { lappend rows white "no medal this time" 1.0 }
+            gold { lappend rows yellow "GOLD MEDAL" 0.9 }
+            silver { lappend rows silver "SILVER MEDAL" 0.9 }
+            bronze { lappend rows orange "BRONZE MEDAL" 0.9 }
+            none { lappend rows white "no medal this time" 0.55 }
         }
         if {"best" in [dict get $res new]} {
-            lappend rows green "your best race" 1.0
+            lappend rows green "your best race" 0.55
         } else {
-            lappend rows white "[gap_words [expr {[dict get $res t] - [dict get $st best]}]] s to your best" 1.0
+            lappend rows white "[gap_words [expr {[dict get $res t] - [dict get $st best]}]] s to your best" 0.55
         }
-        lappend rows silver "R race again    Esc leave" 0.8
-        set y [expr {0.36 * $k}]
+        lappend rows silver "R race again    Esc leave" 0.5
+        set y [expr {0.19 * $k}]
         foreach {shade words size} $rows {
             set y [expr {$y - 0.075 * $k * $size}]
             lappend text $shade [Words $words 0 $y $size middle]
-            set y [expr {$y - 0.03 * $k}]
+            set y [expr {$y - 0.017 * $k}]
         }
     } elseif {$Message ne "" && $now < [lindex $Message 1]} {
-        lappend text yellow [Words [lindex $Message 0] 0 [expr {0.25 * $k}] 2 middle]
+        lappend text yellow [Words [lindex $Message 0] 0 [expr {0.25 * $k}] 1 middle]
     }
     if {[list $state $text] eq $Said} return
     set Said [list $state $text]
     set SaidAt $now
     set items [list {materials off}]
     if {$state eq "finished"} {
-        lappend items {color black} {*}[Box [expr {-0.62 * $k}] [expr {-0.62 * $k}] [expr {0.62 * $k}] [expr {0.42 * $k}] 0]
+        lappend items {color black} {*}[Box [expr {-0.31 * $k}] [expr {-0.31 * $k}] [expr {0.31 * $k}] [expr {0.21 * $k}] 0]
     }
     foreach {shade words} $text { lappend items [list color $shade] $words }
     vmdkit vmd overlay $m words $items -host $HOST

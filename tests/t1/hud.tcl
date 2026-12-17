@@ -80,6 +80,17 @@ foreach {state gap} {lights "" racing -123.456} {
     lappend words [llength [texts]] {*}[off_panel]
 }
 testkit same "hud_readable: every word of the times and the speed on a panel" $words {7 7}
+# small: what the panels cover of the screen, and letters that can still be read
+set ::racetrack::hud::Window {1200 800}
+display height 6; display distance -2
+steps 12
+set sum 0.0
+foreach b [dict values [::racetrack::hud::Places]] { lassign $b x0 y0 x1 y1; set sum [expr {$sum + ($x1 - $x0) * ($y1 - $y0)}] }
+set L [dict get $::racetrack::hud::Drawn layout]
+set share [expr {100 * $sum / (4 * [dict get $L hw] * [dict get $L hh])}]
+testkit check "hud_small: the panels cover [format %.1f $share]% of the screen (they covered 19)" {$share < 6}
+set least [tcl::mathfunc::min {*}[lmap s [concat [shapes [hud]] [shapes [live]]] { if {[lindex $s 0] ne "text"} continue; dict get [lrange $s 3 end] size }]]
+testkit check "hud_small: no letter smaller than half VMD's own" {$least >= 0.49}
 set ::racetrack::hud::Window ""
 display height 6; display distance -2
 steps 200
@@ -160,4 +171,4 @@ testkit check "hud_time: 1.5 ms or less" {$us <= 1500}
 racetrack stop
 racetrack clear
 mol delete $cll; mol delete $ema
-testkit done -min 30
+testkit done -min 32

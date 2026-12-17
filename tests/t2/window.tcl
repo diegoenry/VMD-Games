@@ -296,7 +296,7 @@ foreach camera {chase cockpit} {
     set pic [picture $file]
     lassign [::racetrack::hud::Tank] left right top bottom
     set k [dict get $::racetrack::hud::Drawn k]
-    set edge [expr {0.008 * $k}]
+    set edge [expr {0.0055 * $k}]
     set dark {}
     foreach {x y} [list [expr {$left - $edge}] [expr {($top + $bottom) / 2}] 0 [expr {$bottom - $edge}] [expr {$right + $edge}] [expr {($top + $bottom) / 2}]] {
         lappend dark [tcl::mathfunc::max {*}[pixel $pic $x $y]]

@@ -45,6 +45,8 @@ and crashed 13 times finished in 117 s, and one who took every bend cleanly in
   a map of the circuit and one of the fold. A ball on the structure follows
   the car.
 - A sky and a haze instead of black; the cameras go round the loops.
+- The panels are half as wide and half as high as they first were (the owner, playing):
+  they cover 5% of the screen, not 19.
 
 **The keys** (`lib/keys.tcl`, `lib/hotkeys.tcl`)
 
