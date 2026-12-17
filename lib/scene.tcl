@@ -36,8 +36,8 @@ namespace eval ::virusassembler::scene {
     variable SIX_LIGHT 20
     variable YELLOW 4
     variable SLOTS 4
-    variable SHIFT {-0.25 -0.08 0.0}               ;# the shell a little left and low: the piece hangs right
-    variable FILL 1.0                              ;# the shell's radius on the screen, VMD's units,
+    variable SHIFT {-0.22 0.0 0.0}                 ;# the shell a little left: the piece hangs right
+    variable FILL 1.2                              ;# the shell's radius on the screen, VMD's units,
     variable WIDE 1.3                              ;# in a window at least so wide for its height
 
     variable Level ""
@@ -450,7 +450,7 @@ proc ::virusassembler::scene::whole {} {
     set far [expr {$far + [dict get $Level spacing]}]
     # (it may grow)
     if {[dict exists $Level then]} { set far [expr {1.25 * $far}] }
-    list [expr {0.64 * [full_scale] * ([dict get $Level depth] + [dict get $Level spacing]) / $far}] {0.0 0.66 0.0}
+    list [expr {0.76 * [full_scale] * ([dict get $Level depth] + [dict get $Level spacing]) / $far}] {0.0 0.34 0.0}
 }
 
 # Everything else seen with the shell: the piece held -out Å off its place; what

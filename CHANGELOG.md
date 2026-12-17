@@ -35,6 +35,9 @@ The first version. The design is
 - F docks too: VMD cannot give its space bar a command.
 - Trembling pieces are yellow as well as shaking; the shaking alone is hard to see.
 - What wins gold and silver is on the screen instead of par.
+- The panels on the screen are half as wide and half as high as they first were (the
+  owner, playing: "way too big"): they cover 7% of it, not 29. The keys are said for the
+  first three pieces only.
 - The loose protein drifts in a wheel behind the shell; round it, it came between the
   eye and the piece.
 - From prohead to head in 31 steps, not 13.

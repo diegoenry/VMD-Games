@@ -57,11 +57,30 @@ foreach shape {{1100 700 6 -2} {600 900 6 -2} {1600 500 6 -2} {1100 700 4 -1}} {
 set ${H}::Window ""; display height 6; display distance -2
 ${H}::refresh $g $site $spin [set now [expr {$now + 10}]] -best 151.5 -state playing
 set said [texts]
-testkit check "hud_text: the level, the time, what is built" {"HEPATITIS B CORE" in $said && [${H}::clock_words [${G}::score $g]] in $said && "[expr {42 - [dict size [dict get $g free]]}] of 42 built" in $said}
+testkit check "hud_text: the level, the time, what is built" {"HEPATITIS B CORE" in $said && [${H}::clock_words [${G}::score $g]] in $said && "[expr {42 - [dict size [dict get $g free]]}]/42" in $said}
 testkit check "hud_text: the place under the cursor" {[lindex [${H}::place_words $g $site $spin] 0] in $said}
 
-testkit check "hud_text: the key that docks in both windows" {[llength [lsearch -all $said "*F dock*"]] == 1 && ![llength [lsearch -all $said "*Space*"]]}
+testkit check "hud_text: the keys are not said for ever" {![llength [lsearch -all $said "*dock*"]]}
+set first [${G}::start $l clock 6]
+${H}::refresh $first 0 0 [set now [expr {$now + 10}]] -state playing
+testkit check "hud_text: but at first: the key that docks in both windows" {[llength [lsearch -all [texts] "*F dock*"]] == 1 && ![llength [lsearch -all [texts] "*Space*"]]}
+${H}::refresh $g $site $spin [set now [expr {$now + 10}]] -best 151.5 -state playing
 testkit same "hud_words: bonds about to fall" [${H}::bonds_words 6 0 3] "6 bonds, 3 about to fall: will tremble"
+
+# small: what they cover of the screen, and letters that can still be read
+set ${H}::Window {1200 800}
+${H}::refresh $g $site $spin [set now [expr {$now + 10}]] -best 151.5 -state playing
+proc covered {} {
+    lassign $::virusassembler::hud::L hw hh k
+    set sum 0.0
+    foreach b [::virusassembler::hud::Places] { if {$b eq ""} continue; lassign $b x0 y0 x1 y1; set sum [expr {$sum + ($x1 - $x0) * ($y1 - $y0)}] }
+    expr {100 * $sum / (4 * $hw * $hh)}
+}
+testkit check "hud_small: the panels cover [format %.1f [covered]]% of the screen (they covered 29)" {[covered] < 7.5}
+set least [tcl::mathfunc::min {*}[lmap s [shapes] { if {[lindex $s 0] ne "text"} continue; dict get [lrange $s 3 end] size }]]
+testkit check "hud_small: no letter smaller than half VMD's own" {$least >= 0.49}
+set ${H}::Window ""
+${H}::refresh $g $site $spin [set now [expr {$now + 10}]] -best 151.5 -state playing
 
 # the net: as many cells of each colour as the game has
 proc cells {shade} {
@@ -113,4 +132,4 @@ testkit note [format "hud_time: %.0f µs when only the time changes" $us]
 testkit check "hud_time: 2 ms or less" {$us <= 2000}
 ${H}::hide
 testkit same "hud_hide: gone" [${H}::mols] {}
-testkit done -min 27
+testkit done -min 30
