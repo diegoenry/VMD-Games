@@ -1,0 +1,141 @@
+#!/bin/sh
+# Run VirusAssembler's tests and read their verdict files (never the exit codes:
+# VMD's is 0 even when a script failed).
+#
+#   sh tests/run.sh             the suites (tests/t0/*.tcl) in tclsh 8.6 and 9
+#   VMD=/path/to/vmd sh tests/run.sh
+#                               inside VMD (text mode) too
+#   sh tests/run.sh rules       only these suites
+#   TIERS=t0 sh tests/run.sh    the tiers named only (t0; t1 and t2 when
+#                               there are such suites): the clean-Linux job
+#                               (sh vendor/vmdkit/tools/ci.sh) runs t0
+#
+# tclsh comes from $TCLSH86 and $TCLSH9 (default tclsh8.6, tclsh9.0). The
+# reports are in tests/out: <suite>.<where>.log and .verdict.
+
+cd "$(dirname "$0")/.." || exit 2
+ROOT=$(pwd)
+# (a run started by another project's tests leaves its settings behind;
+# one started from VMD, its Tcl 8.6 library paths, which a tclsh 9.1 reads
+# and cannot start with: VMDKit's trap T-VMD30)
+unset VMDKIT_ROOT VMDKIT_TEST VMDKIT_VERDICT VMDKIT_TESTLOG VMDKIT_OUT VMDKIT_HOME
+unset TCL_LIBRARY TK_LIBRARY
+TIERS=${TIERS:-t0 t1 t2}
+TCLSH86=${TCLSH86:-tclsh8.6}
+# the first Tcl 9 there is (tclsh9.0, 9.1, …), unless TCLSH9 names one
+if [ -z "${TCLSH9:-}" ]; then
+    TCLSH9=tclsh9.0
+    for t in tclsh9.0 tclsh9.1 tclsh9.2 tclsh9.3 tclsh9; do
+        if command -v "$t" >/dev/null 2>&1; then TCLSH9=$t; break; fi
+    done
+fi
+OUT="$ROOT/tests/out"
+mkdir -p "$OUT"
+failed=0; ran=0; skipped=""
+ONLY="$*"
+
+wanted() {  # suite name: in the list given, or every suite when none is
+    [ -z "$ONLY" ] && return 0
+    for w in $ONLY; do [ "$w" = "$1" ] && return 0; done
+    return 1
+}
+
+tier() {  # a tier asked for in $TIERS
+    for w in $TIERS; do [ "$w" = "$1" ] && return 0; done
+    return 1
+}
+
+fresh() {  # the verdict and logs an earlier run left for this run
+    /bin/rm -f -- "${OUT:?}/${1:?}.verdict" "${OUT:?}/${1:?}.log" "${OUT:?}/${1:?}.vmdout"
+}
+
+verdict() {  # name
+    ran=$((ran+1))
+    if [ ! -f "$OUT/$1.verdict" ]; then
+        echo "FAIL $1: no verdict (see tests/out/$1.log)"
+        failed=$((failed+1))
+        return
+    fi
+    line=$(head -1 "$OUT/$1.verdict")
+    echo "$line  [$1]"
+    if ! printf '%s\n' "$line" | grep -q ' fail=0 '; then
+        failed=$((failed+1)); grep -h -A2 '^FAIL' "$OUT/$1.log"
+    fi
+    if ! printf '%s\n' "$line" | grep -q ' skip=0 '; then skipped="$skipped $1"; fi
+}
+
+in_tclsh() {  # suite file tag shell
+    if command -v "$4" >/dev/null 2>&1; then
+        fresh "$1.$3"
+        PLUGIN_ROOT="$ROOT" VMDKIT_VERDICT="$OUT/$1.$3.verdict" "$4" "$2" > "$OUT/$1.$3.log" 2>&1
+        status=$?
+        # (an error after the verdict, which would leave a good verdict behind, fails it)
+        if [ "$status" -ne 0 ] && [ -f "$OUT/$1.$3.verdict" ]; then
+            echo "RESULT suite=$1 pass=0 fail=1 skip=0 (tclsh exited $status after the verdict)" > "$OUT/$1.$3.verdict"
+        fi
+        verdict "$1.$3"
+    else
+        skipped="$skipped $1.$3(no $4)"
+    fi
+}
+
+in_tk() {  # suite file tag shell: a window suite in tclsh with Tk
+    if command -v "$4" >/dev/null 2>&1; then
+        fresh "$1.$3"
+        # (the report goes to a log of its own: once Tk is loaded on macOS,
+        # what tclsh writes to a stdout that is not a terminal is lost)
+        PLUGIN_ROOT="$ROOT" PLUGIN_TEST="$ROOT/$2" VMDKIT_VERDICT="$OUT/$1.$3.verdict" VMDKIT_TESTLOG="$OUT/$1.$3.log" \
+            "$4" tests/in_tk.tcl > "$OUT/$1.$3.vmdout" 2>&1
+        verdict "$1.$3"
+    else
+        skipped="$skipped $1.$3(no $4)"
+    fi
+}
+
+in_vmd() {  # suite file tag
+    if [ -n "${VMD:-}" ]; then
+        fresh "$1.$3"
+        # (-startup /dev/null: not the user's ~/.vmdrc, which may load this plugin, or another with its copy of the kit, first)
+        PLUGIN_ROOT="$ROOT" PLUGIN_TEST="$ROOT/$2" VMDKIT_VERDICT="$OUT/$1.$3.verdict" VMDKIT_TESTLOG="$OUT/$1.$3.log" "$VMD" -dispdev "${4:-text}" -startup /dev/null -e tests/in_vmd.tcl < /dev/null > "$OUT/$1.$3.vmdout" 2>&1
+        verdict "$1.$3"
+    else
+        skipped="$skipped $1.$3(no VMD)"
+    fi
+}
+
+for t in tests/t0/*.tcl; do
+    tier t0 || break
+    suite=$(basename "$t" .tcl)
+    wanted "$suite" || continue
+    in_tclsh "$suite" "$t" tcl86 "$TCLSH86"
+    in_tclsh "$suite" "$t" tcl9 "$TCLSH9"
+    in_vmd "$suite" "$t" vmd
+done
+
+# the suites that need VMD (tests/t1/*.tcl): only inside VMD
+for t in tests/t1/*.tcl; do
+    tier t1 || break
+    [ -f "$t" ] || continue
+    suite=$(basename "$t" .tcl)
+    wanted "$suite" || continue
+    in_vmd "$suite" "$t" t1
+done
+
+# the window suites (tests/t2/*.tcl): in tclsh with Tk, and in VMD with a
+# window (windows open and close on the screen while they run)
+for t in tests/t2/*.tcl; do
+    tier t2 || break
+    [ -f "$t" ] || continue
+    suite=$(basename "$t" .tcl)
+    wanted "$suite" || continue
+    # (a suite with a line "# VMD only" has nothing to do in tclsh)
+    if ! grep -q '^# VMD only' "$t"; then
+        in_tk "$suite" "$t" tk86 "$TCLSH86"
+        in_tk "$suite" "$t" tk9 "$TCLSH9"
+    fi
+    in_vmd "$suite" "$t" t2 win
+done
+
+if [ "$ran" -eq 0 ]; then echo "RED: no suite ran"; exit 1; fi
+if [ "$failed" -ne 0 ]; then echo "RED: $failed of $ran runs failed"; exit 1; fi
+if [ -n "$skipped" ]; then echo "GREEN, NOT COMPLETE ($ran runs; skipped:$skipped)"; else echo "ALL GREEN ($ran runs)"; fi
