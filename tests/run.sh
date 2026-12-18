@@ -35,12 +35,10 @@ fi
 OUT="$ROOT/tests/out"
 mkdir -p "$OUT"
 failed=0; ran=0; skipped=""
-# the words given: games, and suites
-GAMES=""; ONLY=""
-for w in "$@"; do
-    if [ "$w" = repo ] || [ -d "games/$w" ]; then GAMES="$GAMES $w"; else ONLY="$ONLY $w"; fi
-done
-GAMES=${GAMES:-repo racetrack virusassembler foldpark}
+# the first word may name a game; the others are suites (one may have a game's name)
+GAMES="repo racetrack virusassembler foldpark"
+if [ $# -gt 0 ] && { [ "$1" = repo ] || [ -d "games/$1" ]; }; then GAMES=$1; shift; fi
+ONLY="$*"
 # (a suite asked for that no game asked for has is a mistake, not a pass)
 for w in $ONLY; do
     found=""
