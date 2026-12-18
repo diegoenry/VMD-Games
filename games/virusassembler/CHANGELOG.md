@@ -2,6 +2,11 @@
 
 Newest first.
 
+## Unreleased
+
+- **In the VMD games' repository**: put that folder on `auto_path`; this one alone no longer
+  loads. The code that takes the 3D window's keys is shared with RaceTrack (`shared/hotkeys.tcl`). Nothing else changes in the game.
+
 ## 0.1.0 — not released
 
 The first version. The design is

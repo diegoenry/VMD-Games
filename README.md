@@ -1,0 +1,55 @@
+# VMD games
+
+Three games played on real molecular structures, inside VMD.
+
+| Game | What you do | Licence |
+|---|---|---|
+| [RaceTrack](games/racetrack/README.md) | Race a car round a protein's chain, laid out as a closed circuit | MIT |
+| [Virus Assembler](games/virusassembler/README.md) | Build a virus shell from its own pieces | MIT |
+| [FoldPark](games/foldpark/README.md) | Ride a protein's backbone as a roller coaster | BSD 3-Clause |
+
+![On ubiquitin's helix, with the loop ahead](games/racetrack/docs/gallery/ubiquitin-loop.png)
+
+## Install
+
+Put this folder on Tcl's `auto_path`, then load the games you want. In `~/.vmdrc`:
+
+```tcl
+lappend auto_path /path/to/VMD-games
+package require racetrack
+package require virusassembler
+package require foldpark
+```
+
+Each game is then in **Extensions → Visualization**. The games need this whole folder:
+one copied out of it does not load.
+
+## What is where
+
+```
+pkgIndex.tcl      the one index: the games, the shared code, VMDKit
+games/            a folder a game: its code, documents, tools and tests
+shared/           the code more than one game uses
+  foldpark/       vectors, curves, cars and the chain reader (FoldPark, RaceTrack)
+  hotkeys.tcl     the 3D window's keys, taken and given back (RaceTrack, Virus Assembler)
+vendor/vmdkit/    the one copy of VMDKit 1.9.0, never edited
+tests/            the runner, what every suite starts with, the shared structures
+```
+
+## Tests
+
+```sh
+sh tests/run.sh                    # every game, in tclsh 8.6 and 9
+sh tests/run.sh racetrack          # one game
+VMD=/path/to/vmd sh tests/run.sh   # inside VMD too
+sh vendor/vmdkit/tools/ci.sh       # in a clean Linux (Apple's container): the committed tree
+```
+
+They end with `ALL GREEN` (the clean Linux with `ci: passed`).
+
+## Licences
+
+Each game's folder has its licence. What belongs to no game (`shared/hotkeys.tcl`,
+`tests/`, the index) is MIT (`LICENSE`). `shared/foldpark` is FoldPark for VMD's, BSD
+3-Clause, and ports code of FoldPark and three.js, both MIT; their notices are beside
+it. VMDKit keeps its own (`vendor/vmdkit/LICENSE`).

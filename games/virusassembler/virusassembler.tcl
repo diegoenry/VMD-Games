@@ -1,5 +1,5 @@
 # virusassembler — Build a virus shell from its own pieces, against the clock or calmly.
-# Built on VMDKit (vendor/vmdkit); docs/commands.md describes the commands.
+# Built on VMDKit (the repository's vendor/vmdkit); docs/commands.md describes the commands.
 
 package require Tcl 8.6-
 package require vmdkit

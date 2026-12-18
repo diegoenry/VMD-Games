@@ -15,22 +15,18 @@ planned for a later version.
 
 ![The track built for myoglobin (1MBN), drawn over its cartoon: loops wound around each helix, the silver scenic lift back to the start](docs/gallery/track.png)
 
-A VMD plugin built on VMDKit: it carries an exact copy of VMDKit 1.9.0 in
-`vendor/vmdkit` (`VENDOR.json` names the release, its commit and every
-file's SHA-256).
+A VMD plugin built on VMDKit: the games carry one exact
+copy of VMDKit 1.9.0, in the repository's `vendor/vmdkit`.
 
 ## Install
 
-Put FoldPark's folder itself on Tcl's `auto_path`, then load it. In
-`~/.vmdrc`:
+FoldPark is one of the [VMD games](../../README.md): put their folder on Tcl's
+`auto_path`, then load it. In `~/.vmdrc`:
 
 ```tcl
-lappend auto_path /path/to/FoldPark
+lappend auto_path /path/to/VMD-games
 package require foldpark
 ```
-
-(Its own folder, not the one above it: a folder above that also holds
-VMDKit, or another plugin, would give Tcl their copies of the kit too.)
 
 ## Use
 
@@ -134,13 +130,14 @@ in the chase picture above, or hide the structure while you ride.
 
 ## Tests
 
+In the repository's folder:
+
 ```sh
-sh tests/run.sh                    # tclsh 8.6 and 9
-VMD=/path/to/vmd sh tests/run.sh   # inside VMD too
-sh vendor/vmdkit/tools/ci.sh       # in a clean Linux (Apple's container): the committed tree
+sh tests/run.sh foldpark                    # tclsh 8.6 and 9
+VMD=/path/to/vmd sh tests/run.sh foldpark   # inside VMD too
 ```
 
-They end with `ALL GREEN` (the clean Linux with `ci: passed`).
+They end with `ALL GREEN`.
 
 ## Credits and licences
 
@@ -155,12 +152,12 @@ They end with `ALL GREEN` (the clean Linux with `ci: passed`).
   `tools/panoramas.py`.
 - **three.js** 0.187 — <https://threejs.org>: MIT License, Copyright (c)
   2010-2026 three.js authors, carried as published in `LICENSE-three.js`.
-  `lib/vec.tcl` and `lib/curve.tcl` port the vector, quaternion and curve
+  `shared/foldpark/vec.tcl` and `shared/foldpark/curve.tcl` port the vector, quaternion and curve
   code FoldPark uses; `lib/landscape.tcl` ports the scenery's shapes
   (icosahedron, box, grid), quaternions, spherical coordinates and colour
-  conversion; `lib/carts.tcl` ports the rounded box, box, sphere and torus
+  conversion; `shared/foldpark/carts.tcl` ports the rounded box, box, sphere and torus
   the cars are built from.
-- **VMDKit** 1.9.0 — its own licence, in `vendor/vmdkit/LICENSE`.
+- **VMDKit** 1.9.0 — its own licence, in the repository's `vendor/vmdkit/LICENSE`.
 - **FoldPark for VMD**'s own code: BSD 3-Clause (`LICENSE`).
 
 Every Tcl file names where it comes from in its first lines.

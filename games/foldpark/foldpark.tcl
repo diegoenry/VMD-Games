@@ -3,7 +3,7 @@
 # 2026 Foldpark contributors (LICENSE-FoldPark).
 #
 # foldpark — FoldPark in VMD: ride a protein's chain as a roller coaster.
-# Built on VMDKit (vendor/vmdkit); docs/commands.md describes the commands.
+# Built on VMDKit (the repository's vendor/vmdkit); docs/commands.md describes the commands.
 
 package require Tcl 8.6-
 package require vmdkit

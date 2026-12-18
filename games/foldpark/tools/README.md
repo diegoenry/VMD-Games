@@ -1,21 +1,20 @@
 # FoldPark's tools
 
-FoldPark's own scripts go here. VMDKit's are in `vendor/vmdkit/tools`:
-`lint.tcl` (the rules for plugins), `check_node.tcl` and `scaffold.tcl`
-(nodes). `vendor.tcl` makes a copy from the kit's tags: run it from
-VMDKit's repository.
+FoldPark's own scripts go here. VMDKit's are in the repository's
+`vendor/vmdkit/tools`.
 
 ## The reference fixtures
 
 The tests compare FoldPark with the website's own code, through fixtures
-that code writes. `<web>` is the Foldpark web app; its files are read,
+that code writes. `<web>` is the Foldpark web app and
+`<FoldPark>` this game's folder (`games/foldpark`); its files are read,
 never changed. Run with Node 22 (the fixtures were made with 22.19: a
 newer Node changes the last digits of some numbers):
 
     cd <web> && npm ci                                  # once
-    node <plugin>/tools/reference_tracks.mjs --web <web>   # tests/fixtures/case_*.json, curves.json, …
-    node <plugin>/tools/reference_scenery.mjs --web <web>  # tests/fixtures/scenery.json
-    cd <plugin> && python3 tools/panoramas.py --web <web>  # scenery_sky.json, scenery/*-panorama.jpg
+    node <FoldPark>/tools/reference_tracks.mjs --web <web>   # tests/fixtures/case_*.json, curves.json, …
+    node <FoldPark>/tools/reference_scenery.mjs --web <web>  # tests/fixtures/scenery.json
+    cd <FoldPark> && python3 tools/panoramas.py --web <web>  # scenery_sky.json, scenery/*-panorama.jpg
 
 - `reference_tracks.mjs`: the tracks, rides (physics and cruise), seats,
   cameras, colours, contacts and stops of twelve cases.

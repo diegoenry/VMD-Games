@@ -28,7 +28,12 @@ foreach index [concat [list [file join $repo shared pkgIndex.tcl]] [lmap g $game
     foreach {- name} [regexp -all -inline -line {^package ifneeded (\S+)} [vmdkit files read_text $index]] { lappend declared $name }
 }
 testkit same "no package is declared twice" [lsort $declared] [lsort -unique $declared]
-set missing {}
-foreach name $declared { if {[catch {package require $name} err]} { lappend missing "$name: $err" } }
-testkit same "every package declared loads" $missing {}
+# (read, not loaded: the window modules load Tk, and a tclsh with Tk does not end)
+set wrong {}
+foreach name $declared {
+    set version [lindex [package versions $name] end]
+    set file [lindex [package ifneeded $name $version] end]
+    if {![file isfile $file] || [string first "\npackage provide $name $version\n" [vmdkit files read_text $file]] < 0} { lappend wrong "$name $version: $file" }
+}
+testkit same "every package declared is in the file its index names, at that version" $wrong {}
 testkit done -min 9

@@ -2,6 +2,8 @@
 
 - **Date:** 2026-12-15
 - **Status:** accepted (made with the folder by VMDKit's `tools/scaffold.tcl`)
+- **Since 2026-12-18:** the copy of VMDKit is the repository's, one for all the games
+  (the repository's `docs/decisions/0001`).
 
 ## What was decided
 
@@ -14,7 +16,7 @@
    is fixed in VMDKit, released, and copied again; RaceTrack never changes its
    copy.
 3. Its licence is MIT, as all the owner's games (2026-12-16; BSD 3-Clause
-   before). The kit's copy and the files in `lib/fp` keep their notices.
+   before). The kit's copy and the files from FoldPark keep their notices.
 
 ## Why
 

@@ -62,16 +62,13 @@ alone.) `docs/levels.md` says how to make a level of another virus.
 
 ## Install
 
-Put VirusAssembler's folder itself on Tcl's `auto_path`, then load it. In
-`~/.vmdrc`:
+Virus Assembler is one of the [VMD games](../../README.md): put their folder on Tcl's
+`auto_path`, then load it. In `~/.vmdrc`:
 
 ```tcl
-lappend auto_path /path/to/VirusAssembler
+lappend auto_path /path/to/VMD-games
 package require virusassembler
 ```
-
-(Its own folder, not the one above it: a folder above that also holds
-VMDKit, or another plugin, would give Tcl their copies of the kit too.)
 
 ## Use
 
@@ -114,18 +111,18 @@ paper:
 - 1OHG: Helgstrand et al., J. Mol. Biol. 334, 885 (2003)
 - 3J3Y: Zhao et al., Nature 497, 643 (2013)
 
-A VMD plugin built on VMDKit: it carries an exact copy of VMDKit 1.9.0 in
-`vendor/vmdkit` (`VENDOR.json` names the release, its commit and every file's
-SHA-256). The geometry that finds a shell in an entry was written for this game
+A VMD plugin built on VMDKit: the games carry one exact
+copy of VMDKit 1.9.0, in the repository's `vendor/vmdkit`. The geometry that finds a shell in an entry was written for this game
 (`docs/decisions/0002`).
 
 ## Tests
 
+In the repository's folder:
+
 ```sh
-sh tests/run.sh                    # tclsh 8.6 and 9
-VMD=/path/to/vmd sh tests/run.sh   # inside VMD too
-sh vendor/vmdkit/tools/ci.sh       # in a clean Linux (Apple's container): the committed tree
+sh tests/run.sh virusassembler                    # tclsh 8.6 and 9
+VMD=/path/to/vmd sh tests/run.sh virusassembler   # inside VMD too
 ```
 
-They end with `ALL GREEN` (the clean Linux with `ci: passed`). The licence
+They end with `ALL GREEN`. The licence
 is MIT (`LICENSE`); the copy of VMDKit keeps its own.

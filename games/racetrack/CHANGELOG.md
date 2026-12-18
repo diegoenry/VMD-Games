@@ -2,6 +2,12 @@
 
 Newest first.
 
+## Unreleased
+
+- **In the VMD games' repository**: put that folder on `auto_path`; this one alone no longer
+  loads. The cars, the chain reader and their helpers are no longer renamed copies of FoldPark's
+  but FoldPark's own, in `shared/foldpark`. Nothing else changes in the game.
+
 ## 0.2.0 — not released
 
 A circuit racer instead of a one-way stage. The design and the measurements

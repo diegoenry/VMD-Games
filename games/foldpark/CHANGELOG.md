@@ -4,6 +4,8 @@ Newest first.
 
 ## Unreleased
 
+- **In the VMD games' repository**: put that folder on `auto_path`; this one alone no longer
+  loads. `vec`, `curve`, `carts` and `chain` are in `shared/foldpark`, with RaceTrack. Nothing else changes in the game.
 - **Smooth rails**: the rails and the central rail are VMD NewTubes
   through a molecule of stand-in residues of their own (`FoldPark rails
   …`), in place of a cylinder a segment, so they bend without joints.

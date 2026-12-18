@@ -63,16 +63,13 @@ a circuit of its own with its own records, so you can find out which is faster.
 
 ## Install
 
-Put RaceTrack's folder itself on Tcl's `auto_path`, then load it. In
-`~/.vmdrc`:
+RaceTrack is one of the [VMD games](../../README.md): put their folder on Tcl's
+`auto_path`, then load it. In `~/.vmdrc`:
 
 ```tcl
-lappend auto_path /path/to/RaceTrack
+lappend auto_path /path/to/VMD-games
 package require racetrack
 ```
-
-(Its own folder, not the one above it: a folder above that also holds
-VMDKit, or another plugin, would give Tcl their copies of the kit too.)
 
 ## Use
 
@@ -123,25 +120,22 @@ https://github.com/contessoto/Foldpark), MIT License, Copyright (c) 2026
 Foldpark contributors (`LICENSE-FoldPark`). FoldPark's cars are drawn with
 shapes from three.js (MIT, `LICENSE-three.js`).
 
-RaceTrack carries a renamed copy of four files of FoldPark for VMD (the
-cars, the chain reader and their vector and curve helpers) in `lib/fp`. They
-keep FoldPark for VMD's own BSD 3-Clause notice
-(`lib/fp/LICENSE-FoldPark-for-VMD`). `lib/fp/FROM.json` names the commit they
-were copied from. They are never edited by hand: `tools/foldpark_copy.tcl`
-copies them again.
+The cars, the chain reader and their vector and curve helpers are FoldPark for VMD's
+own files, which both games load from the repository's `shared/foldpark`. They are BSD
+3-Clause (`shared/foldpark/LICENSE`).
 
-RaceTrack is a VMD plugin built on VMDKit: it carries an exact copy of VMDKit 1.9.0 in
-`vendor/vmdkit` (`VENDOR.json` names the release, its commit and every
-file's SHA-256).
+RaceTrack is a VMD plugin built on VMDKit: the games carry one exact
+copy of VMDKit 1.9.0, in the repository's `vendor/vmdkit`.
 
 ## Tests
 
+In the repository's folder:
+
 ```sh
-sh tests/run.sh                    # tclsh 8.6 and 9
-VMD=/path/to/vmd sh tests/run.sh   # inside VMD too
-sh vendor/vmdkit/tools/ci.sh       # in a clean Linux (Apple's container): the committed tree
+sh tests/run.sh racetrack                    # tclsh 8.6 and 9
+VMD=/path/to/vmd sh tests/run.sh racetrack   # inside VMD too
 ```
 
-They end with `ALL GREEN` (the clean Linux with `ci: passed`). The licence
-is MIT (`LICENSE`); the copy of VMDKit and the files in `lib/fp` keep their
-own notices.
+They end with `ALL GREEN`. The licence
+is MIT (`LICENSE`); the copy of VMDKit and the files in `shared/foldpark` keep
+their own notices.

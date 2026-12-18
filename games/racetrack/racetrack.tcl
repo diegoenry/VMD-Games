@@ -1,7 +1,7 @@
 # racetrack — Race round a protein: its chain as a closed circuit, driven against the clock.
-# Built on VMDKit (vendor/vmdkit); docs/commands.md describes the commands.
+# Built on VMDKit (the repository's vendor/vmdkit); docs/commands.md describes the commands.
 # The cars and the chain reader are FoldPark's (https://contessotolab.org/foldpark/,
-# https://github.com/contessoto/Foldpark, MIT), copied in lib/fp.
+# https://github.com/contessoto/Foldpark, MIT), in shared/foldpark.
 
 package require Tcl 8.6-
 package require vmdkit

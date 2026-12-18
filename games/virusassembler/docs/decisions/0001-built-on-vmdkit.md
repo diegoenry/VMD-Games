@@ -2,6 +2,8 @@
 
 - **Date:** 2026-12-16
 - **Status:** accepted (made with the folder by VMDKit's `tools/scaffold.tcl`)
+- **Since 2026-12-18:** the copy of VMDKit is the repository's, one for all the games
+  (the repository's `docs/decisions/0001`).
 
 ## What was decided
 
