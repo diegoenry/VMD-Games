@@ -2,7 +2,7 @@
 
     python3 tools/panoramas.py --web <web>        (run from the plugin's folder)
 
-<web> is the Foldpark web app (default ../Foldpark beside this plugin). For
+<web> is the Foldpark web app. For
 each of public/scenery/<name>-panorama.webp (aurora, reef, nebula), read and
 never changed:
 
