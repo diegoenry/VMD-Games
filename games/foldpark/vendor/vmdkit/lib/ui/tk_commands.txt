@@ -1,0 +1,69 @@
+# The commands Tk defines that plain Tcl does not: its commands and the procedures
+# of its library (those it loads on first use too). Its themed widgets are
+# ttk::<name>, found by the prefix ttk::. A procedure named like one shadows it
+# in its namespace (trap T-NS2). Made by tests/tools/make_tk_commands.tcl; never
+# edit it by hand.
+# tk 8.6.16 (aqua) · tcl 8.6.16 · 2026-11-06 · script sha256 f03987d9a767fbcc0ce806aa37ef4ad27397d8075814dc2afc47ea994ed65ab4
+bell
+bgerror
+bind
+bindtags
+button
+canvas
+checkbutton
+clipboard
+destroy
+entry
+event
+focus
+font
+frame
+grab
+grid
+image
+label
+labelframe
+listbox
+lower
+menu
+menubutton
+message
+option
+pack
+panedwindow
+place
+radiobutton
+raise
+scale
+scrollbar
+selection
+send
+spinbox
+tclListValidFlags
+tclParseConfigSpec
+text
+tk
+tk_bindForTraversal
+tk_bisque
+tk_chooseColor
+tk_chooseDirectory
+tk_dialog
+tk_focusFollowsMouse
+tk_focusNext
+tk_focusPrev
+tk_getFileType
+tk_getOpenFile
+tk_getSaveFile
+tk_menuBar
+tk_menuSetFocus
+tk_messageBox
+tk_optionMenu
+tk_popup
+tk_setPalette
+tk_textCopy
+tk_textCut
+tk_textPaste
+tkwait
+toplevel
+winfo
+wm

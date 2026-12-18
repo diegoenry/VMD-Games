@@ -1,0 +1,22 @@
+# 0001 · Built on VMDKit 1.9.0
+
+- **Date:** 2026-12-14
+- **Status:** accepted (made with the folder by VMDKit's `tools/scaffold.tcl`)
+
+## What was decided
+
+1. FoldPark is built on VMDKit, release 1.9.0. It carries an exact copy in
+   `vendor/vmdkit` (`VENDOR.json` names the release, the tag's commit and
+   every file's SHA-256), declared in `pkgIndex.tcl`, and says when it loads
+   which releases it takes: `vmdkit need FoldPark 1.9` (VMDKit decision
+   0002).
+2. What more than one plugin needs is the kit's. A fault found in the kit
+   is fixed in VMDKit, released, and copied again; FoldPark never changes its
+   copy.
+3. Its licence is BSD 3-Clause, the kit's (change it here, and `LICENSE`,
+   if FoldPark needs another).
+
+## Why
+
+A plugin depends on one release of the kit; moving to a newer one is a
+change of the plugin, made and tested on purpose (VMDKit decision 0002).
