@@ -3,7 +3,7 @@
 //   cd <web> && npm ci            (once: three.js for the website's modules)
 //   node tools/reference_tracks.mjs --web <web>
 //
-// <web> is the Foldpark web app (default ../Foldpark beside this plugin). The
+// <web> is the Foldpark web app. The
 // website's files are read, never changed: coasterMath.js is imported from a
 // temporary copy whose return value also carries ctrlMeta, nProteinCtrl and
 // liftUp (values it computes and drops), with 'three' pointed at the same
@@ -18,7 +18,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
 const argWeb = process.argv.indexOf('--web');
-const web = path.resolve(argWeb > 0 ? process.argv[argWeb + 1] : path.join(root, '..', '..', '..', 'Foldpark'));
+if (argWeb < 0 || !process.argv[argWeb + 1]) {
+  console.error('usage: node tools/reference_tracks.mjs --web <the Foldpark web app>');
+  process.exit(2);
+}
+const web = path.resolve(process.argv[argWeb + 1]);
 const threeUrl = pathToFileURL(path.join(web, 'node_modules/three/build/three.module.js')).href;
 const THREE = await import(threeUrl);
 
