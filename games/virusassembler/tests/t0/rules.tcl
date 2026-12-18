@@ -1,23 +1,13 @@
-# T0 · VirusAssembler's rules: its copy of VMDKit is the release VENDOR.json
-# names, unchanged and declared, and the copy is what loads; VMDKit's lint
-# finds nothing in its files (lint.allow says what was looked at); every
-# command has its section in docs/commands.md, and every section a
-# command; its version is said alike everywhere.
+# T0 · VirusAssembler's rules: every command has its section in docs/commands.md, and every
+# section a command; its version is said alike everywhere. (The copy of VMDKit and the
+# lint are the repository's: tests/t0/rules.tcl.)
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
-package require vmdkit::vendor
 package require vmdkit::lint
 package require virusassembler
 testkit begin rules
 set root $::plugintest::root
 
-testkit same "its copy of VMDKit is the release VENDOR.json names, unchanged and declared" [vmdkit vendor check $root] {}
-testkit same "the VMDKit loaded is its copy" [file normalize [vmdkit root]] [file normalize [file join $root vendor vmdkit]]
-set found {}
-foreach f [vmdkit lint project $root] {
-    if {[dict get $f allowed] eq ""} { lappend found "[dict get $f rule] [dict get $f file]:[dict get $f line]: [dict get $f says]" }
-}
-testkit same "VMDKit's lint finds nothing (tclsh8.6 vendor/vmdkit/tools/lint.tcl . lists it)" $found {}
 set page [file join $root docs commands.md]
 testkit same "every command has its section in docs/commands.md, and every section a command" [vmdkit lint pages ::virusassembler $page virusassembler] {}
 set index [vmdkit files read_text [file join $root pkgIndex.tcl]]
@@ -46,4 +36,4 @@ proc named {folder} {
     return $out
 }
 testkit same "no_cagematch: no file of the game names it" [named $root] {}
-testkit done -min 7
+testkit done -min 4

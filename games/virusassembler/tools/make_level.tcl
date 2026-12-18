@@ -12,7 +12,8 @@
 #
 # The geometry is lib/shell.tcl's, written for this game (docs/decisions/0002).
 
-lappend ::auto_path [file dirname [file dirname [file normalize [info script]]]]
+# (the repository's folder: tools, the game, games, the repository)
+lappend ::auto_path [file normalize [file join [file dirname [file normalize [info script]]] .. .. ..]]
 package require virusassembler::shell
 package require virusassembler::level
 package require vmdkit::linalg

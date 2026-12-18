@@ -144,7 +144,7 @@ proc ::racetrack::cmd_pieces {args} {
     }
     set mol top
     if {[llength $args]} { set mol [lindex $args 0] }
-    ::racetrack::fp::chain::pieces [Molid $mol "racetrack pieces"]
+    ::foldpark::chain::pieces [Molid $mol "racetrack pieces"]
 }
 
 # Everything RaceTrack made deleted, VMD as it found it.

@@ -6,8 +6,8 @@
 # types (K48R) change the chain that is raced: which residues are pickups.
 
 package require Tcl 8.6-
-package require racetrack::fp::vec 0.1
-package require racetrack::fp::chain 0.1
+package require foldpark::vec 0.1
+package require foldpark::chain 0.1
 
 namespace eval ::racetrack::features {
     variable SCALE 1.65
@@ -109,7 +109,7 @@ proc ::racetrack::features::Means {frames} {
     set mean [lrepeat [llength [lindex $frames 0]] {0.0 0.0 0.0}]
     foreach fr $frames {
         set i 0
-        foreach p $fr { lset mean $i [::racetrack::fp::vec::addscaled [lindex $mean $i] $p [expr {1.0 / $n}]]; incr i }
+        foreach p $fr { lset mean $i [::foldpark::vec::addscaled [lindex $mean $i] $p [expr {1.0 / $n}]]; incr i }
     }
     return $mean
 }
@@ -120,7 +120,7 @@ proc ::racetrack::features::rmsf {frames} {
     set i 0
     foreach m $mean {
         set sum 0.0
-        foreach fr $frames { set sum [expr {$sum + [::racetrack::fp::vec::dist2 [lindex $fr $i] $m]}] }
+        foreach fr $frames { set sum [expr {$sum + [::foldpark::vec::dist2 [lindex $fr $i] $m]}] }
         lappend out [expr {sqrt($sum / $n)}]
         incr i
     }
@@ -135,7 +135,7 @@ proc ::racetrack::features::displacements {frames up} {
     set mean [Means $frames]
     lmap fr $frames {
         lmap p $fr m $mean {
-            expr {max(-$DISP_MAX, min($DISP_MAX, [::racetrack::fp::vec::dot [::racetrack::fp::vec::sub $p $m] $up] * $SCALE))}
+            expr {max(-$DISP_MAX, min($DISP_MAX, [::foldpark::vec::dot [::foldpark::vec::sub $p $m] $up] * $SCALE))}
         }
     }
 }

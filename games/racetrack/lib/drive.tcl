@@ -11,7 +11,7 @@ package require Tcl 8.6-
 package require vmdkit
 package require vmdkit::vmd
 package require vmdkit::job
-package require racetrack::fp::vec 0.1
+package require foldpark::vec 0.1
 package require racetrack::circuit 0.2
 package require racetrack::features 0.2
 package require racetrack::car 0.2
@@ -570,17 +570,17 @@ proc ::racetrack::drive::Framed {spot} {
     set z [dict get $spot z]
     set i [expr {int($s) % [dict get $c n]}]
     if {[dict exists $Now $i]} { set z [expr {$z + [dict get $Now $i]}] }
-    set pos [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::addscaled $pos $left [dict get $spot d]] $up $z]
+    set pos [::foldpark::vec::addscaled [::foldpark::vec::addscaled $pos $left [dict get $spot d]] $up $z]
     dict create position [::racetrack::circuit::to_world $pl $pos] \
-        right [::racetrack::fp::vec::mul [::racetrack::circuit::direction $pl $left] -1.0] \
+        right [::foldpark::vec::mul [::racetrack::circuit::direction $pl $left] -1.0] \
         up [::racetrack::circuit::direction $pl $up] forward [::racetrack::circuit::direction $pl $fw]
 }
 
 # A camera pose looking from eye to target (Å), up the road's up.
 proc ::racetrack::drive::Look {eye target up} {
-    set back [::racetrack::fp::vec::norm [::racetrack::fp::vec::sub $eye $target]]
-    set right [::racetrack::fp::vec::norm [::racetrack::fp::vec::cross $up $back]]
-    set u [::racetrack::fp::vec::cross $back $right]
+    set back [::foldpark::vec::norm [::foldpark::vec::sub $eye $target]]
+    set right [::foldpark::vec::norm [::foldpark::vec::cross $up $back]]
+    set u [::foldpark::vec::cross $back $right]
     dict create eye $eye right $right up $u back $back
 }
 
@@ -602,19 +602,19 @@ proc ::racetrack::drive::pose {mode c car {was ""} {dt 0}} {
     if {[dict get $car down] > 0} { set z 0.0 }
     lassign [::racetrack::circuit::frame_at $c $s $phi] pos fw up left
     if {$mode eq "cockpit"} {
-        set eye [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::addscaled $pos $left $d] $up [expr {$z + $EYE_UP}]]
-        return [dict create eye $eye target [::racetrack::fp::vec::addscaled $eye $fw $EYE_AHEAD] up $up]
+        set eye [::foldpark::vec::addscaled [::foldpark::vec::addscaled $pos $left $d] $up [expr {$z + $EYE_UP}]]
+        return [dict create eye $eye target [::foldpark::vec::addscaled $eye $fw $EYE_AHEAD] up $up]
     }
     foreach {what m h} [list eye [expr {-$CHASE_BACK}] $CHASE_UP target $CHASE_AHEAD 0.0] {
         lassign [::racetrack::circuit::ahead $c $s $phi $m] ws wphi
         lassign [::racetrack::circuit::frame_at $c $ws $wphi] p - u l
-        set $what [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::addscaled $p $l $d] $u [expr {$h + $z}]]
+        set $what [::foldpark::vec::addscaled [::foldpark::vec::addscaled $p $l $d] $u [expr {$h + $z}]]
     }
-    if {$was ne "" && $dt > 0 && [::racetrack::fp::vec::dist $eye [dict get $was eye]] < $CHASE_JUMP} {
+    if {$was ne "" && $dt > 0 && [::foldpark::vec::dist $eye [dict get $was eye]] < $CHASE_JUMP} {
         set g [expr {1 - exp(-$dt / $CHASE_TIME)}]
-        set eye [::racetrack::fp::vec::lerp [dict get $was eye] $eye $g]
-        set target [::racetrack::fp::vec::lerp [dict get $was target] $target $g]
-        set up [::racetrack::fp::vec::norm [::racetrack::fp::vec::lerp [dict get $was up] $up $g]]
+        set eye [::foldpark::vec::lerp [dict get $was eye] $eye $g]
+        set target [::foldpark::vec::lerp [dict get $was target] $target $g]
+        set up [::foldpark::vec::norm [::foldpark::vec::lerp [dict get $was up] $up $g]]
     }
     dict create eye $eye target $target up $up
 }
@@ -685,8 +685,8 @@ proc ::racetrack::drive::car {{name ""}} {
     variable CarName
     variable Saved
     if {$name eq ""} { return $CarName }
-    if {$name ni [::racetrack::fp::carts::names]} {
-        return -code error -errorcode {RACETRACK VALUE} "racetrack car \"$name\": one of [join [::racetrack::fp::carts::names] {, }]"
+    if {$name ni [::foldpark::carts::names]} {
+        return -code error -errorcode {RACETRACK VALUE} "racetrack car \"$name\": one of [join [::foldpark::carts::names] {, }]"
     }
     set CarName $name
     if {$Saved ne ""} { ::racetrack::road::car $name; Apply 0 }

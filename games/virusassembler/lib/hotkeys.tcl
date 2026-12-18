@@ -1,13 +1,9 @@
-# virusassembler::hotkeys — what each key does, and the keys of VMD's 3D window taken
-# for a game and given back after it.
-#
-# VMD runs a command for a key pressed in its 3D window (user add key) and has one
-# for each of these keys from the start, so that what is taken can be given back. Its
-# description is not touched (user add key's last argument writes it over the
-# command). The space bar is not taken: VMD keeps its command under an empty name,
-# where a press never finds it. F docks instead.
+# virusassembler::hotkeys — what each key does, and the keys of VMD's 3D window that a
+# game takes, with what they did before it (taken and given back by vmdgames::hotkeys,
+# in shared/). The space bar cannot be taken there: F docks instead.
 
 package require Tcl 8.6-
+package require vmdgames::hotkeys 0.1
 
 namespace eval ::virusassembler::hotkeys {
     variable ACTIONS {
@@ -38,31 +34,24 @@ proc ::virusassembler::hotkeys::action {keysym} {
 proc ::virusassembler::hotkeys::able {} {
     variable Able
     if {$Able ne ""} { return $Able }
-    expr {[info commands ::winfo] ne ""}
+    ::vmdgames::hotkeys::able
 }
 
+# Each key of the game runs command with the key's keysym.
 proc ::virusassembler::hotkeys::take {command} {
     variable KEYS
     variable Kept
-    if {$Kept ne ""} { return }
-    set was [dict create]
-    foreach k [user list keys] { dict set was [lindex $k 0] [lindex $k 1] }
-    set Kept [dict create]
-    foreach key $KEYS {
-        if {![dict exists $was $key]} { continue }
-        dict set Kept $key [dict get $was $key]
-        user add key $key "$command $key"
-    }
+    if {$Kept ne ""} return
+    set Kept [::vmdgames::hotkeys::take $KEYS $command]
     return ""
 }
 
 proc ::virusassembler::hotkeys::put_back {} {
     variable Kept
-    if {$Kept eq ""} { return }
+    if {$Kept eq ""} return
     set was $Kept
     set Kept ""
-    dict for {key command} $was { user add key $key $command }
-    return ""
+    ::vmdgames::hotkeys::put_back $was
 }
 
 package provide virusassembler::hotkeys 0.1.0

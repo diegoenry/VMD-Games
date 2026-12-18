@@ -1,21 +1,9 @@
 # T1 · FoldPark and RaceTrack in one VMD: loading RaceTrack redefines no
-# procedure of FoldPark's, and both build on the same molecule. (FoldPark
-# for VMD: $FOLDPARK_ROOT, else beside this plugin's folder.)
+# procedure of FoldPark's, and both build on the same molecule.
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 testkit begin together
-set data [file join $::plugintest::root tests data]
-if {[info exists ::env(FOLDPARK_ROOT)]} {
-    set fp $::env(FOLDPARK_ROOT)
-} else {
-    set fp [file join [file dirname $::plugintest::root] FoldPark VMD-FoldPark]
-}
-if {![file exists [file join $fp pkgIndex.tcl]]} {
-    testkit skip together_procs "FoldPark is not at $fp"
-    testkit done
-    return
-}
-lappend ::auto_path $fp
+set data [file join $::plugintest::repo tests data]
 package require foldpark
 proc bodies {ns} {
     set out [dict create]
@@ -29,7 +17,7 @@ set after [bodies ::foldpark]
 testkit same "together_procs: FoldPark's procedures untouched" [dict size $after] [dict size $before]
 set changed [lmap p [dict keys $before] { if {[dict get $after $p] eq [dict get $before $p]} continue; set p }]
 testkit same "together_procs: none redefined" $changed {}
-testkit same "together_procs: RaceTrack's copies apart" [llength [info procs ::foldpark::carts::*]] [dict size [dict filter $before key ::foldpark::carts::*]]
+testkit same "together_procs: the cars they share, once" [llength [info procs ::foldpark::carts::*]] [dict size [dict filter $before key ::foldpark::carts::*]]
 set ::racetrack::drive::Timer 0
 set ::foldpark::player::Timer 0
 set ubq [mol new [file join $data 1UBQ.pdb] waitfor all]

@@ -11,7 +11,7 @@ package require foldpark::chain
 interp alias {} sandbox {} ::vmdkit::sandbox
 testkit begin chain_vmd
 set C ::foldpark::chain
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 set parsed [::fptest::json parsed.json]
 
 proc residues_of {structure} {

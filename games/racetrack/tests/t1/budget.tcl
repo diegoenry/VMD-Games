@@ -8,7 +8,7 @@ source [file join [file dirname [file dirname [file normalize [info script]]]] s
 set ::env(VMDKIT_HOME) [file join $::plugintest::out "home-budget-[pid]-[clock clicks]"]
 package require racetrack
 testkit begin budget
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 set ::racetrack::drive::Timer 0
 
 # the rivals of the circuit built, waited for; s

@@ -3,7 +3,7 @@
 # The structure comes from the file's HELIX and SHEET records, else from
 # the copied chain reader's geometric estimate.
 
-package require racetrack::fp::chain 0.1
+package require foldpark::chain 0.1
 
 namespace eval ::rtest {
     variable AA {ALA ARG ASN ASP CYS GLN GLU GLY HIS ILE LEU LYS MET PHE PRO SER THR TRP TYR VAL}
@@ -11,7 +11,7 @@ namespace eval ::rtest {
 
 proc ::rtest::residues {file {chain ""}} {
     variable AA
-    set ch [open [file join $::plugintest::root tests data $file] r]
+    set ch [open [file join $::plugintest::repo tests data $file] r]
     set lines [split [read $ch] \n]
     close $ch
     set out {}
@@ -49,7 +49,7 @@ proc ::rtest::residues {file {chain ""}} {
             set r
         }]
     } else {
-        set geo [::racetrack::fp::chain::geometric_ss [lmap r $out {
+        set geo [::foldpark::chain::geometric_ss [lmap r $out {
             lassign [dict get $r xyz] x y z
             dict create x $x y $y z $z
         }] 0]

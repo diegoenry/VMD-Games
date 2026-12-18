@@ -77,7 +77,7 @@ testkit near "circuit_axes_sign: a chain turned in space makes the same turns" \
 set xyz [lmap r $res(1EMA) {dict get $r xyz}]
 set brute [lmap p $xyz {
     set c -1
-    foreach q $xyz { if {[::racetrack::fp::vec::dist2 $p $q] <= 100.0} { incr c } }
+    foreach q $xyz { if {[::foldpark::vec::dist2 $p $q] <= 100.0} { incr c } }
     set c
 }]
 testkit same "circuit_burial: as a brute force counts" [${C}::burial $res(1EMA)] $brute
@@ -148,7 +148,7 @@ foreach {id chain} $STRUCTURES {
     lassign [lindex [dict get $c P] end-1] x1 y1
     lassign [lindex [dict get $c P] 1] x2 y2
     set turn [expr {atan2($y2 - $y0, $x2 - $x0) - atan2($y - $y1, $x - $x1)}]
-    testkit near "ring_closed_$id: without a kink" [::racetrack::fp::vec::wrappi $turn] 0 0.15
+    testkit near "ring_closed_$id: without a kink" [::foldpark::vec::wrappi $turn] 0 0.15
     testkit check "ring_closed_$id: 70% of the turning kept or more" {[dict get $c keep] >= 0.70}
     testkit check "ring_closed_$id: no corner tighter than 16 m" {[tightest $c] >= 15.9}
     testkit same "ring_closed_$id: an entry a metre" [lmap k {P K kind res} {llength [dict get $c $k]}] [lrepeat 4 [dict get $c n]]
@@ -202,7 +202,7 @@ foreach p [dict get $road(1EMA) pickups] {
 }
 testkit same "road_pickups: on the big hydrophobic residues" $wrong {}
 
-proc near_unit {v} { expr {abs([::racetrack::fp::vec::len $v] - 1) < 1e-6} }
+proc near_unit {v} { expr {abs([::foldpark::vec::len $v] - 1) < 1e-6} }
 foreach id {1UBQ 1MBN 1EMA} {
     set c $road($id)
     set bad 0
@@ -211,8 +211,8 @@ foreach id {1UBQ 1MBN 1EMA} {
     foreach f $all {
         lassign $f pos fw up left
         if {!([near_unit $fw] && [near_unit $up] && [near_unit $left])} { incr bad }
-        if {abs([::racetrack::fp::vec::dot $fw $up]) > 1e-6} { incr bad }
-        if {[::racetrack::fp::vec::dist $left [::racetrack::fp::vec::cross $up $fw]] > 1e-6} { incr bad }
+        if {abs([::foldpark::vec::dot $fw $up]) > 1e-6} { incr bad }
+        if {[::foldpark::vec::dist $left [::foldpark::vec::cross $up $fw]] > 1e-6} { incr bad }
     }
     testkit same "frames_unit_$id: axes unit and perpendicular, left = up × forward" $bad 0
     # all along the road, round the loops, half a metre at a time
@@ -224,8 +224,8 @@ foreach id {1UBQ 1MBN 1EMA} {
     while {$s < [dict get $c n] + 5} {
         lassign [${C}::ahead $c $s $phi 0.5] s phi
         lassign [${C}::frame_at $c $s $phi] pos fw up
-        set far [expr {max($far, [::racetrack::fp::vec::dist $pos $last])}]
-        set turn [expr {max($turn, acos(max(-1.0, min(1.0, [::racetrack::fp::vec::dot $up $up0]))))}]
+        set far [expr {max($far, [::foldpark::vec::dist $pos $last])}]
+        set turn [expr {max($turn, acos(max(-1.0, min(1.0, [::foldpark::vec::dot $up $up0]))))}]
         set last $pos; set up0 $up
     }
     testkit check "frames_whole_$id: half a metre on is never over 0.75 m away (got [format %.2f $far])" {$far < 0.75}
@@ -264,8 +264,8 @@ lassign [${C}::ahead $c $at [expr {5.0 / $r}] -20] s phi
 testkit same "ahead: backward out of one" [list [format %.3f [expr {$s - $at}]] $phi] {-15.000 {}}
 lassign [${C}::ahead $c [expr {[dict get $c n] - 5.0}] "" 20] s phi
 testkit near "ahead: over the line" $s [expr {[dict get $c n] + 15}] 1e-9
-testkit near "frame: the same a lap later" [::racetrack::fp::vec::dist [lindex [${C}::frame_at $c 100.3] 0] [lindex [${C}::frame_at $c [expr {100.3 + [dict get $c n]}]] 0]] 0 1e-9
-testkit near "on: 2 m to the left" [::racetrack::fp::vec::dist [${C}::on $c 100.3 2.0] [lindex [${C}::frame_at $c 100.3] 0]] 2 1e-9
+testkit near "frame: the same a lap later" [::foldpark::vec::dist [lindex [${C}::frame_at $c 100.3] 0] [lindex [${C}::frame_at $c [expr {100.3 + [dict get $c n]}]] 0]] 0 1e-9
+testkit near "on: 2 m to the left" [::foldpark::vec::dist [${C}::on $c 100.3 2.0] [lindex [${C}::frame_at $c 100.3] 0]] 2 1e-9
 
 # --- the placement --------------------------------------------------------------------------------
 
@@ -276,13 +276,13 @@ foreach {id chain} $STRUCTURES {
     set low 1e9
     set mid {0 0 0}
     foreach r $res($id) {
-        set low [expr {min($low, [::racetrack::fp::vec::dot [::racetrack::fp::vec::sub [dict get $r xyz] $origin] $ez])}]
-        set mid [::racetrack::fp::vec::addscaled $mid [dict get $r xyz] [expr {1.0 / [llength $res($id)]}]]
+        set low [expr {min($low, [::foldpark::vec::dot [::foldpark::vec::sub [dict get $r xyz] $origin] $ez])}]
+        set mid [::foldpark::vec::addscaled $mid [dict get $r xyz] [expr {1.0 / [llength $res($id)]}]]
     }
     testkit near "placement_under_$id: the lowest α carbon 6 Å above the plane" $low 6.0 1e-6
     # the protein's centre on the plan, and its distance to the road
-    set d [::racetrack::fp::vec::sub $mid $origin]
-    set x [expr {1.65 * [::racetrack::fp::vec::dot $d $ex]}]; set y [expr {1.65 * [::racetrack::fp::vec::dot $d $ey]}]
+    set d [::foldpark::vec::sub $mid $origin]
+    set x [expr {1.65 * [::foldpark::vec::dot $d $ex]}]; set y [expr {1.65 * [::foldpark::vec::dot $d $ey]}]
     set pts {}
     set P [${C}::drawn $c]
     for {set i 0} {$i < [llength $P]} {incr i 5} { lappend pts {*}[lindex $P $i] }
@@ -300,7 +300,7 @@ foreach {id chain} $STRUCTURES {
     testkit check "placement_under_$id: inside the circuit, [format %.0f $free] m from the road (a grid finds [format %.0f $most])" {$inside && $free > $most - 3}
 }
 set pl [${C}::placement $road(1UBQ) $res(1UBQ)]
-testkit near "to_world: 1.65 m an Å" [::racetrack::fp::vec::dist [${C}::to_world $pl {0 0 0}] [${C}::to_world $pl {3.0 4.0 12.0}]] [expr {13.0 / 1.65}] 1e-9
-testkit near "to_world: right-handed" [::racetrack::fp::vec::dot [::racetrack::fp::vec::cross [${C}::direction $pl {1 0 0}] [${C}::direction $pl {0 1 0}]] [${C}::direction $pl {0 0 1}]] 1 1e-9
+testkit near "to_world: 1.65 m an Å" [::foldpark::vec::dist [${C}::to_world $pl {0 0 0}] [${C}::to_world $pl {3.0 4.0 12.0}]] [expr {13.0 / 1.65}] 1e-9
+testkit near "to_world: right-handed" [::foldpark::vec::dot [::foldpark::vec::cross [${C}::direction $pl {1 0 0}] [${C}::direction $pl {0 1 0}]] [${C}::direction $pl {0 0 1}]] 1 1e-9
 
 testkit done -min 145

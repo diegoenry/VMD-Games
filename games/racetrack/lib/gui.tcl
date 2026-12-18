@@ -294,7 +294,7 @@ proc ::racetrack::gui::RacePart {f} {
     ttk::label $f.lcar -text Car
     set S(v,car) [string totitle [racetrack car]]
     set S(car) [ttk::combobox $f.car -state readonly -width 10 \
-        -values [lmap c [::racetrack::fp::carts::names] {string totitle $c}] -textvariable ::racetrack::gui::S(v,car)]
+        -values [lmap c [::foldpark::carts::names] {string totitle $c}] -textvariable ::racetrack::gui::S(v,car)]
     bind $S(car) <<ComboboxSelected>> {::racetrack::gui::Do car [string tolower $::racetrack::gui::S(v,car)]}
     ttk::label $f.lrival -text Rival
     set S(v,rival) ""

@@ -5,7 +5,7 @@ source [file join [file dirname [file dirname [file normalize [info script]]]] s
 set ::env(VMDKIT_HOME) [file join $::plugintest::out "home-hud-[pid]-[clock clicks]"]
 package require racetrack
 testkit begin hud
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 set ::racetrack::drive::Timer 0
 proc st {key} { dict get [racetrack status] $key }
 proc steps {n {dt 0.016}} { for {set k 0} {$k < $n} {incr k} { ::racetrack::drive::step $dt } }

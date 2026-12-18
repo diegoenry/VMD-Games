@@ -14,8 +14,8 @@
 package require Tcl 8.6-
 package require vmdkit
 package require vmdkit::vmd
-package require racetrack::fp::vec 0.1
-package require racetrack::fp::carts 0.1
+package require foldpark::vec 0.1
+package require foldpark::carts 0.1
 package require racetrack::circuit 0.2
 package require racetrack::features 0.2
 
@@ -97,8 +97,8 @@ proc ::racetrack::road::Station {pl frame} {
     set per [expr {1.0 / $::racetrack::circuit::SCALE}]
     lassign $frame pos - up left
     concat [::racetrack::circuit::to_world $pl $pos] \
-        [::racetrack::fp::vec::mul [::racetrack::circuit::direction $pl $left] $per] \
-        [::racetrack::fp::vec::mul [::racetrack::circuit::direction $pl $up] $per]
+        [::foldpark::vec::mul [::racetrack::circuit::direction $pl $left] $per] \
+        [::foldpark::vec::mul [::racetrack::circuit::direction $pl $up] $per]
 }
 
 # The point d m to the left and h m up from a station, written for VMD.
@@ -216,7 +216,7 @@ proc ::racetrack::road::paint {c pl label src opts} {
                 lappend grass {*}[Strip $p $q [expr {min($side * $edge, $side * $VERGE)}] [expr {max($side * $edge, $side * $VERGE)}] -0.05]
                 # the bank down to the ground
                 set e [expr {$side * $VERGE}]
-                set n1 [::racetrack::fp::vec::mul [lrange $p 3 5] [expr {$side * $::racetrack::circuit::SCALE}]]
+                set n1 [::foldpark::vec::mul [lrange $p 3 5] [expr {$side * $::racetrack::circuit::SCALE}]]
                 set n1 [format "%.4f %.4f %.4f" {*}$n1]
                 set hp [expr {$low - [Height $c $i]}]; set hq [expr {$low - [Height $c $next]}]
                 set e2 [expr {$e + $side * 0.1}]
@@ -504,7 +504,7 @@ proc ::racetrack::road::ghost {name} {
 proc ::racetrack::road::Cart {which title name items} {
     variable HOST
     variable CarName
-    ::racetrack::fp::carts::title $name
+    ::foldpark::carts::title $name
     set made [expr {[mol_of $which] eq ""}]
     set m [Molecule racetrack/$which $title]
     if {$made || ![dict exists $CarName $which] || [dict get $CarName $which] ne $name} {
@@ -518,11 +518,11 @@ proc ::racetrack::road::Cart {which title name items} {
 # A car's parts as graphics items, by finish (FoldPark's CarItems).
 proc ::racetrack::road::CarItems {name} {
     variable FINISH_MATERIAL
-    set colors [::racetrack::fp::carts::colors $name]
+    set colors [::foldpark::carts::colors $name]
     set have [material list]
     set items {}
     set by [dict create]
-    foreach p [::racetrack::fp::carts::parts $name 1] { dict lappend by [lindex $p 0] $p }
+    foreach p [::foldpark::carts::parts $name 1] { dict lappend by [lindex $p 0] $p }
     dict for {finish parts} $by {
         set mat [dict get $FINISH_MATERIAL $finish]
         if {$mat ni $have} { set mat Opaque }
@@ -559,14 +559,14 @@ proc ::racetrack::road::seat_at {which frame size} {
     lassign [dict get [vmdkit vmd views [list $src]] $src] C R S G
     set right [dict get $frame right]
     set up [dict get $frame up]
-    set back [::racetrack::fp::vec::mul [dict get $frame forward] -1]
-    set q [::racetrack::fp::vec::add [dict get $frame position] [lmap row [lrange $C 0 2] { lindex $row 3 }]]
-    set t [lmap axis [list $right $up $back] { expr {[::racetrack::fp::vec::dot $axis $q] / $size} }]
+    set back [::foldpark::vec::mul [dict get $frame forward] -1]
+    set q [::foldpark::vec::add [dict get $frame position] [lmap row [lrange $C 0 2] { lindex $row 3 }]]
+    set t [lmap axis [list $right $up $back] { expr {[::foldpark::vec::dot $axis $q] / $size} }]
     set center [list [list 1 0 0 [lindex $t 0]] [list 0 1 0 [lindex $t 1]] [list 0 0 1 [lindex $t 2]] {0 0 0 1}]
     set rotate {}
     foreach row [lrange $R 0 2] {
         set r3 [lrange $row 0 2]
-        lappend rotate [list [::racetrack::fp::vec::dot $r3 $right] [::racetrack::fp::vec::dot $r3 $up] [::racetrack::fp::vec::dot $r3 $back] 0]
+        lappend rotate [list [::foldpark::vec::dot $r3 $right] [::foldpark::vec::dot $r3 $up] [::foldpark::vec::dot $r3 $back] 0]
     }
     lappend rotate {0 0 0 1}
     set k [expr {[lindex $S 0 0] * $size}]

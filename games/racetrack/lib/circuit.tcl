@@ -21,7 +21,7 @@
 
 package require Tcl 8.6-
 package require vmdkit
-package require racetrack::fp::vec 0.1
+package require foldpark::vec 0.1
 
 namespace eval ::racetrack::circuit {
     variable SCALE 1.65        ;# m of the race world a Å
@@ -66,9 +66,9 @@ proc ::racetrack::circuit::axes_of {residues} {
     set xyzs [lmap r $residues {dict get $r xyz}]
     set n [llength $xyzs]
     set c {0.0 0.0 0.0}
-    foreach p $xyzs { set c [::racetrack::fp::vec::addscaled $c $p [expr {1.0 / $n}]] }
+    foreach p $xyzs { set c [::foldpark::vec::addscaled $c $p [expr {1.0 / $n}]] }
     set C [lrepeat 3 [lrepeat 3 0.0]]
-    set away [lmap p $xyzs { ::racetrack::fp::vec::sub $p $c }]
+    set away [lmap p $xyzs { ::foldpark::vec::sub $p $c }]
     foreach d $away {
         foreach i {0 1 2} {
             foreach j {0 1 2} {
@@ -79,17 +79,17 @@ proc ::racetrack::circuit::axes_of {residues} {
     lassign [Jacobi $C] vals vecs
     set order [lsort -real -decreasing -indices $vals]
     foreach {k name} {0 ex 2 ez} {
-        set e [::racetrack::fp::vec::norm [lindex $vecs [lindex $order $k]]]
+        set e [::foldpark::vec::norm [lindex $vecs [lindex $order $k]]]
         set lo 0.0; set hi 0.0
         foreach d $away {
-            set x [::racetrack::fp::vec::dot $d $e]
+            set x [::foldpark::vec::dot $d $e]
             if {$x < $lo} { set lo $x }
             if {$x > $hi} { set hi $x }
         }
-        if {$hi < -$lo} { set e [::racetrack::fp::vec::mul $e -1.0] }
+        if {$hi < -$lo} { set e [::foldpark::vec::mul $e -1.0] }
         set $name $e
     }
-    list $c $ex [::racetrack::fp::vec::cross $ez $ex] $ez
+    list $c $ex [::foldpark::vec::cross $ez $ex] $ez
 }
 
 # Eigenvalues and eigenvectors (as rows) of a symmetric 3×3 matrix.
@@ -209,7 +209,7 @@ proc ::racetrack::circuit::gaps {residues} {
     set out [dict create]
     for {set i 0} {$i < [llength $residues] - 1} {incr i} {
         set p [lindex $residues $i]; set q [lindex $residues $i+1]
-        set d [::racetrack::fp::vec::dist [dict get $p xyz] [dict get $q xyz]]
+        set d [::foldpark::vec::dist [dict get $p xyz] [dict get $q xyz]]
         if {$d <= $GAP_DIST} { continue }
         set jump [expr {[dict get $q num] - [dict get $p num] - 1}]
         if {$jump <= 0} { set jump [expr {max(1, [Round [expr {$d / 3.8}]] - 1)}] }
@@ -231,14 +231,14 @@ proc ::racetrack::circuit::Axis {residues a b} {
     set at [lmap r [lrange $residues $a $b] {dict get $r xyz}]
     if {[llength $at] >= 6} {
         set v {0.0 0.0 0.0}
-        foreach p [lrange $at end-2 end] { set v [::racetrack::fp::vec::add $v $p] }
-        foreach p [lrange $at 0 2] { set v [::racetrack::fp::vec::sub $v $p] }
-        set v [::racetrack::fp::vec::mul $v [expr {1.0 / 3}]]
+        foreach p [lrange $at end-2 end] { set v [::foldpark::vec::add $v $p] }
+        foreach p [lrange $at 0 2] { set v [::foldpark::vec::sub $v $p] }
+        set v [::foldpark::vec::mul $v [expr {1.0 / 3}]]
     } else {
-        set v [::racetrack::fp::vec::sub [lindex $at end] [lindex $at 0]]
+        set v [::foldpark::vec::sub [lindex $at end] [lindex $at 0]]
     }
-    if {[::racetrack::fp::vec::len $v] <= 1e-6} { return {1.0 0.0 0.0} }
-    ::racetrack::fp::vec::norm $v
+    if {[::foldpark::vec::len $v] <= 1e-6} { return {1.0 0.0 0.0} }
+    ::foldpark::vec::norm $v
 }
 
 # m of road a residue, for a chain of so many: 12 to 160 residues, then less,
@@ -327,8 +327,8 @@ proc ::racetrack::circuit::segments {residues} {
             }
             set turn 0.0
             if {$before ne ""} {
-                set turn [expr {acos(max(-1.0, min(1.0, [::racetrack::fp::vec::dot $before $d])))}]
-                if {[::racetrack::fp::vec::dot [::racetrack::fp::vec::cross $before $d] $ez] < 0} { set turn [expr {-$turn}] }
+                set turn [expr {acos(max(-1.0, min(1.0, [::foldpark::vec::dot $before $d])))}]
+                if {[::foldpark::vec::dot [::foldpark::vec::cross $before $d] $ez] < 0} { set turn [expr {-$turn}] }
             }
             set before $d
             lappend segs [list L [expr {max($step * ($pb - $pa + 1), 0.1)}] $turn $pa $pb]
@@ -886,16 +886,16 @@ proc ::racetrack::circuit::PickupsOf {c residues} {
         if {$t ni {H E L} || $a < 0} { continue }
         set ref ""
         for {set i [expr {max(1, $a)}]} {$i <= min($count - 2, $b)} {incr i} {
-            set v [::racetrack::fp::vec::sub [::racetrack::fp::vec::mul [lindex $xyz $i] 2.0] \
-                [::racetrack::fp::vec::add [lindex $xyz $i-1] [lindex $xyz $i+1]]]
-            set v [::racetrack::fp::vec::mul $v [expr {1.0 / max(1e-9, [::racetrack::fp::vec::len $v])}]]
+            set v [::foldpark::vec::sub [::foldpark::vec::mul [lindex $xyz $i] 2.0] \
+                [::foldpark::vec::add [lindex $xyz $i-1] [lindex $xyz $i+1]]]
+            set v [::foldpark::vec::mul $v [expr {1.0 / max(1e-9, [::foldpark::vec::len $v])}]]
             if {$t eq "E"} {
                 if {$ref eq ""} { set ref $v }
-                set side [::racetrack::fp::vec::dot $v $ref]
+                set side [::foldpark::vec::dot $v $ref]
             } else {
-                set left [::racetrack::fp::vec::cross $ez [::racetrack::fp::vec::sub \
+                set left [::foldpark::vec::cross $ez [::foldpark::vec::sub \
                     [lindex $xyz [expr {min($count - 1, $i + 3)}]] [lindex $xyz [expr {max(0, $i - 3)}]]]]
-                set side [expr {[::racetrack::fp::vec::dot $v $left] / max(1e-9, [::racetrack::fp::vec::len $left])}]
+                set side [expr {[::foldpark::vec::dot $v $left] / max(1e-9, [::foldpark::vec::len $left])}]
             }
             if {[dict get [lindex $residues $i] name] ni $PICK} { continue }
             set d 0.0
@@ -950,7 +950,7 @@ proc ::racetrack::circuit::Frames {cVar} {
         # (across a loop's foot the road leaps sideways: one side only)
         if {[dict exists $feet $i]} { set b $i }
         if {[dict exists $feet [expr {$i - 1}]]} { set a $i }
-        lappend frames [FrameOf [lindex $spots $i] [::racetrack::fp::vec::sub [lindex $spots $b] [lindex $spots $a]]]
+        lappend frames [FrameOf [lindex $spots $i] [::foldpark::vec::sub [lindex $spots $b] [lindex $spots $a]]]
     }
     dict set c frames $frames
     dict set c feet $feet
@@ -962,22 +962,22 @@ proc ::racetrack::circuit::Frames {cVar} {
         lassign [lindex $P $metre] x0 y0
         lassign [lindex $P [expr {$metre + 1}]] x1 y1
         set base [list [expr {$x0 + $u * ($x1 - $x0)}] [expr {$y0 + $u * ($y1 - $y0)}] 0.0]
-        set t [::racetrack::fp::vec::norm [list [expr {$x1 - $x0}] [expr {$y1 - $y0}] 0.0]]
+        set t [::foldpark::vec::norm [list [expr {$x1 - $x0}] [expr {$y1 - $y0}] 0.0]]
         set l [list [expr {-[lindex $t 1]}] [lindex $t 0] 0.0]
         set around {}
         for {set q 0} {$q <= $ROUND} {incr q} {
             set f [expr {$q / double($ROUND)}]
             set phi [expr {2 * acos(-1) * $f}]
             set off [expr {$LOOP_SHIFT * ($f * $f * (3 - 2 * $f) - 0.5)}]
-            set pos [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::addscaled $base $t [expr {$r * sin($phi)}]] $l $off]
+            set pos [::foldpark::vec::addscaled [::foldpark::vec::addscaled $base $t [expr {$r * sin($phi)}]] $l $off]
             lset pos 2 [expr {$r * (1 - cos($phi))}]
             set drift [expr {$LOOP_SHIFT * 6 * $f * (1 - $f) / (2 * acos(-1) * $r)}]
-            set fw [::racetrack::fp::vec::addscaled [::racetrack::fp::vec::mul $t [expr {cos($phi)}]] $l $drift]
+            set fw [::foldpark::vec::addscaled [::foldpark::vec::mul $t [expr {cos($phi)}]] $l $drift]
             lset fw 2 [expr {sin($phi)}]
-            set fw [::racetrack::fp::vec::norm $fw]
-            set up [::racetrack::fp::vec::mul $t [expr {-sin($phi)}]]
+            set fw [::foldpark::vec::norm $fw]
+            set up [::foldpark::vec::mul $t [expr {-sin($phi)}]]
             lset up 2 [expr {cos($phi)}]
-            lappend around [list $pos $fw $up [::racetrack::fp::vec::cross $up $fw]]
+            lappend around [list $pos $fw $up [::foldpark::vec::cross $up $fw]]
         }
         dict set rounds $k $around
     }
@@ -987,19 +987,19 @@ proc ::racetrack::circuit::Frames {cVar} {
 # A frame {pos forward up left} on the level road at pos, going along v: its up
 # is square to the slope and leans neither left nor right.
 proc ::racetrack::circuit::FrameOf {pos v} {
-    set fw [::racetrack::fp::vec::norm $v]
-    set left [::racetrack::fp::vec::norm [list [expr {-[lindex $fw 1]}] [lindex $fw 0] 0.0]]
-    list $pos $fw [::racetrack::fp::vec::cross $fw $left] $left
+    set fw [::foldpark::vec::norm $v]
+    set left [::foldpark::vec::norm [list [expr {-[lindex $fw 1]}] [lindex $fw 0] 0.0]]
+    list $pos $fw [::foldpark::vec::cross $fw $left] $left
 }
 
 # Between two frames, u of the way: its axes unit and square again.
 proc ::racetrack::circuit::Between {f g u} {
     lassign $f p0 w0 u0
     lassign $g p1 w1 u1
-    set fw [::racetrack::fp::vec::norm [::racetrack::fp::vec::lerp $w0 $w1 $u]]
-    set up [::racetrack::fp::vec::lerp $u0 $u1 $u]
-    set up [::racetrack::fp::vec::norm [::racetrack::fp::vec::addscaled $up $fw [expr {-[::racetrack::fp::vec::dot $up $fw]}]]]
-    list [::racetrack::fp::vec::lerp $p0 $p1 $u] $fw $up [::racetrack::fp::vec::cross $up $fw]
+    set fw [::foldpark::vec::norm [::foldpark::vec::lerp $w0 $w1 $u]]
+    set up [::foldpark::vec::lerp $u0 $u1 $u]
+    set up [::foldpark::vec::norm [::foldpark::vec::addscaled $up $fw [expr {-[::foldpark::vec::dot $up $fw]}]]]
+    list [::foldpark::vec::lerp $p0 $p1 $u] $fw $up [::foldpark::vec::cross $up $fw]
 }
 
 # The road's frame {pos forward up left} at s (any lap), or at angle phi round
@@ -1033,7 +1033,7 @@ proc ::racetrack::circuit::frame_at {c s {phi ""}} {
 # The point d m to the left of the middle of the road, on it.
 proc ::racetrack::circuit::on {c s d {phi ""}} {
     lassign [frame_at $c $s $phi] pos - - left
-    ::racetrack::fp::vec::addscaled $pos $left $d
+    ::foldpark::vec::addscaled $pos $left $d
 }
 
 # {s phi} m further along the road (or back, m < 0), round any loop on the way;
@@ -1143,11 +1143,11 @@ proc ::racetrack::circuit::placement {c residues} {
     lassign [dict get $c axes] centre ex ey ez
     set low 1e300
     foreach r $residues {
-        set low [expr {min($low, [::racetrack::fp::vec::dot [::racetrack::fp::vec::sub [dict get $r xyz] $centre] $ez])}]
+        set low [expr {min($low, [::foldpark::vec::dot [::foldpark::vec::sub [dict get $r xyz] $centre] $ez])}]
     }
-    set origin [::racetrack::fp::vec::addscaled $centre $ez [expr {$low - $BELOW}]]
-    set origin [::racetrack::fp::vec::addscaled $origin $ex [expr {-$x / $SCALE}]]
-    set origin [::racetrack::fp::vec::addscaled $origin $ey [expr {-$y / $SCALE}]]
+    set origin [::foldpark::vec::addscaled $centre $ez [expr {$low - $BELOW}]]
+    set origin [::foldpark::vec::addscaled $origin $ex [expr {-$x / $SCALE}]]
+    set origin [::foldpark::vec::addscaled $origin $ey [expr {-$y / $SCALE}]]
     list $origin $ex $ey $ez
 }
 

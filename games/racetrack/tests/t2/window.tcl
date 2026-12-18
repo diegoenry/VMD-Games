@@ -151,7 +151,7 @@ if {!$::invmd} {
     return
 }
 
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 set ubq [mol new [file join $data 1UBQ.pdb] waitfor all]
 mol top $ubq
 ::racetrack::gui::FillPieces $ubq

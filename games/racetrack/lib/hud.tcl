@@ -81,7 +81,7 @@ proc ::racetrack::hud::onto {map p} { Onto [dict get $map fit] {*}[lrange $p 0 1
 proc ::racetrack::hud::fold_points {residues axes box} {
     lassign $axes - ex ey
     set flat [lmap r $residues {
-        list [::racetrack::fp::vec::dot [dict get $r xyz] $ex] [::racetrack::fp::vec::dot [dict get $r xyz] $ey]
+        list [::foldpark::vec::dot [dict get $r xyz] $ex] [::foldpark::vec::dot [dict get $r xyz] $ey]
     }]
     set fit [Fit $flat $box]
     lmap p $flat { Onto $fit {*}$p }

@@ -11,7 +11,7 @@ package require vmdkit::sandbox
 testkit begin road
 set C ::racetrack::circuit
 set W ::racetrack::road
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 proc owned {} { vmdkit vmd owned_all -host RaceTrack }
 proc parts {m} { lsort [lmap d [vmdkit vmd drawn -host RaceTrack] { if {[lindex $d 1] != $m} continue; lindex $d 0 }] }
 proc shapes {m} { lmap i [graphics $m list] { graphics $m info $i } }
@@ -44,7 +44,7 @@ testkit same "road_parts: the road in the protein's view" [dict get [vmdkit vmd 
 proc corners {m} { concat {*}[lmap s [shapes $m] { if {[lindex $s 0] ne "trinorm"} continue; lrange $s 1 3 }] }
 proc nearest {points p} {
     set best 1e9
-    foreach q $points { set best [expr {min($best, [::racetrack::fp::vec::dist2 $p $q])}] }
+    foreach q $points { set best [expr {min($best, [::foldpark::vec::dist2 $p $q])}] }
     expr {sqrt($best)}
 }
 set all [corners $road]
@@ -63,10 +63,10 @@ proc black {m} {
     foreach s [shapes $m] {
         if {[lindex $s 0] ne "trinorm"} continue
         lassign $s - a b c n1 n2 n3
-        set wound [::racetrack::fp::vec::cross [::racetrack::fp::vec::sub $b $a] [::racetrack::fp::vec::sub $c $a]]
-        set mean [::racetrack::fp::vec::add [::racetrack::fp::vec::add $n1 $n2] $n3]
+        set wound [::foldpark::vec::cross [::foldpark::vec::sub $b $a] [::foldpark::vec::sub $c $a]]
+        set mean [::foldpark::vec::add [::foldpark::vec::add $n1 $n2] $n3]
         incr all
-        if {[::racetrack::fp::vec::dot $wound $mean] < -1e-6} { incr out }
+        if {[::foldpark::vec::dot $wound $mean] < -1e-6} { incr out }
     }
     list $out [expr {$all > 0}]
 }
@@ -108,7 +108,7 @@ ${W}::ghost comet
 set pose [${C}::frame_at $c 100]
 proc framed {pl f} {
     lassign $f pos fw up left
-    dict create position [::racetrack::circuit::to_world $pl $pos] right [::racetrack::fp::vec::mul [::racetrack::circuit::direction $pl $left] -1] \
+    dict create position [::racetrack::circuit::to_world $pl $pos] right [::foldpark::vec::mul [::racetrack::circuit::direction $pl $left] -1] \
         up [::racetrack::circuit::direction $pl $up] forward [::racetrack::circuit::direction $pl $fw]
 }
 ${W}::seat_at car [framed $pl $pose] [expr {1 / 1.65}]
@@ -126,7 +126,7 @@ foreach frame {0 1} {
     ${W}::marker $mbn [dict get $r index]
     set ball [lindex [lsearch -all -inline -index 0 [shapes [dict get [owned] racetrack/marker]] sphere] 0]
     set s [atomselect $mbn "index [dict get $r index]" frame $frame]; set at [lindex [$s get {x y z}] 0]; $s delete
-    testkit near "road_marker: on the α carbon, frame $frame" [::racetrack::fp::vec::dist [lindex $ball 1] $at] 0 1e-2
+    testkit near "road_marker: on the α carbon, frame $frame" [::foldpark::vec::dist [lindex $ball 1] $at] 0 1e-2
 }
 set id [graphics [dict get [owned] racetrack/marker] list]
 ${W}::drive_only

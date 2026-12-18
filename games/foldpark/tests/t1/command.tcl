@@ -8,7 +8,7 @@ package require foldpark
 interp alias {} sandbox {} ::vmdkit::sandbox
 testkit begin command
 set ::foldpark::player::Timer 0
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 
 set m [mol new [file join $data 1UBQ.pdb] waitfor all]
 set t ""

@@ -12,7 +12,7 @@ testkit begin scenery
 set S ::foldpark::scenery
 set P ::foldpark::player
 set ${P}::Timer 0
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 set ::bgerrors {}
 interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
 proc wait_idle {} { after 150 {set ::waited 1}; vwait ::waited }

@@ -1,0 +1,4 @@
+# What VMDKit's lint (tclsh8.6 vendor/vmdkit/tools/lint.tcl .) finds in
+# the games that was looked at and is not a problem: a rule, a file pattern
+# and the reason, a line each.
+shadow  games/foldpark/tests/t1/chain_vmd.tcl  the test replaces VMD's mol for a while (with_ssrecalc) to imitate STRIDE failing as measured, and puts it back

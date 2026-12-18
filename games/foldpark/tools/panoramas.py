@@ -54,7 +54,7 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--web", default=os.path.join(root, "..", "Foldpark"))
+    parser.add_argument("--web", default=os.path.join(root, "..", "..", "..", "Foldpark"))
     web = os.path.abspath(parser.parse_args().web)
 
     pictures = os.path.join(root, "scenery")

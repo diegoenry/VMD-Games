@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
 const argWeb = process.argv.indexOf('--web');
-const web = path.resolve(argWeb > 0 ? process.argv[argWeb + 1] : path.join(root, '..', 'Foldpark'));
+const web = path.resolve(argWeb > 0 ? process.argv[argWeb + 1] : path.join(root, '..', '..', '..', 'Foldpark'));
 const three = path.join(web, 'node_modules/three');
 const threeUrl = pathToFileURL(path.join(three, 'build/three.module.js')).href;
 const addonUrl = file => pathToFileURL(path.join(three, 'examples/jsm', file)).href;

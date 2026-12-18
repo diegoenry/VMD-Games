@@ -31,7 +31,7 @@ ${H}::put_back
 testkit same "hotkeys_round_trip: nothing to put back, nothing done" [keys] $was
 
 # a race without Tk takes none
-set ubq [mol new [file join $::plugintest::root tests data 1UBQ.pdb] waitfor all]
+set ubq [mol new [file join $::plugintest::repo tests data 1UBQ.pdb] waitfor all]
 set ::racetrack::drive::Timer 0
 racetrack build -mol $ubq
 racetrack drive

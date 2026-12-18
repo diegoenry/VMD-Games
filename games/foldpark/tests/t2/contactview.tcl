@@ -42,7 +42,7 @@ if {!$::invmd} {
     return
 }
 
-set m [mol new [file join $::plugintest::root tests data 1UBQ.pdb] waitfor all]
+set m [mol new [file join $::plugintest::repo tests data 1UBQ.pdb] waitfor all]
 foldpark build -mol $m
 set track [::foldpark::player::track]
 set n [dict get $track nRes]

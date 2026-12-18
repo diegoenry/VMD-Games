@@ -1,6 +1,5 @@
-# The package index of VirusAssembler. The copy of VMDKit it carries is declared
-# below by VMDKit's tools/vendor.tcl, so that Tcl knows the copy's
-# packages before it loads any.
+# VirusAssembler's packages. The repository's pkgIndex.tcl reads this file, with the copy of
+# VMDKit and the shared code the games need: put the repository on auto_path.
 
 if {![package vsatisfies [package provide Tcl] 8.6-]} { return }
 
@@ -20,7 +19,3 @@ package ifneeded virusassembler::play     0.1.0 [list source -encoding utf-8 [fi
 package ifneeded virusassembler::gui      0.1.0 [list source -encoding utf-8 [file join $dir lib gui.tcl]]
 package ifneeded virusassembler::mature   0.1.0 [list source -encoding utf-8 [file join $dir lib mature.tcl]]
 package ifneeded virusassembler::shell    0.1.0 [list source -encoding utf-8 [file join $dir lib shell.tcl]]
-
-# >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
-::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]
-# <<< VMDKit

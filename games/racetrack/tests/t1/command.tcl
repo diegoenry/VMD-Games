@@ -5,7 +5,7 @@
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 package require racetrack
 testkit begin command
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 set ::racetrack::drive::Timer 0
 
 foreach call {{drive x} {pause x} {stop x} {reset x} {clear x} {status x} {gui x} {version x} {camera a b} {car a b} {input throttle} {input a b c} {pieces a b} {map a b} {rival a b} {records a b} {build -bogus 1} {build -layout stage} {build -flex sideways} {build -laps 0} {build -laps x}} {

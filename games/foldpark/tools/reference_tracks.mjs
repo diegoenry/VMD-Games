@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
 const argWeb = process.argv.indexOf('--web');
-const web = path.resolve(argWeb > 0 ? process.argv[argWeb + 1] : path.join(root, '..', 'Foldpark'));
+const web = path.resolve(argWeb > 0 ? process.argv[argWeb + 1] : path.join(root, '..', '..', '..', 'Foldpark'));
 const threeUrl = pathToFileURL(path.join(web, 'node_modules/three/build/three.module.js')).href;
 const THREE = await import(threeUrl);
 
@@ -47,7 +47,7 @@ const { buildCoasterTrack, sampleTrackAtU, stepCoasterPhysics, WORLD_SCALE } = c
 const made = new Date().toISOString();
 const three = THREE.REVISION;
 const fixtures = path.join(root, 'tests', 'fixtures');
-const data = path.join(root, 'tests', 'data');
+const data = path.join(root, '..', '..', 'tests', 'data');
 fs.mkdirSync(fixtures, { recursive: true });
 fs.mkdirSync(data, { recursive: true });
 

@@ -9,7 +9,7 @@ package require racetrack::features
 interp alias {} sandbox {} ::vmdkit::sandbox
 testkit begin source
 set R ::racetrack::source
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 
 set ubq [mol new [file join $data 1UBQ.pdb] waitfor all]
 set got ""
@@ -40,7 +40,7 @@ mol delete $g
 # refusals
 set aoi [mol new [file join $data 1AOI.pdb] waitfor all]
 set dna ""
-foreach p [::racetrack::fp::chain::pieces $aoi] { if {[dict get $p isNucleic]} { set dna [dict get $p label]; break } }
+foreach p [::foldpark::chain::pieces $aoi] { if {[dict get $p isNucleic]} { set dna [dict get $p label]; break } }
 testkit check "source_refusals: 1AOI has a nucleic piece ($dna)" {$dna ne ""}
 testkit err "source_refusals: a nucleic piece" { ${R}::residues_of $aoi $dna } "*proteins only*" {RACETRACK VALUE*}
 testkit err "source_refusals: a piece not there" { ${R}::residues_of $aoi "chain Q" } "*not a piece*" {RACETRACK VALUE*}

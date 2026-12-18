@@ -1,15 +1,10 @@
-# The package index of RaceTrack. The copy of VMDKit it carries is declared
-# below by VMDKit's tools/vendor.tcl, so that Tcl knows the copy's
-# packages before it loads any.
+# RaceTrack's packages. The repository's pkgIndex.tcl reads this file, with the copy of
+# VMDKit and the shared code the games need: put the repository on auto_path.
 
 if {![package vsatisfies [package provide Tcl] 8.6-]} { return }
 
 package ifneeded racetrack 0.2.0 [list source -encoding utf-8 [file join $dir racetrack.tcl]]
 
-package ifneeded racetrack::fp::vec   0.1.0 [list source -encoding utf-8 [file join $dir lib fp vec.tcl]]
-package ifneeded racetrack::fp::curve 0.1.0 [list source -encoding utf-8 [file join $dir lib fp curve.tcl]]
-package ifneeded racetrack::fp::carts 0.1.0 [list source -encoding utf-8 [file join $dir lib fp carts.tcl]]
-package ifneeded racetrack::fp::chain 0.1.0 [list source -encoding utf-8 [file join $dir lib fp chain.tcl]]
 package ifneeded racetrack::circuit  0.2.0 [list source -encoding utf-8 [file join $dir lib circuit.tcl]]
 package ifneeded racetrack::car      0.2.0 [list source -encoding utf-8 [file join $dir lib car.tcl]]
 package ifneeded racetrack::driver   0.2.0 [list source -encoding utf-8 [file join $dir lib driver.tcl]]
@@ -23,7 +18,3 @@ package ifneeded racetrack::source   0.2.0 [list source -encoding utf-8 [file jo
 package ifneeded racetrack::road     0.2.0 [list source -encoding utf-8 [file join $dir lib road.tcl]]
 package ifneeded racetrack::drive    0.2.0 [list source -encoding utf-8 [file join $dir lib drive.tcl]]
 package ifneeded racetrack::gui      0.2.0 [list source -encoding utf-8 [file join $dir lib gui.tcl]]
-
-# >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
-::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]
-# <<< VMDKit

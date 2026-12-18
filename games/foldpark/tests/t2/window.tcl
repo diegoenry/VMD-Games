@@ -111,7 +111,7 @@ if {!$::invmd} {
     return
 }
 
-set m [mol new [file join $::plugintest::root tests data 1UBQ.pdb] waitfor all]
+set m [mol new [file join $::plugintest::repo tests data 1UBQ.pdb] waitfor all]
 vmdkit molpick put [S mol] $m 1
 settle
 testkit same window_pieces [[S piece] cget -values] {{chain A}}

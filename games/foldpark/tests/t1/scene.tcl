@@ -14,7 +14,7 @@ source [file join $::plugintest::root tests fixtures.tcl]
 interp alias {} sandbox {} ::vmdkit::sandbox
 testkit begin scene
 set S ::foldpark::scene
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 
 # The graphics of molecule t: a list of what each object is (cylinder, color …) and its words.
 proc drawn {t} { lmap id [graphics $t list] { graphics $t info $id } }

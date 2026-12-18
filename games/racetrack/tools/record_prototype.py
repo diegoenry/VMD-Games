@@ -22,7 +22,7 @@ def g9(v):
 
 
 for name, chain in (("1UBQ", "A"), ("1MBN", None), ("1EMA", "A")):
-    R = P.load(os.path.join(ROOT, f"tests/data/{name}.pdb"), chain)
+    R = P.load(os.path.join(os.path.dirname(os.path.dirname(ROOT)), f"tests/data/{name}.pdb"), chain)
     wanted = P.segments(R, P.step_for(len(R)))
     c = P.circuit(R)
     slope, grip = P.road(R, c)

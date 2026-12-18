@@ -1,16 +1,10 @@
 # T1 · Virus Assembler, RaceTrack and FoldPark in one VMD: nothing of the others is
 # redefined, a game ends a race or a ride first, and each leaves VMD as the other had
-# it. (They are looked for beside this plugin's folder.)
+# it.
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 set ::env(VMDKIT_HOME) [file join $::plugintest::out "home-together-[pid]-[clock clicks]"]
 testkit begin together
-set beside [file dirname $::plugintest::root]
-set race [file join $beside VMD-RaceTrack]; set park [file join $beside FoldPark VMD-FoldPark]
-foreach {name folder} [list RaceTrack $race FoldPark $park] {
-    if {![file exists [file join $folder pkgIndex.tcl]]} { testkit skip together "$name is not at $folder"; testkit done; return }
-    lappend ::auto_path $folder
-}
 package require racetrack
 package require foldpark
 proc bodies {ns} {
@@ -31,7 +25,7 @@ proc theirs {} {
     foreach k {projection nearclip farclip depthcue cuemode cuestart cueend backgroundgradient} { lappend out [display get $k] }
     return $out
 }
-set ubq [mol new [file join $race tests data 1UBQ.pdb] waitfor all]
+set ubq [mol new [file join $::plugintest::repo tests data 1UBQ.pdb] waitfor all]
 racetrack build -mol $ubq
 foldpark build -mol $ubq
 foldpark scenery day

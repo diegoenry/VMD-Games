@@ -8,7 +8,7 @@
 package require Tcl 8.6-
 package require vmdkit
 package require vmdkit::vmd
-package require racetrack::fp::chain 0.1
+package require foldpark::chain 0.1
 
 namespace eval ::racetrack::source {
     variable MIN_RESIDUES 8
@@ -39,7 +39,7 @@ proc ::racetrack::source::check {m call} {
 proc ::racetrack::source::residues_of {m piece {call "racetrack build"}} {
     variable MIN_RESIDUES
     check $m $call
-    set s [::racetrack::fp::chain::structure_of $m]
+    set s [::foldpark::chain::structure_of $m]
     set chains [dict get $s chains]
     set name [lindex [molinfo $m get name] 0]
     if {$piece eq ""} {

@@ -6,7 +6,7 @@
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 package require racetrack
 testkit begin drive
-set data [file join $::plugintest::root tests data]
+set data [file join $::plugintest::repo tests data]
 set ::racetrack::drive::Timer 0
 set ::bgerrors {}
 interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
@@ -152,11 +152,11 @@ proc carbon {m r} {
     $s delete
     return $at
 }
-testkit near "marker_follows: the first residue before any" [::racetrack::fp::vec::dist [ball] [carbon $ubq 0]] 0 0.01
+testkit near "marker_follows: the first residue before any" [::foldpark::vec::dist [ball] [carbon $ubq 0]] 0 0.01
 foreach r {20 47} {
     ::racetrack::drive::set_car [expr {[lsearch -integer [dict get $c res] $r] + 2}] 5
     steps 1
-    testkit near "marker_follows: residue $r" [::racetrack::fp::vec::dist [ball] [carbon $ubq $r]] 0 0.01
+    testkit near "marker_follows: residue $r" [::foldpark::vec::dist [ball] [carbon $ubq $r]] 0 0.01
 }
 racetrack stop
 
@@ -315,35 +315,22 @@ testkit same "drive_source_deleted: no background error" $::bgerrors {}
 testkit same "drive_source_deleted: the circuit forgotten" [racetrack::circuit_built] {}
 
 # FoldPark's ride ends first
-# (FoldPark for VMD: $FOLDPARK_ROOT, else beside this plugin's folder)
-if {[info exists ::env(FOLDPARK_ROOT)]} {
-    set fp $::env(FOLDPARK_ROOT)
-} else {
-    set fp [file join [file dirname $::plugintest::root] FoldPark VMD-FoldPark]
-}
-set min 84
-if {[file exists [file join $fp pkgIndex.tcl]]} {
-    lappend ::auto_path $fp
-    package require foldpark
-    set ::foldpark::player::Timer 0
-    set ubq [mol new [file join $data 1UBQ.pdb] waitfor all]
-    mol top $ubq
-    set views [vmdkit vmd views [list $ubq $other]]
-    foldpark build -mol $ubq
-    racetrack build -mol $ubq
-    foldpark ride
-    racetrack drive
-    testkit same "drive_foldpark_first: FoldPark's ride left" [dict get [foldpark status] state] built
-    testkit same "drive_foldpark_first: RaceTrack drives" [st state] lights
-    racetrack stop
-    testkit same "drive_foldpark_first: the user's views back, not FoldPark's ride's" [vmdkit vmd views [list $ubq $other]] $views
-    foldpark clear
-    racetrack clear
-    mol delete $ubq
-} else {
-    testkit skip drive_foldpark_first "FoldPark is not at $fp"
-    set min 82
-}
+package require foldpark
+set ::foldpark::player::Timer 0
+set ubq [mol new [file join $data 1UBQ.pdb] waitfor all]
+mol top $ubq
+set views [vmdkit vmd views [list $ubq $other]]
+foldpark build -mol $ubq
+racetrack build -mol $ubq
+foldpark ride
+racetrack drive
+testkit same "drive_foldpark_first: FoldPark's ride left" [dict get [foldpark status] state] built
+testkit same "drive_foldpark_first: RaceTrack drives" [st state] lights
+racetrack stop
+testkit same "drive_foldpark_first: the user's views back, not FoldPark's ride's" [vmdkit vmd views [list $ubq $other]] $views
+foldpark clear
+racetrack clear
+mol delete $ubq
 mol delete $other
 testkit same "drive: no background error" $::bgerrors {}
-testkit done -min $min
+testkit done -min 84
