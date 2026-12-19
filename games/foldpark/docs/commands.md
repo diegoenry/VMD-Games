@@ -131,7 +131,9 @@ bends. Off at first. With no value, `on` or `off`.
 
 The track drawn again in `ss` (secondary structure), `rainbow` (N to C),
 `hydro` (hydrophobicity) or `bfactor` (B-factor, pLDDT for a predicted
-model), without building it again. Secondary structure is VMD's Structure
+model); of a chromosome `compartment` (A1 red, A2 orange, B1 cyan, B2
+blue, B3 violet, B4 mauve, others gray) or `rainbow`. The track is not
+built again. Secondary structure is VMD's Structure
 colouring (VMD's colours: α-helix purple, β-strand yellow, coil white);
 the value modes are Beta along VMD's colour scale; the return lift is
 silver.
@@ -186,7 +188,9 @@ at once), `pair` (jump to the contact's partner, or back), `end`.
 
 The contact map of the chain ridden: `{bins B cutoff 8 pairs P occupied
 {…}}`, `occupied` the B × B cells, row by row, 1 where two positions 4 or
-more apart along the chain have guide atoms within 8 Å.
+more apart along the chain have guide atoms within 8 Å; on a chromosome,
+beads within twice the median distance between neighbours, which `cutoff`
+then gives in the model's Å.
 
 ## `foldpark clear`
 

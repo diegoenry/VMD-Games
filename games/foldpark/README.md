@@ -1,6 +1,6 @@
 # FoldPark for VMD
 
-FoldPark in VMD: ride a protein's chain as a roller coaster.
+FoldPark in VMD: ride a protein's chain, or a chromosome, as a roller coaster.
 
 This plugin is a port to VMD of [FoldPark](https://contessotolab.org/foldpark/),
 the Contessoto Lab's web app (source:
@@ -8,10 +8,10 @@ the Contessoto Lab's web app (source:
 MIT License, Copyright (c) 2026 Foldpark contributors; see
 [Credits and licences](#credits-and-licences)). FoldPark turns a protein
 backbone into a roller coaster you can ride. This plugin runs it inside VMD,
-on any protein or nucleic-acid chain you have loaded: it builds the same track as the website,
+on any protein or nucleic-acid chain you have loaded, and on 3D models of
+chromosomes: it builds the same track as the website,
 draws it over your structure, and rides it from the front seat, behind the cart
-or from your own view, with the contact map and guided stops. Version 0.1.0; chromosome rides are
-planned for a later version.
+or from your own view, with the contact map and guided stops. Version 0.1.0.
 
 ![The track built for myoglobin (1MBN), drawn over its cartoon: loops wound around each helix, the silver scenic lift back to the start](docs/gallery/track.png)
 
@@ -65,6 +65,22 @@ VMD's console):
 4. **Contact map.** Tick it for the chain's contact map: the current
    position as a gold circle, its partners in pink. Click a row to go to
    its residue.
+
+**Chromosomes.** **Open chromosome…** (or `foldpark open file.ndb`) opens a
+model in the [Nucleome Data Bank](https://ndb.rice.edu)'s text format,
+`.ndb`, as a molecule of beads, each a stretch of DNA; choose its
+chromosome and **Build**. The track is coloured by compartment (A1 red, A2
+orange, B1 cyan, B2 blue, B3 violet, B4 mauve, others gray) or as a
+rainbow, the ride says where it is in millions of base pairs, and the
+tour and the contact map speak of beads. Helix loops do nothing on one;
+its smoothing starts at 0.90.
+
+A `.cndb` file (HDF5, many frames) needs a reader plugin in VMD: build and
+install the molfile plugin `CNDB_hdf5_reader`, load the file as any
+trajectory, and build the ride on the frame shown. That reader takes only
+files with `replica…` groups: the website's `.cndb` files keep their
+frames at the top level, and it refuses them. Any molecule whose atoms all
+have the residue name `CHR` can be ridden.
 
 Keys in the window: Space pauses and resumes, R restarts, Esc returns to
 the overview, 1 2 3 choose the Cockpit, Chase and Overview cameras, C the
@@ -122,8 +138,14 @@ in the chase picture above, or hide the structure while you ride.
   colours change while it is shown.
 - **Stars and particles** are VMD's one-pixel points; the fog is VMD's
   depth cueing (Exp2), its density set from the camera's scale.
-- **Not in the plugin:** VR, audio, the stations and signs, and chromosome
-  rides (planned for a later version).
+- **Chromosomes.** The website's catalogue is not in the plugin: open the
+  files yourself. The track is drawn over the model at the model's own
+  size, where the website scales the model. On a long one the rails are
+  drawn through fewer points, close together in the bends, within about
+  0.3 Å of the track (as a protein's rails are scaled) at the smoothing
+  it starts with; 5,000 beads ride at about 27 frames a second, 2,700 at
+  about 55 (an Apple computer, VMD 2.1a1).
+- **Not in the plugin:** VR, audio, the stations and signs.
 - **The same track:** the control points, the curve, the banking, the
   samples and the ride's physics are ports of the website's code, checked
   against fixtures the website's own code writes (decision 0002).

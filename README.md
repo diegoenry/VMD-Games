@@ -6,7 +6,7 @@ Three games played on real molecular structures, inside VMD.
 |---|---|---|
 | [RaceTrack](games/racetrack/README.md) | Race a car round a protein's chain, laid out as a closed circuit | MIT |
 | [Virus Assembler](games/virusassembler/README.md) | Build a virus shell from its own pieces | MIT |
-| [FoldPark](games/foldpark/README.md) | Ride a protein's backbone as a roller coaster | MIT |
+| [FoldPark](games/foldpark/README.md) | Ride a protein's backbone, or a chromosome, as a roller coaster | MIT |
 
 ![On ubiquitin's helix, with the loop ahead](games/racetrack/docs/gallery/ubiquitin-loop.png)
 

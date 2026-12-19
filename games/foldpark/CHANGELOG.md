@@ -4,6 +4,16 @@ Newest first.
 
 ## Unreleased
 
+- **Chromosome rides**: `foldpark open file.ndb`, or the window's **Open
+  chromosome…**, opens a model in the Nucleome Data Bank's text format as
+  a molecule of beads; `foldpark pieces` and `build` take it, and any
+  molecule whose atoms all have the residue name `CHR` (as a CNDB reader
+  plugin makes them), at the frame shown. The track, the seat, the
+  contacts (within twice the median bead step) and the tour's stops are
+  the website's, checked against its own code on synthetic models. New
+  colour mode `compartment`; `-color` is `auto` at first (the structure, or
+  the compartments) and `-smoothing` is 0.62, or 0.9 on a chromosome, when
+  not given. `foldpark pieces` says `isChromosome` of each piece.
 - **Licence**: MIT instead of BSD 3-Clause, as the FoldPark it is a port of.
 - **In the VMD games' repository**: put that folder on `auto_path`; this one alone no longer
   loads. `vec`, `curve`, `carts` and `chain` are in `shared/foldpark`, with RaceTrack. Nothing else changes in the game.
