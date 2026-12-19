@@ -56,9 +56,6 @@ foreach c [::fptest::cases] {
     testkit near ${c}_probes $worst 0 1e-6
 }
 
-set chrom [::fptest::structure 1UBQ_A_s62_c]
-dict set chrom chains [list [dict replace [lindex [dict get $chrom chains] 0] isChromosome 1]]
-testkit err chromosome_refused {${T}::build $chrom A} *later* {FOLDPARK VALUE*}
 set t [${T}::build [::fptest::structure 1UBQ_A_s62_c] A]
 lassign [dict get [::fptest::fixture 1UBQ_A_s62_c] input center] cx cy cz
 testkit near to_angstrom_first [::fptest::maxdiff [list [${T}::to_angstrom $t [lindex [dict get $t rawPoints] 0]]] \
@@ -97,4 +94,4 @@ set point [dict create center {1.0 2.0 3.0} chains [list [dict create id A key {
 foreach closed {0 1} {
     testkit err track_one_point_refused_$closed {${T}::build $point A -closed $closed} "chain A: *" {FOLDPARK VALUE*}
 }
-testkit done -min 137
+testkit done -min 136

@@ -2,12 +2,14 @@
 # source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
 # 2026 Foldpark contributors (LICENSE-FoldPark).
 #
-# foldpark::track — the coaster track of a protein or nucleic-acid chain,
+# foldpark::track — the coaster track of a protein or nucleic-acid chain, or a
+# chromosome model's beads,
 # ported from the website's coasterMath.js (Foldpark/src) operation for
 # operation: control points (smoothing, α-helix corkscrews, widened bends,
 # rounded corners), the return lift, the sampled track with its frames and
 # banking, and the bend speed limits. Points are {x y z} in the website's
-# world space (1 Å = 1.65 m, lifted above the park's ground).
+# world space (1 Å = 1.65 m, lifted above the park's ground; a structure's
+# scale, 1.0 when it gives none, first brings a chromosome's beads to 3.8 Å).
 #
 # A control point's meta is a dict {resFloat f isLift 0|1 loopWeight w
 # inwardDir {x y z}|""}.
@@ -25,8 +27,8 @@ namespace eval ::foldpark::track {
 }
 
 # The chain to ride and its guide atoms in world space, as buildCoasterTrack
-# places them: {chain C rawPoints {…} yShift y}. The ground offset is taken
-# over every chain of the structure.
+# places them: {chain C rawPoints {…} yShift y scale s}. The ground offset is taken
+# over every chain of the structure; scale is the structure's.
 proc ::foldpark::track::world {structure chainId helixLoopScale} {
     variable WORLD_SCALE
     variable MIN_GROUND_CLEARANCE
@@ -36,21 +38,24 @@ proc ::foldpark::track::world {structure chainId helixLoopScale} {
         if {[dict get $c id] eq $chainId} { set chain $c; break }
     }
     lassign [dict get $structure center] cx cy cz
+    set scale 1.0
+    if {[dict exists $structure scale]} { set scale [dict get $structure scale] }
+    set metres [expr {$WORLD_SCALE * $scale}]
     set minRawY Inf
     foreach c $chains {
         foreach r [dict get $c residues] {
-            set wy [expr {([dict get $r y] - $cy) * $WORLD_SCALE}]
+            set wy [expr {([dict get $r y] - $cy) * $metres}]
             if {$wy < $minRawY} { set minRawY $wy }
         }
     }
     set extra [expr {max(0, ($helixLoopScale - 0.8) * 3.5)}]
     set yShift [expr {$MIN_GROUND_CLEARANCE + $extra - $minRawY}]
     set raw [lmap r [dict get $chain residues] {
-        list [expr {([dict get $r x] - $cx) * $WORLD_SCALE}] \
-             [expr {([dict get $r y] - $cy) * $WORLD_SCALE + $yShift}] \
-             [expr {([dict get $r z] - $cz) * $WORLD_SCALE}]
+        list [expr {([dict get $r x] - $cx) * $metres}] \
+             [expr {([dict get $r y] - $cy) * $metres + $yShift}] \
+             [expr {([dict get $r z] - $cz) * $metres}]
     }]
-    dict create chain $chain rawPoints $raw yShift $yShift
+    dict create chain $chain rawPoints $raw yShift $yShift scale $scale
 }
 
 # Gaussian smoothing along the sequence, the termini fixed
@@ -264,6 +269,63 @@ proc ::foldpark::track::control_points {residues rawPoints smoothing helixLoopSc
         set i [expr {$end + 1}]
     }
     round_corners $cps $metas $smoothing 10 5 $progress
+}
+
+# The control points of a chromosome (buildChromosomeControlPoints): its beads
+# lightly smoothed, those kept where the path leaves a straight line by more
+# than a share of the beads' spacing, at least one in 28, the corners rounded.
+proc ::foldpark::track::chromosome_points {rawPoints smoothing {progress ""}} {
+    set n [llength $rawPoints]
+    set backbone [smooth $rawPoints [expr {0.30 * $smoothing}]]
+    if {$smoothing <= 0.001} {
+        set metas {}
+        for {set i 0} {$i < $n} {incr i} { lappend metas [Knot $i] }
+        return [dict create controlPoints $backbone ctrlMeta $metas]
+    }
+    set spacing {}
+    set stride [expr {max(1, entier(ceil(($n - 1) / 2048.0)))}]
+    for {set i 1} {$i < $n} {incr i $stride} {
+        set d [dist [lindex $rawPoints $i] [lindex $rawPoints [expr {$i - 1}]]]
+        if {$d > 0} { lappend spacing $d }
+    }
+    set step 1
+    if {[llength $spacing]} { set step [lindex [lsort -real $spacing] [expr {[llength $spacing] / 2}]] }
+    set indices {0}
+    if {$n < 8} {
+        for {set i 1} {$i < $n} {incr i} { lappend indices $i }
+    } else {
+        for {set i 0} {$i < $n - 1} {incr i 28} {
+            lappend indices {*}[KeepSpan $backbone $i [expr {min($n - 1, $i + 28)}] [expr {1.15 * $smoothing * $step}]]
+            vmdkit tick $progress 0 10
+        }
+    }
+    # ends at one place, and nothing kept between them: the bead farthest from them
+    if {[llength $indices] == 2 && [dist2 [lindex $backbone 0] [lindex $backbone end]] < 1e-12} {
+        set farthest 1
+        for {set i 2} {$i < $n - 1} {incr i} {
+            if {[dist2 [lindex $backbone $i] [lindex $backbone 0]] >
+                    [dist2 [lindex $backbone $farthest] [lindex $backbone 0]]} { set farthest $i }
+        }
+        set indices [linsert $indices 1 $farthest]
+    }
+    round_corners [lmap i $indices { lindex $backbone $i }] [lmap i $indices { Knot $i }] $smoothing \
+        [expr {4.8 * $step}] [expr {1.28 * $step}] $progress
+}
+
+# The beads kept after start up to end: end, and before it, wherever a bead
+# is farther than tolerance from the straight line between those kept
+# (keepSpan; 28 beads at most, so as deep at most).
+proc ::foldpark::track::KeepSpan {points start end tolerance} {
+    set worst [expr {$tolerance * $tolerance}]
+    set split -1
+    set a [lindex $points $start]
+    set b [lindex $points $end]
+    for {set i [expr {$start + 1}]} {$i < $end} {incr i} {
+        set error [dist2 [lerp $a $b [expr {double($i - $start) / ($end - $start)}]] [lindex $points $i]]
+        if {$error > $worst} { set worst $error; set split $i }
+    }
+    if {$split < 0} { return [list $end] }
+    concat [KeepSpan $points $start $split $tolerance] [KeepSpan $points $split $end $tolerance]
 }
 
 # Tight turns spread over their three points, the ends, helix loops and the
@@ -482,13 +544,7 @@ proc ::foldpark::track::build {structure chainId args} {
 
     set w [world $structure $chainId $helixLoopScale]
     set chain [dict get $w chain]
-    # The website branches here for chromosomes (coasterMath.js:
-    # buildChromosomeControlPoints, the genomic knots, the chromosome sample
-    # counts): not ported yet.
-    if {[dict get $chain isChromosome]} {
-        return -code error -errorcode {FOLDPARK VALUE} \
-            "[dict get $chain label]: chromosome rides are planned for a later version"
-    }
+    set chromosome [dict get $chain isChromosome]
     set residues [dict get $chain residues]
     set nRes [llength $residues]
     set rawPoints [dict get $w rawPoints]
@@ -496,14 +552,18 @@ proc ::foldpark::track::build {structure chainId args} {
     set p0 [lindex $rawPoints 0]
     set far 0.0
     foreach p $rawPoints { set far [expr {max($far, [::foldpark::vec::dist $p0 $p])}] }
-    if {$far < $WORLD_SCALE} {
+    if {!$chromosome && $far < $WORLD_SCALE} {
         return -code error -errorcode {FOLDPARK VALUE} \
             "[dict get $chain label]: its residues all stand within 1 Å of each other: there is no track to ride"
     }
     set yShift [dict get $w yShift]
     vmdkit tick $progress 0 10
 
-    set cm [control_points $residues $rawPoints $smoothing $helixLoopScale $progress]
+    if {$chromosome} {
+        set cm [chromosome_points $rawPoints $smoothing $progress]
+    } else {
+        set cm [control_points $residues $rawPoints $smoothing $helixLoopScale $progress]
+    }
     set cps [dict get $cm controlPoints]
     set metas [dict get $cm ctrlMeta]
     # every corkscrew clears the ground by 2.8 m without flattening it
@@ -528,9 +588,25 @@ proc ::foldpark::track::build {structure chainId args} {
     set ctrlCount [llength $cps]
     set within ""
     if {$progress ne ""} { set within [list ::foldpark::track::Within $progress 1] }
-    set curve [::foldpark::curve::catmull $cps $closeLoop [expr {max(3200, $ctrlCount * 14)}] $within]
+    set spans [expr {$closeLoop ? $ctrlCount : $ctrlCount - 1}]
+    if {$chromosome} {
+        # the table's entries at the control points
+        set per [expr {max(1, min(14, 65536 / $spans))}]
+        set divisions [expr {$spans * max($per, entier(ceil(1200.0 / $spans)))}]
+    } else {
+        set divisions [expr {max(3200, $ctrlCount * 14)}]
+    }
+    set curve [::foldpark::curve::catmull $cps $closeLoop $divisions $within]
     set totalLength [::foldpark::curve::length $curve]
-    set numSamples [expr {entier([clamp [jsround [expr {$totalLength * 3.2}]] 600 5600])}]
+    set nativeEndU 1
+    if {$chromosome} {
+        if {$closeLoop} {
+            set nativeEndU [expr {[lindex [dict get $curve lengths] [expr {($nProteinCtrl - 1) * ($divisions / $spans)}]] / $totalLength}]
+        }
+        set numSamples [expr {min(16384, max(320, entier(ceil(2.2 * $totalLength)), $nRes * 3))}]
+    } else {
+        set numSamples [expr {entier([clamp [jsround [expr {$totalLength * 3.2}]] 600 5600])}]
+    }
     set points {}
     for {set d 0} {$d <= $numSamples} {incr d} {
         lappend points [::foldpark::curve::point_at $curve [expr {double($d) / $numSamples}]]
@@ -540,7 +616,7 @@ proc ::foldpark::track::build {structure chainId args} {
     set M [llength $points]
     if {$closeLoop} { set uDiv $M } else { set uDiv [expr {max(1, $M - 1)}] }
     set ds [expr {$totalLength / $uDiv}]
-    if {$closeLoop} { set totalSegs $ctrlCount } else { set totalSegs [expr {$ctrlCount - 1}] }
+    set totalSegs $spans
 
     # what each sample is: residue, helix loop, lift
     set sampleMeta {}
@@ -559,7 +635,11 @@ proc ::foldpark::track::build {structure chainId args} {
         set frac [expr {$segFloat - floor($segFloat)}]
         set cm0 [lindex $metas $k0]
         set cm1 [lindex $metas $k1]
-        set isLift [expr {$closeLoop && $segFloat >= $nProteinCtrl - 0.5}]
+        if {$chromosome} {
+            set isLift [expr {$closeLoop && $segFloat > $nProteinCtrl - 1 + 1e-9}]
+        } else {
+            set isLift [expr {$closeLoop && $segFloat >= $nProteinCtrl - 0.5}]
+        }
         if {$isLift} {
             set resFloat [expr {$nRes - 1}]
         } elseif {$k1 >= $nProteinCtrl} {
@@ -727,7 +807,10 @@ proc ::foldpark::track::build {structure chainId args} {
 
     set mol ""
     if {[dict exists $structure mol]} { set mol [dict get $structure mol] }
-    dict create mol $mol chain $chain residues $residues nRes $nRes closeLoop $closeLoop smoothing $smoothing \
+    # (a chromosome's: the bead at each of its control points, for sample)
+    set knots {}
+    if {$chromosome} { set knots [lmap m [lrange $metas 0 [expr {$nProteinCtrl - 1}]] { dict get $m resFloat }] }
+    dict create mol $mol scale [dict get $w scale] nativeEndU $nativeEndU genomicKnots $knots chain $chain residues $residues nRes $nRes closeLoop $closeLoop smoothing $smoothing \
         helixLoopScale $helixLoopScale yShift $totalYShift center [dict get $structure center] \
         rawPoints $rawPoints controlPoints $cps ctrlMeta $metas nProteinCtrl $nProteinCtrl curve $curve \
         totalLength $totalLength ds $ds M $M points $points tangents $tangents normals $normals \
@@ -750,7 +833,8 @@ proc ::foldpark::track::RollStep {theta i targetPsi targetWeight maxRate loopW b
     expr {$theta + [clamp [expr {$diff * $gain * [lindex $targetWeight $i]}] -$r $r]}
 }
 
-# The track at the share u of its length (sampleTrackAtU, protein branch):
+# The track at the share u of its length (sampleTrackAtU): on a chromosome
+# the place and the bead are the curve's own, not the samples':
 # {u position tangent normal binormal curvature meta resFloat}.
 proc ::foldpark::track::sample {track u} {
     set M [dict get $track M]
@@ -774,8 +858,33 @@ proc ::foldpark::track::sample {track u} {
     } else {
         set resFloat [flerp [dict get $m0 resFloat] [dict get $m1 resFloat] $alpha]
     }
-    set position [lerp [lindex [dict get $track points] $i0] [lindex [dict get $track points] $i1] $alpha]
-    set tangent [norm [lerp [lindex [dict get $track tangents] $i0] [lindex [dict get $track tangents] $i1] $alpha]]
+    set knots [dict get $track genomicKnots]
+    if {[llength $knots]} {
+        set curve [dict get $track curve]
+        set spans [expr {[llength [dict get $track controlPoints]] - ($closed ? 0 : 1)}]
+        set t [::foldpark::curve::u_to_t $curve $u]
+        set position [::foldpark::curve::point $curve $t]
+        set delta [expr {0.001 / $spans}]
+        set ta [expr {$t - $delta}]
+        set tb [expr {$t + $delta}]
+        if {$ta < 0} { set ta [expr {$closed ? 1 + $ta : 0.0}] }
+        if {$tb > 1} { set tb [expr {$closed ? $tb - 1 : 1.0}] }
+        set tangent [sub [::foldpark::curve::point $curve $tb] [::foldpark::curve::point $curve $ta]]
+        if {[len $tangent] == 0} { set tangent [lindex [dict get $track tangents] $i0] } else { set tangent [norm $tangent] }
+        set knot [expr {$t * $spans}]
+        set last [expr {[llength $knots] - 1}]
+        set lo [expr {min($last, entier(floor($knot)))}]
+        set hi [expr {min($last, $lo + 1)}]
+        set resFloat [flerp [lindex $knots $lo] [lindex $knots $hi] [expr {$knot - $lo}]]
+        set resIdx [expr {entier([jsround $resFloat])}]
+        set isLift [expr {$closed && $knot > $last + 1e-9}]
+        set ss LIFT
+        if {!$isLift} { set ss [dict get [lindex [dict get $track residues] $resIdx] ss] }
+        set meta [dict merge $meta [dict create u $u t $t segFloat $knot resFloat $resFloat resIdx $resIdx isLift $isLift ss $ss]]
+    } else {
+        set position [lerp [lindex [dict get $track points] $i0] [lindex [dict get $track points] $i1] $alpha]
+        set tangent [norm [lerp [lindex [dict get $track tangents] $i0] [lindex [dict get $track tangents] $i1] $alpha]]
+    }
     set normal [lerp [lindex [dict get $track normals] $i0] [lindex [dict get $track normals] $i1] $alpha]
     set normal [norm [addscaled $normal $tangent [expr {-[dot $normal $tangent]}]]]
     set binormal [norm [cross $tangent $normal]]
@@ -787,10 +896,15 @@ proc ::foldpark::track::sample {track u} {
 # A point of the track's world space in the structure's Ångström space.
 proc ::foldpark::track::to_angstrom {track p} {
     variable WORLD_SCALE
+    set metres [expr {$WORLD_SCALE * [dict get $track scale]}]
     lassign [dict get $track center] cx cy cz
     lassign $p x y z
-    list [expr {$x / $WORLD_SCALE + $cx}] [expr {($y - [dict get $track yShift]) / $WORLD_SCALE + $cy}] \
-        [expr {$z / $WORLD_SCALE + $cz}]
+    list [expr {$x / $metres + $cx}] [expr {($y - [dict get $track yShift]) / $metres + $cy}] \
+        [expr {$z / $metres + $cz}]
 }
+
+# The structure's Å in one Å of the ride (1.0 but for a chromosome): what the
+# size of everything drawn along the track is multiplied by.
+proc ::foldpark::track::unit {track} { expr {1.0 / [dict get $track scale]} }
 
 package provide foldpark::track 0.1.0

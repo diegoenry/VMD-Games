@@ -5,6 +5,7 @@
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 source [file join $::plugintest::root tests fixtures.tcl]
 package require foldpark::chromosome
+package require foldpark::track
 testkit begin chromosome
 set C ::foldpark::chromosome
 
@@ -43,4 +44,100 @@ foreach k {1 2 3 4 5 6 7 8 9 10 11 12} {
     if {$k == 8} { append cut "TER\n" }
 }
 testkit same breaks [lmap h [dict get [${C}::structure [dict get [${C}::parse $cut] polymers]] chains] {dict get $h id}] {{X (1–4)} {X (9–12)}}
-testkit done -min 40
+
+# --- the track ----------------------------------------------------------------------------------
+set T ::foldpark::track
+
+# A case's track, built once.
+proc track_of {c} {
+    global tracks
+    if {![info exists tracks($c)]} {
+        set in [dict get [::fptest::json chrom_$c.json] input]
+        set o [dict get $in options]
+        set tracks($c) [::foldpark::track::build [::fptest::chromosome $c] [dict get $in chainId] \
+            -smoothing [dict get $o smoothing] -loops [dict get $o helixLoopScale] -closed [dict get $o closeLoop]]
+    }
+    return $tracks($c)
+}
+# The largest angle in degrees between two lists of unit vectors.
+proc maxangle {a b} {
+    set worst 0.0
+    foreach x $a y $b {
+        set d [expr {min(1.0, max(-1.0, [::foldpark::vec::dot $x $y]))}]
+        set worst [expr {max($worst, acos($d) * 180 / acos(-1))}]
+    }
+    return $worst
+}
+proc strided {list stride} {
+    set out {}
+    for {set i 0} {$i < [llength $list]} {incr i $stride} { lappend out [lindex $list $i] }
+    return $out
+}
+foreach c [::fptest::chromosomes] {
+    set ref [::fptest::json chrom_$c.json]
+    set t [track_of $c]
+    set r [dict get $ref track]
+    set stride [dict get $r stride]
+    testkit same ${c}_control_count [list [llength [dict get $t controlPoints]] [dict get $t nProteinCtrl]] \
+        [list [dict get $ref control count] [dict get $ref control nProtein]]
+    testkit near ${c}_control [::fptest::maxdiff [dict get $t controlPoints] [dict get $ref control points]] 0 1e-6
+    testkit same ${c}_M [dict get $t M] [dict get $r M]
+    testkit near ${c}_length [expr {[dict get $t totalLength] / [dict get $r totalLength]}] 1.0 1e-6
+    testkit near ${c}_ds [expr {[dict get $t ds] / [dict get $r ds]}] 1.0 1e-6
+    testkit near ${c}_native_end [dict get $t nativeEndU] [dict get $ref nativeEndU] 1e-9
+    testkit near ${c}_points [::fptest::maxdiff [strided [dict get $t points] $stride] [dict get $r points]] 0 0.01
+    testkit near ${c}_tangents [maxangle [strided [dict get $t tangents] $stride] [dict get $r tangents]] 0 0.5
+    testkit near ${c}_normals [maxangle [strided [dict get $t normals] $stride] [dict get $r normals]] 0 0.5
+    set meta [strided [dict get $t sampleMeta] $stride]
+    testkit same ${c}_meta [lmap m $meta {list [dict get $m resIdx] [dict get $m isLift] [dict get $m ss]}] \
+        [lmap m [dict get $r meta] {list [lindex $m 2] [lindex $m 3] [lindex $m 5]}]
+    set bend [lmap a [strided [dict get $t bendSpeeds] $stride] b [dict get $r bendSpeeds] {expr {$a / $b}}]
+    testkit near ${c}_bendSpeeds [::fptest::maxdiff $bend [lrepeat [llength $bend] 1.0]] 0 1e-6
+    set worst 0.0
+    set under {}
+    foreach p [dict get $ref probes] {
+        set s [${T}::sample $t [dict get $p u]]
+        set worst [expr {max($worst, [::fptest::maxdiff \
+            [list [dict get $s position] [dict get $s tangent] [dict get $s normal] [list [dict get $s resFloat]]] \
+            [list [dict get $p position] [dict get $p tangent] [dict get $p normal] [list [dict get $p resFloat]]]])}]
+        set m [dict get $s meta]
+        lappend under [list [dict get $m resIdx] [dict get $m isLift] [dict get $m ss]]
+    }
+    testkit near ${c}_probes $worst 0 1e-6
+    testkit same ${c}_probes_meta $under [lmap p [dict get $ref probes] {list [dict get $p resIdx] [dict get $p isLift] [dict get $p ss]}]
+}
+set t [track_of walk_s90_c]
+set first [lindex [dict get $t residues] 0]
+testkit near to_angstrom_first [::fptest::maxdiff [list [${T}::to_angstrom $t [lindex [dict get $t rawPoints] 0]]] \
+    [list [list [dict get $first x] [dict get $first y] [dict get $first z]]]] 0 1e-9
+testkit near unit [${T}::unit $t] [expr {1.0 / [dict get [::fptest::json chrom_walk_s90_c.json] scale]}] 1e-9
+testkit same protein_unit [${T}::unit {scale 1.0}] 1.0
+# A whole chromosome (5,000 beads, the size of the website's largest): the build
+# says how far it is often enough for a job to keep VMD's window alive.
+proc big_walk {n} {
+    expr {srand(7)}
+    set p {0.0 0.0 0.0}
+    set d {1.0 0.0 0.0}
+    set beads {}
+    for {set k 1} {$k <= $n} {incr k} {
+        lassign $p x y z
+        lappend beads [dict create resSeq $k type [lindex {A1 B1 A2 B3} [expr {$k / 40 % 4}]] x $x y $y z $z \
+            startBp [expr {($k - 1) * 50000 + 1}] endBp [expr {$k * 50000}]]
+        set d [::foldpark::vec::norm [lmap u $d v $p { expr {0.55 * $u + 1.6 * (rand() - 0.5) - 0.02 * $v} }]]
+        set p [::foldpark::vec::add $p $d]
+    }
+    return $beads
+}
+proc ticked {done total} {
+    set now [clock microseconds]
+    set ::gap [expr {max($::gap, $now - $::last)}]
+    set ::last $now
+}
+set big [${C}::structure [list chr1 [big_walk 5000]]]
+set ::gap 0
+set t0 [clock microseconds]
+set ::last $t0
+set bigTrack [${T}::build $big chr1 -smoothing 0.9 -progress ticked]
+testkit note "build of 5,000 beads: [expr {([clock microseconds] - $t0) / 1000}] ms, M [dict get $bigTrack M], control [llength [dict get $bigTrack controlPoints]], [format %.0f [dict get $bigTrack totalLength]] m, longest gap [expr {$::gap / 1000}] ms"
+testkit check build_big_ticks_often {$::gap < 250000}
+testkit done -min 225
