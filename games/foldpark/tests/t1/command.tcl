@@ -43,7 +43,7 @@ sandbox check build_refuses_no_chain_vmd_as_found {
     catch {foldpark build -mol $w} msg opts
 }
 testkit same build_refuses_no_chain $msg \
-    "waters: no protein or nucleic-acid chain with at least 8 residues. Chromosome rides are planned for a later version."
+    "waters: no protein, nucleic-acid or chromosome chain to ride."
 testkit same build_refuses_no_chain_code [lrange [dict get $opts -errorcode] 0 1] {FOLDPARK VALUE}
 mol delete $w
 

@@ -21,6 +21,19 @@ foldpark overview               ;# the view as it was before the ride
 Errors are `{FOLDPARK USAGE}` (a call written wrong), `{FOLDPARK VALUE}`
 (a value refused) and `{FOLDPARK STATE}` (nothing built yet).
 
+## `foldpark open file`
+
+Opens a chromosome model in the Nucleome Data Bank's text format (`.ndb`)
+as a molecule, and returns its number: one atom a bead, residue name
+`CHR`, its compartment as name and type, its number as `resid`, its
+chromosome as `segname`, its first and last base pair as beta and
+occupancy; nanometres become Å × 10. It becomes the top molecule, as with
+`mol new`, and is yours: `foldpark clear` leaves it. A file with no
+`CHROM` records, or with no four consecutive beads, is refused
+(`{FOLDPARK VALUE}`). A `.cndb` file (HDF5) is loaded in VMD with a CNDB
+reader plugin; any molecule whose atoms all have the residue name `CHR`
+can be ridden.
+
 ## `foldpark build ?-mol top? ?-piece ""? ?-smoothing 0.62? ?-loops 1.45? ?-closed 1? ?-spine 1? ?-color ss?`
 
 **Build a ride.** Build a roller-coaster track along a chain of a molecule loaded in VMD, as the FoldPark website builds it, and draw it over the structure. Returns the number of the track's molecule.
@@ -28,12 +41,12 @@ Errors are `{FOLDPARK USAGE}` (a call written wrong), `{FOLDPARK VALUE}`
 | Option | Default | |
 |---|---|---|
 | `-mol` | `top` | **Molecule** (a molecule: top, its number or its name). The molecule whose chain is ridden. |
-| `-piece` |  | **Chain** (text). The chain or segment to ride, as foldpark pieces labels it (chain A, segment PROA); empty: the first. |
-| `-smoothing` | `0.62` | **Smoothing** (a number, 0 to 1). How much the track rounds the chain's turns: 0 follows every guide atom, 1 the smoothest. |
+| `-piece` |  | **Chain** (text). The chain or segment to ride, as foldpark pieces labels it (chain A, segment PROA, chr22); empty: the first. |
+| `-smoothing` |  | **Smoothing** (a number, 0 to 1). How much the track rounds the chain's turns: 0 follows every guide atom, 1 the smoothest. Not given: 0.62, or 0.9 on a chromosome. |
 | `-loops` | `1.45` | **Helix loops** (a number, 0 to 2.4). The size of the loops ridden around each α-helix's axis, as a share of the helix's radius; 0: none. |
 | `-closed` | `1` | **Return to start** (on or off, 1 or 0). A scenic lift from the last position back to the first, outside the structure. |
 | `-spine` | `1` | **Central rail** (on or off, 1 or 0). The central rail under the track and its struts, as on the website; 0: the two rails only, which read better from a distance. |
-| `-color` | `ss` | **Colour** (one of `ss` (Structure), `rainbow` (Rainbow (N → C)), `hydro` (Hydrophobicity), `bfactor` (B-factor / pLDDT)). The track's colours: secondary structure, position from N to C, hydrophobicity, or the B-factor (pLDDT for a predicted model). |
+| `-color` | `auto` | **Colour** (one of `auto` (Automatic), `ss` (Structure), `rainbow` (Rainbow (N → C)), `hydro` (Hydrophobicity), `bfactor` (B-factor / pLDDT), `compartment` (Compartment)). The track's colours: secondary structure, position from N to C, hydrophobicity, or the B-factor (pLDDT for a predicted model); on a chromosome its compartments, or its position. auto: the structure, or the compartments. |
 
 
 The rails are VMD NewTubes, smooth along the track, drawn through a
@@ -51,8 +64,9 @@ to build on or list pieces of (`{FOLDPARK VALUE}`).
 
 The work runs at once and the call returns when the track is drawn (the
 window runs it in the background). A molecule with no chain to ride is
-refused: `<name>: no protein or nucleic-acid chain with at least 8
-residues. Chromosome rides are planned for a later version.` So is a
+refused: `<name>: no protein, nucleic-acid or chromosome chain to ride.` (a
+protein or nucleic-acid chain has at least 8 residues, a chromosome's piece
+4 consecutive beads). So is a
 molecule with no coordinates yet (a PSF before its trajectory), and a
 chain whose residues all stand within 1 Å of each other (`{FOLDPARK
 VALUE}`). Building again
@@ -61,11 +75,13 @@ reuses the track's molecule; a ride going on is left first.
 ## `foldpark pieces ?mol?`
 
 The pieces of a molecule (default `top`) that can be ridden, in atom order:
-a list of `{key label count isNucleic}`, `key` `{chain A}` or `{segname
-PROA}`, `label` `chain A` or `segment PROA` (the `-piece` of `build`),
-`count` its residues. A piece is a VMD chain, or a segment when the chain
-does not tell the pieces apart (blank, or shared by several segments); it
-has 8 residues or more.
+a list of `{key label count isNucleic isChromosome}`, `key` `{chain A}` or
+`{segname PROA}`, `label` `chain A` or `segment PROA` (the `-piece` of
+`build`), `count` its residues. A piece is a VMD chain, or a segment when
+the chain does not tell the pieces apart (blank, or shared by several
+segments); it has 8 residues or more. Of a chromosome model the pieces are
+its runs of 4 or more consecutive beads: `chr22`, or `chr1 (1–200)` where a
+chromosome has several.
 
 ## `foldpark ride`
 

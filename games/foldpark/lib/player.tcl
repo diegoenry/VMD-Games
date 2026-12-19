@@ -379,7 +379,7 @@ proc ::foldpark::player::car {{name ""}} {
 proc ::foldpark::player::Cars {u} {
     variable Track
     variable Car
-    set f [expr {1.0 / $::foldpark::track::WORLD_SCALE}]
+    set f [expr {[::foldpark::track::unit $Track] / $::foldpark::track::WORLD_SCALE}]
     set gap $::foldpark::ride::TRAIL
     ::foldpark::scene::cars $Car
     ::foldpark::scene::seat_car lead [::foldpark::ride::cart_frame $Track $u] $f
@@ -458,14 +458,17 @@ proc ::foldpark::player::SavedDisplay {} {
     display farclip set [dict get $Saved farclip]
 }
 
-# Every loaded molecule seen from a pose: the exporter's matrices.
+# Every loaded molecule seen from a pose: the exporter's matrices, SCALE to
+# the ride's Å.
 proc ::foldpark::player::View {pose} {
     variable SCALE
+    variable Track
+    set k [expr {$SCALE / [::foldpark::track::unit $Track]}]
     lassign [dict get $pose eye] x y z
     set center [list [list 1 0 0 [expr {-$x}]] [list 0 1 0 [expr {-$y}]] [list 0 0 1 [expr {-$z}]] {0 0 0 1}]
     set rotate [list [concat [dict get $pose right] 0] [concat [dict get $pose up] 0] \
         [concat [dict get $pose back] 0] {0 0 0 1}]
-    set scale [list [list $SCALE 0 0 0] [list 0 $SCALE 0 0] [list 0 0 $SCALE 0] {0 0 0 1}]
+    set scale [list [list $k 0 0 0] [list 0 $k 0 0] [list 0 0 $k 0] {0 0 0 1}]
     set global {{1 0 0 0} {0 1 0 0} {0 0 1 2} {0 0 0 1}}
     set views [dict create]
     foreach m [molinfo list] { dict set views $m [list $center $rotate $scale $global] }

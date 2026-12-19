@@ -2,7 +2,8 @@
 # source https://github.com/contessoto/Foldpark): MIT License, Copyright (c)
 # 2026 Foldpark contributors (LICENSE-FoldPark).
 #
-# foldpark — FoldPark in VMD: ride a protein's chain as a roller coaster.
+# foldpark — FoldPark in VMD: ride a protein's chain, or a chromosome, as a
+# roller coaster.
 # Built on VMDKit (the repository's vendor/vmdkit); docs/commands.md describes the commands.
 
 package require Tcl 8.6-
@@ -14,6 +15,7 @@ package require vmdkit::vmd
 package require vmdkit::spec
 package require foldpark::chain 0.1
 package require foldpark::track 0.1
+package require foldpark::chromosome 0.1
 package require foldpark::colors 0.1
 package require foldpark::scene 0.1
 package require foldpark::player 0.1
@@ -26,7 +28,7 @@ namespace eval ::foldpark {
     variable version 0.1.0
     # (subcommands go to cmd_<name>: pause and seek would be named like
     # VMD's and Tcl's commands, T-NS2)
-    variable SUBCOMMANDS {build pieces ride pause resume restart overview seek speed cruise camera color scenery
+    variable SUBCOMMANDS {open build pieces ride pause resume restart overview seek speed cruise camera color scenery
         cart pillars tour contacts clear status gui version}
     variable BUILD [vmdkit spec parse {
         name build
@@ -35,12 +37,12 @@ namespace eval ::foldpark {
               VMD, as the FoldPark website builds it, and draw it over the
               structure. Returns the number of the track's molecule.}
         param mol mol top "Molecule" {The molecule whose chain is ridden.}
-        param piece text "" "Chain" {The chain or segment to ride, as foldpark pieces labels it (chain A, segment PROA); empty: the first.}
-        param smoothing float 0.62 "Smoothing" {How much the track rounds the chain's turns: 0 follows every guide atom, 1 the smoothest.} min 0 max 1
+        param piece text "" "Chain" {The chain or segment to ride, as foldpark pieces labels it (chain A, segment PROA, chr22); empty: the first.}
+        param smoothing float "" "Smoothing" {How much the track rounds the chain's turns: 0 follows every guide atom, 1 the smoothest. Not given: 0.62, or 0.9 on a chromosome.} min 0 max 1
         param loops float 1.45 "Helix loops" {The size of the loops ridden around each α-helix's axis, as a share of the helix's radius; 0: none.} min 0 max 2.4
         param closed bool 1 "Return to start" {A scenic lift from the last position back to the first, outside the structure.}
         param spine bool 1 "Central rail" {The central rail under the track and its struts, as on the website; 0: the two rails only, which read better from a distance.}
-        param color choice ss "Colour" {The track's colours: secondary structure, position from N to C, hydrophobicity, or the B-factor (pLDDT for a predicted model).} values {ss rainbow hydro bfactor} labels {ss Structure rainbow {Rainbow (N → C)} hydro Hydrophobicity bfactor {B-factor / pLDDT}}
+        param color choice auto "Colour" {The track's colours: secondary structure, position from N to C, hydrophobicity, or the B-factor (pLDDT for a predicted model); on a chromosome its compartments, or its position. auto: the structure, or the compartments.} values {auto ss rainbow hydro bfactor compartment} labels {auto Automatic compartment Compartment ss Structure rainbow {Rainbow (N → C)} hydro Hydrophobicity bfactor {B-factor / pLDDT}}
     }]
     namespace ensemble create -command ::foldpark \
         -map [dict create {*}[concat {*}[lmap c $SUBCOMMANDS {list $c ::foldpark::cmd_$c}]]]
@@ -89,6 +91,10 @@ proc ::foldpark::Molid {spec call} {
     return $m
 }
 
+# A chromosome model in the Nucleome Data Bank's text format (.ndb), opened as
+# a molecule to ride. Returns the molecule's number.
+proc ::foldpark::cmd_open {file} { ::foldpark::chromosome::open_file $file }
+
 # Build a ride; see the spec BUILD. A track being ridden is left first.
 proc ::foldpark::cmd_build {args} {
     variable BUILD
@@ -104,11 +110,19 @@ proc ::foldpark::Build {P progress} {
     # (a first report before the chain is read: STRIDE takes seconds on a
     # big molecule, and the window's job shows its progress in the meantime)
     vmdkit tick $progress 0 10
-    set structure [::foldpark::chain::structure_of $m]
+    if {[::foldpark::chromosome::is_beads $m]} {
+        try {
+            set structure [::foldpark::chromosome::structure_of $m]
+        } trap {FOLDPARK} {msg opts} {
+            return -options $opts "$name: $msg"
+        }
+    } else {
+        set structure [::foldpark::chain::structure_of $m]
+    }
     set chains [dict get $structure chains]
     if {[llength $chains] == 0} {
         return -code error -errorcode {FOLDPARK VALUE} \
-            "$name: no protein or nucleic-acid chain with at least 8 residues. Chromosome rides are planned for a later version."
+            "$name: no protein, nucleic-acid or chromosome chain to ride."
     }
     set piece [dict get $P piece]
     set at 0
@@ -121,20 +135,32 @@ proc ::foldpark::Build {P progress} {
     }
     # the piece ridden first, so that its id names it even when another piece shares it
     set chosen [lindex $chains $at]
+    set color [dict get $P color]
+    if {$color eq "auto"} { set color [::foldpark::colors::default [dict create chain $chosen]] }
+    set modes [::foldpark::colors::modes [dict create chain $chosen]]
+    if {$color ni $modes} {
+        return -code error -errorcode {FOLDPARK VALUE} \
+            "foldpark build: -color \"$color\": on [dict get $chosen label] of $name must be one of [join $modes {, }]"
+    }
+    set smoothing [dict get $P smoothing]
+    if {$smoothing eq ""} { set smoothing [expr {[dict get $chosen isChromosome] ? 0.9 : 0.62}] }
     dict set structure chains [linsert [lreplace $chains $at $at] 0 $chosen]
-    set track [::foldpark::track::build $structure [dict get $chosen id] -smoothing [dict get $P smoothing] \
+    set track [::foldpark::track::build $structure [dict get $chosen id] -smoothing $smoothing \
         -loops [dict get $P loops] -closed [dict get $P closed] -progress $progress]
     # a ride going on is left first, so that the view put back is the one before it
     ::foldpark::guide::end
     ::foldpark::player::overview
-    set t [::foldpark::scene::draw_track $track -color [dict get $P color] -spine [dict get $P spine]]
+    set t [::foldpark::scene::draw_track $track -color $color -spine [dict get $P spine]]
     ::foldpark::player::load_track $track $m
     return $t
 }
 
-# The pieces a molecule offers to ride: {key label count isNucleic} each.
+# The pieces a molecule offers to ride: {key label count isNucleic
+# isChromosome} each.
 proc ::foldpark::cmd_pieces {{mol top}} {
-    ::foldpark::chain::pieces [Molid $mol "foldpark pieces"]
+    set m [Molid $mol "foldpark pieces"]
+    if {[::foldpark::chromosome::is_beads $m]} { return [::foldpark::chromosome::pieces $m] }
+    lmap p [::foldpark::chain::pieces $m] { dict set p isChromosome 0 }
 }
 
 proc ::foldpark::NeedTrack {call} {
@@ -219,9 +245,10 @@ proc ::foldpark::cmd_pillars {{on ""}} {
 
 # The track drawn in another colour mode.
 proc ::foldpark::cmd_color {mode} {
-    if {$mode ni [::foldpark::colors::modes]} {
+    set modes [::foldpark::colors::modes [::foldpark::player::track]]
+    if {$mode ni $modes} {
         return -code error -errorcode {FOLDPARK VALUE} \
-            "foldpark color \"$mode\": must be one of [join [::foldpark::colors::modes] {, }]"
+            "foldpark color \"$mode\": must be one of [join $modes {, }]"
     }
     ::foldpark::scene::recolor $mode
     return ""
@@ -249,7 +276,9 @@ proc ::foldpark::cmd_tour {what args} {
 # The contact map of the track's chain: {bins cutoff pairs occupied}.
 proc ::foldpark::cmd_contacts {} {
     NeedTrack contacts
-    ::foldpark::contacts::map [::foldpark::contacts::coords [dict get [::foldpark::player::track] residues]]
+    set track [::foldpark::player::track]
+    set xyz [::foldpark::contacts::coords [dict get $track residues]]
+    ::foldpark::contacts::map $xyz -cutoff [::foldpark::contacts::cutoff $xyz [dict get $track chain isChromosome]]
 }
 
 # The ride left, the track forgotten, its molecules removed.

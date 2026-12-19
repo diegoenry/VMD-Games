@@ -9,7 +9,8 @@
 # structure; the rails are VMD NewTubes, smooth along the track, through a
 # molecule of stand-in residues of their own; the cars in two more; the
 # line between two residues in contact. The user's top molecule and views
-# are left as they were.
+# are left as they were. Sizes are in the ride's Å: what is drawn along a
+# chromosome is multiplied by its track's unit, the model's Å in one of them.
 
 package require Tcl 8.6-
 package require vmdkit
@@ -115,6 +116,10 @@ proc ::foldpark::scene::RailItems {track mode {spine 1}} {
     set idx {}
     for {set i 0} {$i < $M} {incr i $step} { lappend idx $i }
     if {!$closed && [lindex $idx end] != $M - 1} { lappend idx [expr {$M - 1}] }
+    set unit [::foldpark::track::unit $track]
+    set gauge [expr {$HALF_GAUGE * $unit}]
+    set depth [expr {$SPINE_DEPTH * $unit}]
+    set strut [expr {$STRUT_RADIUS * $unit}]
     set points [dict get $track points]
     set binormals [dict get $track binormals]
     set normals [dict get $track normals]
@@ -122,18 +127,18 @@ proc ::foldpark::scene::RailItems {track mode {spine 1}} {
     foreach i $idx {
         set c [::foldpark::track::to_angstrom $track [lindex $points $i]]
         set b [lindex $binormals $i]
-        lappend nodes [list [F3 [addscaled $c $b -$HALF_GAUGE]] [F3 [addscaled $c $b $HALF_GAUGE]] \
-            [F3 [addscaled $c [lindex $normals $i] -$SPINE_DEPTH]]]
+        lappend nodes [list [F3 [addscaled $c $b -$gauge]] [F3 [addscaled $c $b $gauge]] \
+            [F3 [addscaled $c [lindex $normals $i] -$depth]]]
     }
     if {$closed && [llength $nodes] > 2} { lappend nodes [lindex $nodes 0] }
     # the ties (and struts) of the segments between nodes, one each two
     set items [list {material Glossy} {color white}]
     for {set k 0} {$k < [llength $nodes] - 1} {incr k 2} {
         lassign [lindex $nodes $k] aL aR aS
-        lappend items [list cylinder $aL $aR radius 0.06 resolution 8]
+        lappend items [list cylinder $aL $aR radius [expr {0.06 * $unit}] resolution 8]
         if {$spine} {
-            lappend items [list cylinder $aS $aL radius $STRUT_RADIUS resolution 6]
-            lappend items [list cylinder $aS $aR radius $STRUT_RADIUS resolution 6]
+            lappend items [list cylinder $aS $aL radius $strut resolution 6]
+            lappend items [list cylinder $aS $aR radius $strut resolution 6]
         }
     }
     return $items
@@ -155,7 +160,8 @@ proc ::foldpark::scene::rails_mol {} {
 # and tubes of the one made, when its layout is the one asked. The colour:
 # VMD's Structure colours for secondary structure (the structure set on the
 # stand-ins), else Beta along the colour scale (the mode's value 0–1 in
-# beta, as the track's colour ids); the lift silver. Seen in the rails'
+# beta, as the track's colour ids), or a chromosome's compartments, a tube a
+# colour (its number in user); the lift silver. Seen in the rails'
 # view (follow). Returns the molecule.
 proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
     variable HOST
@@ -165,10 +171,13 @@ proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
     variable HALF_GAUGE
     variable SPINE_DEPTH
     variable SPINE_RADIUS
-    set idx [RailSamples $track]
+    set unit [::foldpark::track::unit $track]
+    set gauge [expr {$HALF_GAUGE * $unit}]
+    set depth [expr {$SPINE_DEPTH * $unit}]
+    set stands [Stands $track [RailSamples $track]]
     set rails {0 1}
     if {$spine} { lappend rails 2 }
-    set n [llength $idx]
+    set n [llength $stands]
     set layout [list [llength $rails] $n]
     set src [Source $track]
     set r [rails_mol]
@@ -181,7 +190,11 @@ proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
         set RailsLayout $layout
     }
     set values [::foldpark::colors::values $track $mode]
-    set ss [::foldpark::colors::values $track ss]
+    # (a chromosome has none: its beads are drawn as coil)
+    set ss {}
+    if {![dict get $track chain isChromosome]} { set ss [::foldpark::colors::values $track ss] }
+    # the compartments' colours present, each a number in user from 2 on
+    set codes [dict create]
     set points [dict get $track points]
     set binormals [dict get $track binormals]
     set normals [dict get $track normals]
@@ -198,24 +211,32 @@ proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
     set user {}
     set structure {}
     foreach rail $rails {
-        foreach i $idx {
+        foreach stand $stands {
+            lassign $stand i as along
             set c [::foldpark::track::to_angstrom $track [lindex $points $i]]
             set nrm [lindex $normals $i]
             switch -- $rail {
-                0 { set p [addscaled $c [lindex $binormals $i] -$HALF_GAUGE] }
-                1 { set p [addscaled $c [lindex $binormals $i] $HALF_GAUGE] }
-                2 { set p [addscaled $c $nrm -$SPINE_DEPTH] }
+                0 { set p [addscaled $c [lindex $binormals $i] -$gauge] }
+                1 { set p [addscaled $c [lindex $binormals $i] $gauge] }
+                2 { set p [addscaled $c $nrm -$depth] }
             }
             set tg [lindex $tangents $i]
-            set v [lindex $values $i]
+            set v [lindex $values $as]
             set lift [expr {$v eq "LIFT"}]
-            if {$lift || $mode eq "ss"} { set b 0 } else { set b [expr {min(1.0, max(0.0, $v))}] }
-            set st [dict get {HELIX H SHEET E LOOP C DNA C LIFT C} [lindex $ss $i]]
+            set code $lift
+            if {$mode eq "compartment" && !$lift} {
+                set name [::foldpark::colors::vmd $v $mode]
+                if {![dict exists $codes $name]} { dict set codes $name [expr {2 + [dict size $codes]}] }
+                set code [dict get $codes $name]
+            }
+            if {$lift || $mode in {ss compartment}} { set b 0 } else { set b [expr {min(1.0, max(0.0, $v))}] }
+            set st C
+            if {[llength $ss]} { set st [dict get {HELIX H SHEET E LOOP C DNA C LIFT C} [lindex $ss $as]] }
             foreach o $offsets {
                 lassign $o d h
-                lappend xyz [addscaled [addscaled $p $tg $d] $nrm $h]
+                lappend xyz [addscaled [addscaled $p $tg [expr {($d + $along) * $unit}]] $nrm [expr {$h * $unit}]]
                 lappend beta $b
-                lappend user $lift
+                lappend user $code
                 lappend structure $st
             }
         }
@@ -236,14 +257,41 @@ proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
     follow $r
     while {[molinfo $r get numreps] > 0} { mol delrep 0 $r }
     if {$mode eq "ss"} { set colour Structure } else { set colour Beta }
-    set tubes [list "user2 0 1" $RAIL_RADIUS]
-    if {$spine} { lappend tubes "user2 2" $SPINE_RADIUS }
+    set tubes [list "user2 0 1" [expr {$RAIL_RADIUS * $unit}]]
+    if {$spine} { lappend tubes "user2 2" [expr {$SPINE_RADIUS * $unit}] }
     foreach {sel radius} $tubes {
-        set i [Tube $r $radius $colour "$sel and user 0"]
-        if {$colour eq "Beta"} { mol scaleminmax $r $i 0 1 }
+        if {$mode eq "compartment"} {
+            dict for {name code} $codes {
+                Tube $r $radius [list ColorID [colorinfo index $name]] "$sel and user $code"
+            }
+        } else {
+            set i [Tube $r $radius $colour "$sel and user 0"]
+            if {$colour eq "Beta"} { mol scaleminmax $r $i 0 1 }
+        }
         Tube $r $radius [list ColorID [colorinfo index silver]] "$sel and user 1"
     }
     return $r
+}
+
+# The rails' stand-ins, {sample as along} each: the sample it stands at, the
+# one whose colour it has, and how far along the track from its place (Å of
+# the ride). Where a chromosome's compartment changes there are two, a
+# hundredth of an Å apart, so that the tubes of both colours reach it.
+proc ::foldpark::scene::Stands {track idx} {
+    if {![dict get $track chain isChromosome]} { return [lmap i $idx { list $i $i 0 }] }
+    set values [::foldpark::colors::values $track compartment]
+    set out {}
+    set prev ""
+    foreach i $idx {
+        if {$prev ne "" && [::foldpark::colors::vmd [lindex $values $i] compartment] ne
+                [::foldpark::colors::vmd [lindex $values $prev] compartment]} {
+            lappend out [list $i $prev -0.005] [list $i $i 0.005]
+        } else {
+            lappend out [list $i $i 0]
+        }
+        set prev $i
+    }
+    return $out
 }
 
 # The samples the rails' stand-ins stand at: the first, then each sample
@@ -378,23 +426,24 @@ proc ::foldpark::scene::Tube {r radius colour sel} {
     return $i
 }
 
-proc ::foldpark::scene::CheckMode {mode} {
-    if {$mode ni [::foldpark::colors::modes]} {
+proc ::foldpark::scene::CheckMode {mode track} {
+    if {$mode ni [::foldpark::colors::modes $track]} {
         return -code error -errorcode {FOLDPARK VALUE} \
-            "colour \"$mode\": must be one of [join [::foldpark::colors::modes] {, }]"
+            "colour \"$mode\": must be one of [join [::foldpark::colors::modes $track] {, }]"
     }
 }
 
 # Draw the track (a rebuild reuses the molecule): returns the track
-# molecule's id. Option -color ss|rainbow|hydro|bfactor.
+# molecule's id. Option -color, one of colors::modes (its first, when not given).
 proc ::foldpark::scene::draw_track {track args} {
     variable HOST
     variable Track
     variable Mode
     variable Spine
-    set o [vmdkit opts FOLDPARK "foldpark::scene::draw_track" {-color ss -spine 1} $args]
+    set o [vmdkit opts FOLDPARK "foldpark::scene::draw_track" {-color "" -spine 1} $args]
     set mode [dict get $o -color]
-    CheckMode $mode
+    if {$mode eq ""} { set mode [::foldpark::colors::default $track] }
+    CheckMode $mode $track
     set spine [dict get $o -spine]
     if {![string is boolean -strict $spine]} {
         return -code error -errorcode {FOLDPARK VALUE} "-spine \"$spine\": must be 1 or 0"
@@ -424,7 +473,7 @@ proc ::foldpark::scene::recolor {mode} {
     variable HOST
     variable Track
     variable Mode
-    CheckMode $mode
+    CheckMode $mode $Track
     set t [vmdkit vmd owned foldpark/track -host $HOST]
     if {$Track eq "" || $t eq ""} {
         return -code error -errorcode {FOLDPARK STATE} "colour: no track is drawn"
@@ -586,16 +635,19 @@ proc ::foldpark::scene::hide {{which ""}} {
 # two residues in contact. pair "" erases it.
 proc ::foldpark::scene::pair {a {b ""}} {
     variable HOST
+    variable Track
     set t [vmdkit vmd owned foldpark/track -host $HOST]
     if {$t eq ""} { return "" }
+    set unit 1.0
+    if {$Track ne ""} { set unit [::foldpark::track::unit $Track] }
     if {$a eq ""} {
         vmdkit vmd erase pair -mol $t -host $HOST
         return ""
     }
     vmdkit vmd overlay $t pair [list {color orange} \
-        [list cylinder [F3 $a] [F3 $b] radius 0.08 resolution 10] \
-        [list sphere [F3 $a] radius 0.6 resolution 12] \
-        [list sphere [F3 $b] radius 0.6 resolution 12]] -host $HOST
+        [list cylinder [F3 $a] [F3 $b] radius [expr {0.08 * $unit}] resolution 10] \
+        [list sphere [F3 $a] radius [expr {0.6 * $unit}] resolution 12] \
+        [list sphere [F3 $b] radius [expr {0.6 * $unit}] resolution 12]] -host $HOST
     return ""
 }
 
@@ -655,7 +707,7 @@ proc ::foldpark::scene::DrawPillars {t track} {
         vmdkit vmd erase pillars -mol $t -host $HOST
         return
     }
-    set W $::foldpark::track::WORLD_SCALE
+    set W [expr {$::foldpark::track::WORLD_SCALE / [::foldpark::track::unit $track]}]
     set columns [list {material Opaque} {color gray}]
     set feet [list {color black}]
     foreach anchor [pillar_sites $track] {

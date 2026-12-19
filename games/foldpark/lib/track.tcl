@@ -588,7 +588,8 @@ proc ::foldpark::track::build {structure chainId args} {
     set ctrlCount [llength $cps]
     set within ""
     if {$progress ne ""} { set within [list ::foldpark::track::Within $progress 1] }
-    set spans [expr {$closeLoop ? $ctrlCount : $ctrlCount - 1}]
+    set spans $ctrlCount
+    if {!$closeLoop} { incr spans -1 }
     if {$chromosome} {
         # the table's entries at the control points
         set per [expr {max(1, min(14, 65536 / $spans))}]
@@ -678,6 +679,7 @@ proc ::foldpark::track::build {structure chainId args} {
     # tangents and curvatures
     set tangents {}
     for {set i 0} {$i < $M} {incr i} {
+        if {$i % 512 == 0} { vmdkit tick $progress 7 10 }
         lassign [Neighbours $i $M $closeLoop] prev next
         set tg [norm [sub [lindex $points $next] [lindex $points $prev]]]
         if {[dot $tg $tg] < 0.5} { set tg {0 0 1} }
@@ -685,6 +687,7 @@ proc ::foldpark::track::build {structure chainId args} {
     }
     set curvatures {}
     for {set i 0} {$i < $M} {incr i} {
+        if {$i % 512 == 0} { vmdkit tick $progress 7 10 }
         lassign [Neighbours $i $M $closeLoop] prev next
         if {$next != $prev} {
             if {$closeLoop || ($i > 0 && $i < $M - 1)} { set span [expr {2 * $ds}] } else { set span $ds }
@@ -701,6 +704,7 @@ proc ::foldpark::track::build {structure chainId args} {
     set e1 [list [norm [addscaled $initUp $t0 [expr {-[dot $initUp $t0]}]]]]
     set e2 [list [norm [cross $t0 [lindex $e1 0]]]]
     for {set i 1} {$i < $M} {incr i} {
+        if {$i % 512 == 0} { vmdkit tick $progress 7 10 }
         set ti [lindex $tangents $i]
         set a [norm [transport [lindex $e1 end] [lindex $tangents [expr {$i - 1}]] $ti]]
         lappend e1 $a
@@ -710,6 +714,7 @@ proc ::foldpark::track::build {structure chainId args} {
         set end0 [norm [transport [lindex $e1 end] [lindex $tangents end] $t0]]
         set holonomy [expr {atan2([dot $end0 [lindex $e2 0]], [dot $end0 [lindex $e1 0]])}]
         for {set i 0} {$i < $M} {incr i} {
+            if {$i % 512 == 0} { vmdkit tick $progress 7 10 }
             set twist [expr {-(double($i) / $M) * $holonomy}]
             set c [expr {cos($twist)}]
             set s [expr {sin($twist)}]
@@ -752,6 +757,7 @@ proc ::foldpark::track::build {structure chainId args} {
     set thetaCur [lindex $targetPsi 0]
     if {$closeLoop} {
         for {set i 0} {$i < $M} {incr i} {
+            if {$i % 512 == 0} { vmdkit tick $progress 7 10 }
             set thetaCur [RollStep $thetaCur $i $targetPsi $targetWeight $maxRate $loopW $baseGain]
         }
     }
@@ -861,14 +867,20 @@ proc ::foldpark::track::sample {track u} {
     set knots [dict get $track genomicKnots]
     if {[llength $knots]} {
         set curve [dict get $track curve]
-        set spans [expr {[llength [dict get $track controlPoints]] - ($closed ? 0 : 1)}]
+        set spans [llength [dict get $track controlPoints]]
+        if {!$closed} { incr spans -1 }
         set t [::foldpark::curve::u_to_t $curve $u]
         set position [::foldpark::curve::point $curve $t]
         set delta [expr {0.001 / $spans}]
         set ta [expr {$t - $delta}]
         set tb [expr {$t + $delta}]
-        if {$ta < 0} { set ta [expr {$closed ? 1 + $ta : 0.0}] }
-        if {$tb > 1} { set tb [expr {$closed ? $tb - 1 : 1.0}] }
+        if {$closed} {
+            if {$ta < 0} { set ta [expr {$ta + 1}] }
+            if {$tb > 1} { set tb [expr {$tb - 1}] }
+        } else {
+            set ta [expr {max(0.0, $ta)}]
+            set tb [expr {min(1.0, $tb)}]
+        }
         set tangent [sub [::foldpark::curve::point $curve $tb] [::foldpark::curve::point $curve $ta]]
         if {[len $tangent] == 0} { set tangent [lindex [dict get $track tangents] $i0] } else { set tangent [norm $tangent] }
         set knot [expr {$t * $spans}]

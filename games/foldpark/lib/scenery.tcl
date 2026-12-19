@@ -68,7 +68,7 @@ proc ::foldpark::scenery::shown {} { variable Name; return $Name }
 # The sky shown: panorama, gradient or flat; "" with none.
 proc ::foldpark::scenery::sky {} { variable Sky; return $Sky }
 
-# How far the scenery reaches from the park's centre, in Å (0 with none).
+# How far the scenery reaches from the park's centre, in the ride's Å (0 with none).
 proc ::foldpark::scenery::reach {} { variable Reach; return $Reach }
 
 # The fog's VMD density for a camera (cockpit, chase: the ride's scale;
@@ -78,9 +78,17 @@ proc ::foldpark::scenery::fog {camera} {
     if {$camera in {cockpit chase}} {
         set s $::foldpark::player::SCALE
     } else {
-        set s [SourceScale]
+        # (the model's Å to the ride's)
+        set s [expr {[SourceScale] * [Unit]}]
     }
     expr {$Density * $::foldpark::track::WORLD_SCALE / $s}
+}
+
+# The source's Å in one of the ride's (1 with no track).
+proc ::foldpark::scenery::Unit {} {
+    set track [::foldpark::player::track]
+    if {$track eq ""} { return 1.0 }
+    ::foldpark::track::unit $track
 }
 
 # Everything back as it was before the first change, the molecule deleted.
@@ -300,7 +308,7 @@ proc ::foldpark::scenery::SourceScale {} {
     return $s
 }
 
-# How far the items reach from the park's centre, plus the park's radius, in Å.
+# How far the items reach from the park's centre, plus the park's radius, in the ride's Å.
 proc ::foldpark::scenery::Reach {items park} {
     set c [dict get $park center]
     set far 0.0
@@ -321,11 +329,11 @@ proc ::foldpark::scenery::Reach {items park} {
 }
 
 # The items as graphics commands, in Ångström: points through the track's
-# to_angstrom, lengths ÷ WORLD_SCALE; a colour or a material sent when it
+# to_angstrom, lengths ÷ WORLD_SCALE, × the track's unit; a colour or a material sent when it
 # changes.
 proc ::foldpark::scenery::Graphics {track items ids} {
     variable MATERIAL
-    set W $::foldpark::track::WORLD_SCALE
+    set W [expr {$::foldpark::track::WORLD_SCALE / [::foldpark::track::unit $track]}]
     set out [list {materials on} {material Diffuse}]
     set colour ""
     set material opaque
