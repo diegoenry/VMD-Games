@@ -1,0 +1,11 @@
+HEADER    Synthetic chromosome model
+TITLE     FoldPark test short
+MODEL     1
+CHROM         1 0  chr2        1       0.000000       0.000000       0.000000
+CHROM         2 1  chr2        2       0.702261       0.709898      -0.127046
+CHROM         3 2  chr2        3       1.205671       0.036023      -0.641986
+CHROM         4 3  chr2        4       1.532824      -0.950149      -1.032443
+CHROM         5 4  chr2        5       1.847809      -0.580665      -0.185399
+CHROM         6 5  chr2        6       1.804893      -0.504270      -1.056939
+ENDMDL
+END

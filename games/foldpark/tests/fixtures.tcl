@@ -72,6 +72,19 @@ proc ::fptest::structure {name} {
     return [dict create center [lmap v [dict get $in center] {expr {double($v)}}] chains $chains]
 }
 
+# The names of the chromosome cases, sorted (tools/reference_chromosomes.mjs).
+proc ::fptest::chromosomes {} {
+    variable dir
+    lsort [lmap f [glob -nocomplain -directory $dir chrom_*.json] { string range [file rootname [file tail $f]] 6 end }]
+}
+
+# A chromosome case's model: its file's text, and the structure read from it.
+proc ::fptest::ndb {file} { vmdkit files read_text [file join $::plugintest::repo tests data $file] }
+proc ::fptest::chromosome {name} {
+    set file [dict get [json chrom_$name.json] file]
+    ::foldpark::chromosome::structure [dict get [::foldpark::chromosome::parse [ndb $file] $file] polymers]
+}
+
 # The width and height of a JPEG file, from its first start-of-frame marker
 # (baseline or progressive): {width height}, or an error when it has none.
 proc ::fptest::jpeg_size {file} {

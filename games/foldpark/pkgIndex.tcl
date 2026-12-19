@@ -4,6 +4,7 @@
 if {![package vsatisfies [package provide Tcl] 8.6-]} { return }
 
 package ifneeded foldpark 0.1.0 [list source -encoding utf-8 [file join $dir foldpark.tcl]]
+package ifneeded foldpark::chromosome 0.1.0 [list source -encoding utf-8 [file join $dir lib chromosome.tcl]]
 package ifneeded foldpark::track      0.1.0 [list source -encoding utf-8 [file join $dir lib track.tcl]]
 package ifneeded foldpark::ride       0.1.0 [list source -encoding utf-8 [file join $dir lib ride.tcl]]
 package ifneeded foldpark::colors     0.1.0 [list source -encoding utf-8 [file join $dir lib colors.tcl]]
