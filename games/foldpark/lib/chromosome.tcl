@@ -19,6 +19,7 @@ package require vmdkit
 package require vmdkit::vmd
 package require vmdkit::files
 package require foldpark::tour 0.1
+package require foldpark::colors 0.1
 
 namespace eval ::foldpark::chromosome {
     variable MIN_BEADS 4
@@ -276,10 +277,19 @@ proc ::foldpark::chromosome::open_file {path} {
     $all delete
     mol reanalyze $m
     while {[molinfo $m get numreps] > 0} { mol delrep 0 $m }
-    mol addrep $m
-    mol modselect 0 $m all
-    mol modstyle 0 $m VDW 1.0 8
-    mol modcolor 0 $m Type
+    # small beads (an eighth of their spacing: the ride passes among them), in
+    # the rails' colours, a representation a colour
+    set colours [dict create]
+    foreach type [lsort -unique [lmap row $rows { lindex $row 0 }]] {
+        dict lappend colours [::foldpark::colors::vmd $type compartment] $type
+    }
+    dict for {colour types} $colours {
+        mol addrep $m
+        set i [expr {[molinfo $m get numreps] - 1}]
+        mol modstyle $i $m VDW 0.4 8
+        mol modcolor $i $m ColorID [colorinfo index $colour]
+        mol modselect $i $m "type [join [lmap t $types { format {"%s"} $t }]]"
+    }
     mol top $m
     # (resetview turns every molecule: the others' views put back)
     display resetview

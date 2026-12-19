@@ -249,4 +249,64 @@ set ::last $t0
 set bigTrack [${T}::build $big chr1 -smoothing 0.9 -progress ticked]
 testkit note "build of 5,000 beads: [expr {([clock microseconds] - $t0) / 1000}] ms, M [dict get $bigTrack M], control [llength [dict get $bigTrack controlPoints]], [format %.0f [dict get $bigTrack totalLength]] m, longest gap [expr {$::gap / 1000}] ms"
 testkit check build_big_ticks_often {$::gap < 250000}
-testkit done -min 540
+# --- the rails' stand-ins: few, close in the bends, the tube through them on the rail --------------
+# How far VMD's tube through the stand-ins (a cubic a span, its tangents the
+# neighbours' difference ÷ 1.25) is from the left rail, in the ride's Å: the
+# 99th hundredth and the most, across the rail.
+proc tube_drift {track stands} {
+    set W $::foldpark::track::WORLD_SCALE
+    set half [expr {-0.52 * $W}]
+    set rail [lmap p [dict get $track points] b [dict get $track binormals] {
+        ::foldpark::vec::mul [::foldpark::vec::addscaled $p $b $half] [expr {1.0 / $W}]
+    }]
+    set M [dict get $track M]
+    set out {}
+    for {set k 1} {$k + 2 < [llength $stands]} {incr k} {
+        lassign [lmap x [lrange $stands [expr {$k - 1}] [expr {$k + 2}]] { lindex $x 0 }] a b c d
+        if {$c == 0} { set c $M }
+        if {$c - $b < 2} continue
+        lassign [lmap i [list $a $b $c $d] { lindex $rail [expr {$i % $M}] }] p0 p1 p2 p3
+        foreach t {0.25 0.5 0.75} {
+            set h1 [expr {(1 + 2 * $t) * (1 - $t) ** 2}]
+            set h2 [expr {$t * $t * (3 - 2 * $t)}]
+            set g1 [expr {$t * (1 - $t) ** 2 / 1.25}]
+            set g2 [expr {$t * $t * ($t - 1) / 1.25}]
+            set q [lmap v0 $p0 v1 $p1 v2 $p2 v3 $p3 { expr {$h1 * $v1 + $h2 * $v2 + $g1 * ($v2 - $v0) + $g2 * ($v3 - $v1)} }]
+            set near Inf
+            for {set j $b} {$j <= $c} {incr j} {
+                set e [::foldpark::vec::sub $q [lindex $rail [expr {$j % $M}]]]
+                set l [::foldpark::vec::len $e]
+                if {$l < $near} { set near $l; set at [expr {$j % $M}]; set off $e }
+            }
+            set tg [lindex [dict get $track tangents] $at]
+            lappend out [::foldpark::vec::len [::foldpark::vec::addscaled $off $tg [expr {-[::foldpark::vec::dot $off $tg]}]]]
+        }
+    }
+    # (a stand-in at every sample: nothing between them)
+    if {![llength $out]} { return {0.0 0.0} }
+    set out [lsort -real $out]
+    list [lindex $out [expr {[llength $out] * 99 / 100}]] [lindex $out end]
+}
+package require foldpark::scene
+foreach {name track most} [list big $bigTrack 3600 walk [track_of walk_s90_c] 900 walk_open [track_of walk_s90_o] 900] {
+    set idx [::foldpark::scene::RailSamples $track]
+    set stands [::foldpark::scene::Stands $track $idx]
+    lassign [tube_drift $track $stands] p99 worst
+    testkit note "$name: [llength $idx] stand-ins a rail of [dict get $track M] samples, the tube [format %.3f $p99] Å off (99 %), [format %.3f $worst] at most"
+    testkit check stands_${name}_few {[llength $idx] <= $most}
+    testkit check stands_${name}_on_the_rail {$p99 < 0.25 && $worst < 0.4}
+    if {[dict get $track closeLoop]} { set last 0 } else { set last [expr {[dict get $track M] - 1}] }
+    testkit same stands_${name}_ends [list [lindex $idx 0] [lindex $idx end]] [list 0 $last]
+    # a stand-in at each change of colour, so that none is left out or moved
+    set was ""
+    set changes {}
+    set i 0
+    foreach v [::foldpark::colors::values $track compartment] {
+        set c [::foldpark::colors::vmd $v compartment]
+        if {$was ne "" && $c ne $was} { lappend changes $i }
+        set was $c
+        incr i
+    }
+    testkit same stands_${name}_at_changes [lmap i $changes { if {$i in $idx} continue; set i }] {}
+}
+testkit done -min 560

@@ -45,6 +45,21 @@ testkit same pieces_walk [lmap p [foldpark pieces $m] {list [dict get $p label] 
     {{{chr1 (1–200)} 200 1} {{chr1 (211–320)} 110 1}}
 testkit same pieces_protein [lmap p [foldpark pieces $other] {dict get $p isChromosome}] 0
 
+# the beads: in the rails' colours, small beside the track's gauge
+set wrong {}
+set shown 0
+for {set i 0} {$i < [molinfo $m get numreps]} {incr i} {
+    lassign [molinfo $m get [list "rep $i" "color $i" "selection $i"]] style colour sel
+    incr shown [llength [atoms $m $sel index]]
+    foreach type [lsort -unique [atoms $m $sel type]] {
+        if {$colour ne "ColorID [colorinfo index [::foldpark::colors::vmd $type compartment]]"} { lappend wrong $type $colour }
+    }
+}
+testkit same beads_in_the_rails_colours $wrong {}
+testkit same beads_all_shown $shown 310
+testkit check beads_small {[lindex [molinfo $m get "{rep 0}"] 0 0] eq "VDW" &&
+    [lindex [molinfo $m get "{rep 0}"] 0 1] * [lindex [atoms $m "index 0" radius] 0] < 0.15 * [${C}::Median [${C}::Spacings $beads]] * 10}
+
 # --- refused, with nothing left behind ------------------------------------------------
 set n [llength [molinfo list]]
 testkit err open_pdb_renamed {foldpark open [put renamed.ndb "ATOM      1  CA  ALA A   1       0.0     0.0     0.0\n"]} "renamed.ndb: no CHROM*" {FOLDPARK VALUE*}
@@ -171,6 +186,14 @@ foreach row [atoms $r "name CA and user2 0" {user x y z}] {
     set last $p
 }
 testkit check colours_no_gap {[llength $gaps] >= 3 && [lindex [lsort -real $gaps] end] < 0.05 * [::foldpark::track::unit $track]}
+# a short chromosome's tubes are round, a long one's have six sides (VMD's time for a frame)
+set sides [lindex [molinfo $r get "{rep 0}"] 0 2]
+set long $::foldpark::scene::ROUND_LIMIT
+set ::foldpark::scene::ROUND_LIMIT 100
+foldpark color compartment
+testkit same tube_sides [list $sides [lindex [molinfo $r get "{rep 0}"] 0 2]] {12 6}
+set ::foldpark::scene::ROUND_LIMIT $long
+foldpark color compartment
 set mols [molinfo list]
 foldpark color rainbow
 testkit same recolour_rainbow [lindex [reps $r] 0 0] Beta
@@ -186,4 +209,4 @@ testkit same clear_keeps_the_model [expr {$m in [molinfo list]}] 1
 testkit same clear_owned [vmdkit vmd owned_all -host FoldPark] ""
 mol delete $m
 mol delete $other
-testkit done -min 45
+testkit done -min 49

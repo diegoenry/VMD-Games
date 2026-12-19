@@ -27,8 +27,9 @@ Opens a chromosome model in the Nucleome Data Bank's text format (`.ndb`)
 as a molecule, and returns its number: one atom a bead, residue name
 `CHR`, its compartment as name and type, its number as `resid`, its
 chromosome as `segname`, its first and last base pair as beta and
-occupancy; nanometres become Å × 10. It becomes the top molecule, as with
-`mol new`, and is yours: `foldpark clear` leaves it. A file with no
+occupancy; nanometres become Å × 10. Its beads are drawn small, in the colours
+of the compartments. It becomes the top molecule, as with `mol new`, and
+is yours: `foldpark clear` leaves it. A file with no
 `CHROM` records, or with no four consecutive beads, is refused
 (`{FOLDPARK VALUE}`). A `.cndb` file (HDF5) is loaded in VMD with a CNDB
 reader plugin; any molecule whose atoms all have the residue name `CHR`

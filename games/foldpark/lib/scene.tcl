@@ -44,6 +44,17 @@ namespace eval ::foldpark::scene {
     # made, for a recolour
     variable RAIL_SPACING 0.7
     variable RAIL_RADIUS 0.11
+    # a chromosome's rails are long, and VMD's time for a frame goes with
+    # their stand-ins: they are placed by the bend, √(tolerance ÷ curvature)
+    # Å apart (RAIL_SPACING to RAIL_FARTHEST), the first of the tolerances
+    # (Å) that makes RAIL_LIMIT or fewer a rail, or the last; beyond
+    # ROUND_LIMIT a rail the tubes have 6 sides, not 12. Measured with 5,000
+    # beads in VMD 2.1a1: 3,232 a rail, 38 ms a frame, the tube within 0.27 Å
+    # of the rail (at 0.7 Å apart, as a protein's, 200 ms)
+    variable RAIL_TOLERANCES {1.0 1.5 2.5}
+    variable RAIL_FARTHEST 12.0
+    variable RAIL_LIMIT 3600
+    variable ROUND_LIMIT 1000
     variable RailsLayout ""
     # the website's central rail (coasterScene.js: the spine tube, SPINE_DEPTH
     # 0.42 below the centre line, radius 0.125, and the V-struts, radius
@@ -257,18 +268,20 @@ proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
     follow $r
     while {[molinfo $r get numreps] > 0} { mol delrep 0 $r }
     if {$mode eq "ss"} { set colour Structure } else { set colour Beta }
+    set sides 12
+    if {[dict get $track chain isChromosome] && $n > $::foldpark::scene::ROUND_LIMIT} { set sides 6 }
     set tubes [list "user2 0 1" [expr {$RAIL_RADIUS * $unit}]]
     if {$spine} { lappend tubes "user2 2" [expr {$SPINE_RADIUS * $unit}] }
     foreach {sel radius} $tubes {
         if {$mode eq "compartment"} {
             dict for {name code} $codes {
-                Tube $r $radius [list ColorID [colorinfo index $name]] "$sel and user $code"
+                Tube $r $radius [list ColorID [colorinfo index $name]] "$sel and user $code" $sides
             }
         } else {
-            set i [Tube $r $radius $colour "$sel and user 0"]
+            set i [Tube $r $radius $colour "$sel and user 0" $sides]
             if {$colour eq "Beta"} { mol scaleminmax $r $i 0 1 }
         }
-        Tube $r $radius [list ColorID [colorinfo index silver]] "$sel and user 1"
+        Tube $r $radius [list ColorID [colorinfo index silver]] "$sel and user 1" $sides
     }
     return $r
 }
@@ -297,9 +310,11 @@ proc ::foldpark::scene::Stands {track idx} {
 # The samples the rails' stand-ins stand at: the first, then each sample
 # just before the track's length from the last one kept would pass
 # RAIL_SPACING Å (the samples are not evenly spaced), the last; on a closed
-# track the first again, so that each rail ends where it began.
+# track the first again, so that each rail ends where it began. A
+# chromosome's: BeadRailSamples.
 proc ::foldpark::scene::RailSamples {track} {
     variable RAIL_SPACING
+    if {[dict get $track chain isChromosome]} { return [BeadRailSamples $track] }
     set M [dict get $track M]
     set points [dict get $track points]
     set limit [expr {$RAIL_SPACING * $::foldpark::track::WORLD_SCALE}]
@@ -324,6 +339,76 @@ proc ::foldpark::scene::RailSamples {track} {
     } elseif {[lindex $idx end] != $M - 1} {
         lappend idx [expr {$M - 1}]
     }
+    return $idx
+}
+
+# The samples a chromosome's stand-ins stand at: close in the bends, far
+# apart where the track is straight, one at each change of compartment.
+proc ::foldpark::scene::BeadRailSamples {track} {
+    variable RAIL_SPACING
+    variable RAIL_FARTHEST
+    variable RAIL_LIMIT
+    variable RAIL_TOLERANCES
+    set W $::foldpark::track::WORLD_SCALE
+    set M [dict get $track M]
+    # Å between samples; the last of them to stand at
+    set h [expr {[dict get $track ds] / $W}]
+    set end $M
+    if {![dict get $track closeLoop]} { incr end -1 }
+    # the stretches of one colour, each from a cut to the next
+    set cuts {0}
+    set was ""
+    set i 0
+    foreach v [::foldpark::colors::values $track compartment] {
+        set c [::foldpark::colors::vmd $v compartment]
+        if {$was ne "" && $c ne $was && $i < $end} { lappend cuts $i }
+        set was $c
+        incr i
+    }
+    lappend cuts $end
+    set least [expr {max(1.0, $RAIL_SPACING / $h)}]
+    set most [expr {max($least, $RAIL_FARTHEST / $h)}]
+    foreach tolerance $RAIL_TOLERANCES {
+        # how far apart they may be at each sample, in samples: by the bend,
+        # and no farther than its stretch is long
+        set apart {}
+        set k 0
+        set i 0
+        foreach bend [dict get $track curvatures] {
+            while {$k + 2 < [llength $cuts] && $i >= [lindex $cuts [expr {$k + 1}]]} { incr k }
+            set long [expr {[lindex $cuts [expr {$k + 1}]] - [lindex $cuts $k]}]
+            set a [expr {sqrt($tolerance / max(1e-9, [len $bend] * $W)) / $h}]
+            lappend apart [expr {max(1.0, min($most, $long, max($least, $a)))}]
+            incr i
+        }
+        # growing by a third a step at most, from either side: VMD's tube
+        # overshoots where a short span meets a long one
+        foreach pass {1 2} {
+            set a Inf
+            set out {}
+            foreach x $apart { lappend out [set a [expr {min($x, $a + 0.26)}]] }
+            set apart [lreverse $out]
+        }
+        # each stretch shared out evenly in that measure
+        set idx {}
+        foreach from [lrange $cuts 0 end-1] to [lrange $cuts 1 end] {
+            set sum 0.0
+            set sums {}
+            foreach a [lrange $apart $from [expr {$to - 1}]] { lappend sums $sum; set sum [expr {$sum + 1.0 / $a}] }
+            set share [expr {$sum / max(1.0, ceil($sum - 1e-6))}]
+            set next 0.0
+            set i $from
+            foreach s $sums {
+                if {$s >= $next - 1e-9} {
+                    lappend idx $i
+                    while {$next <= $s + 1e-9} { set next [expr {$next + $share}] }
+                }
+                incr i
+            }
+        }
+        if {[llength $idx] < $RAIL_LIMIT} break
+    }
+    if {[dict get $track closeLoop]} { lappend idx 0 } else { lappend idx $end }
     return $idx
 }
 
@@ -416,10 +501,10 @@ proc ::foldpark::scene::Template {src} {
 # A NewTube added to molecule r, set on itself only (mol modstyle …, never
 # mol representation …: those change what the user's next representation
 # takes). Returns its index.
-proc ::foldpark::scene::Tube {r radius colour sel} {
+proc ::foldpark::scene::Tube {r radius colour sel sides} {
     mol addrep $r
     set i [expr {[molinfo $r get numreps] - 1}]
-    mol modstyle $i $r NewTube $radius 12
+    mol modstyle $i $r NewTube $radius $sides
     mol modcolor $i $r {*}$colour
     mol modselect $i $r $sel
     mol modmaterial $i $r Glossy
