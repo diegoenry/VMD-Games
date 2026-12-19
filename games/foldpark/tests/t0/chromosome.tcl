@@ -250,6 +250,17 @@ set ::last $t0
 set bigTrack [${T}::build $big chr1 -smoothing 0.9 -progress ticked]
 testkit note "build of 5,000 beads: [expr {([clock microseconds] - $t0) / 1000}] ms, M [dict get $bigTrack M], control [llength [dict get $bigTrack controlPoints]], [format %.0f [dict get $bigTrack totalLength]] m, longest gap [expr {$::gap / 1000}] ms"
 testkit check build_big_ticks_often {$::gap < 250000}
+# the seat's frames of a long track: worked out with progress, not in silence
+set ::gap 0
+set ::last [clock microseconds]
+${R}::seat_frames $bigTrack ticked
+set ::gap [expr {max($::gap, [clock microseconds] - $::last)}]
+testkit check seat_big_ticks_often {$::gap < 250000}
+
+# numbers written with zeros before them are decimal, not octal; hexadecimal is no number
+testkit same numbers [lmap x {010 -007.50 1e2 .5 0x10 1e999 5.} {${C}::Number $x}] {10.0 -7.5 100.0 0.5 {} {} 5.0}
+testkit same whole_numbers [lmap x {0050000 0090000 5e4 1.5 -1} {${C}::Whole $x}] {50000 90000 50000 {} {}}
+
 # --- the rails' stand-ins: few, close in the bends, the tube through them on the rail --------------
 # How far VMD's tube through the stand-ins (a cubic a span, its tangents the
 # neighbours' difference ÷ 1.25) is from the left rail, in the ride's Å: the

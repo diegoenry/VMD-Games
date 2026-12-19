@@ -61,7 +61,7 @@ namespace eval ::foldpark::player {
 
 # Take a track to ride, of molecule srcMol. A ride going on is left first
 # (overview), so the view saved before it is the one put back.
-proc ::foldpark::player::load_track {track srcMol} {
+proc ::foldpark::player::load_track {track srcMol {frames ""}} {
     variable HOST
     variable Track
     variable Frames
@@ -73,7 +73,9 @@ proc ::foldpark::player::load_track {track srcMol} {
     variable PrevU
     overview
     set Track $track
-    set Frames [::foldpark::ride::seat_frames $track]
+    # (frames: the seat's, when they are worked out already)
+    if {$frames eq ""} { set frames [::foldpark::ride::seat_frames $track] }
+    set Frames $frames
     set Src $srcMol
     set TrackMol [vmdkit vmd owned foldpark/track -host $HOST]
     set Phys {u 0}
@@ -199,6 +201,15 @@ proc ::foldpark::player::restart {} {
         Start
     }
     return ""
+}
+
+# A molecule opened during a ride, in a view of its own: that view is the one
+# it has when the ride is left; until then it is seen from the ride.
+proc ::foldpark::player::joined {m} {
+    variable Saved
+    if {$Saved eq ""} return
+    dict for {id view} [::foldpark::scene::views] { if {$id == $m} { dict set Saved views $m $view } }
+    Apply 0
 }
 
 # Leave the ride: the timer off, the cart erased, the views, the projection

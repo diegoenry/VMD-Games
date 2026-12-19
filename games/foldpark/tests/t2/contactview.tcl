@@ -29,7 +29,7 @@ if {!$::invmd} {
     settle
     testkit same contactview_shown_from_the_check [winfo exists $cw] 1
     testkit same contactview_waiting [line] "Waiting for a structure…"
-    foreach name {contactview_computing contactview_map_drawn contactview_line_counts contactview_line_one contactview_markers contactview_lift_line contactview_click_seeks contactview_chromosome contactview_chromosome_line} {
+    foreach name {contactview_computing contactview_map_drawn contactview_line_counts contactview_line_one contactview_markers contactview_lift_line contactview_click_seeks contactview_chromosome contactview_chromosome_line contactview_no_distance} {
         testkit skip $name "needs VMD: a track is built from a molecule"
     }
     destroy $cw
@@ -38,7 +38,7 @@ if {!$::invmd} {
     destroy .foldpark
     settle
     testkit same contactview_no_bgerror $::bgerrors ""
-    testkit done -min 13
+    testkit done -min 14
     return
 }
 
@@ -131,6 +131,15 @@ settle
 testkit same contactview_chromosome_line [line] \
     "[::foldpark::chromosome::interval [lindex [dict get $track residues] 30]] · $near contact[expr {$near == 1 ? {} : {s}}]"
 mol delete $g
+# half the beads or more at one place: no distance to call a contact, said in the window
+set f [open [file join $::plugintest::out heap.ndb] w]
+foreach {k x} {1 0 2 5 3 5 4 5 5 5 6 5 7 5 8 9} { puts $f "CHROM $k A1 X $k $x 0 0" }
+close $f
+set g [foldpark open [file join $::plugintest::out heap.ndb]]
+foldpark build -mol $g
+settle 300
+testkit check contactview_no_distance {[string match "*no distance to call a contact*" [line]]}
+mol delete $g
 
 # closed: the FoldPark window's check unticked
 destroy $cw
@@ -141,4 +150,4 @@ settle
 foldpark clear
 mol delete $m
 testkit same contactview_no_bgerror $::bgerrors ""
-testkit done -min 13
+testkit done -min 14

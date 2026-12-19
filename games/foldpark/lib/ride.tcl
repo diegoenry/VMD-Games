@@ -25,8 +25,8 @@ namespace eval ::foldpark::ride {
 }
 
 # The seat's orientation at every sample, filtered along the track so that
-# it does not depend on speed (buildSeatFrames).
-proc ::foldpark::ride::seat_frames {track} {
+# it does not depend on speed (buildSeatFrames). progress: a kit progress command.
+proc ::foldpark::ride::seat_frames {track {progress ""}} {
     set M [dict get $track M]
     set closed [dict get $track closeLoop]
     set ds [dict get $track ds]
@@ -42,6 +42,7 @@ proc ::foldpark::ride::seat_frames {track} {
         set step [expr {entier($step)}]
         set next {}
         for {set i 0} {$i < $M} {incr i} {
+            if {$i % 512 == 0} { vmdkit tick $progress 10 10 }
             if {$closed} {
                 set a [expr {($i - $step + $M) % $M}]
                 set b [expr {($i + $step) % $M}]

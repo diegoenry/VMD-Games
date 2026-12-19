@@ -35,7 +35,7 @@ is yours: `foldpark clear` leaves it. A file with no
 reader plugin; any molecule whose atoms all have the residue name `CHR`
 can be ridden.
 
-## `foldpark build ?-mol top? ?-piece ""? ?-smoothing 0.62? ?-loops 1.45? ?-closed 1? ?-spine 1? ?-color ss?`
+## `foldpark build ?-mol top? ?-piece ""? ?-smoothing ""? ?-loops 1.45? ?-closed 1? ?-spine 1? ?-color auto?`
 
 **Build a ride.** Build a roller-coaster track along a chain of a molecule loaded in VMD, as the FoldPark website builds it, and draw it over the structure. Returns the number of the track's molecule.
 

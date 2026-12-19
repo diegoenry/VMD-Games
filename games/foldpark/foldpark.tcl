@@ -93,7 +93,11 @@ proc ::foldpark::Molid {spec call} {
 
 # A chromosome model in the Nucleome Data Bank's text format (.ndb), opened as
 # a molecule to ride. Returns the molecule's number.
-proc ::foldpark::cmd_open {file} { ::foldpark::chromosome::open_file $file }
+proc ::foldpark::cmd_open {file} {
+    set m [::foldpark::chromosome::open_file $file]
+    ::foldpark::player::joined $m
+    return $m
+}
 
 # Build a ride; see the spec BUILD. A track being ridden is left first.
 proc ::foldpark::cmd_build {args} {
@@ -147,11 +151,12 @@ proc ::foldpark::Build {P progress} {
     dict set structure chains [linsert [lreplace $chains $at $at] 0 $chosen]
     set track [::foldpark::track::build $structure [dict get $chosen id] -smoothing $smoothing \
         -loops [dict get $P loops] -closed [dict get $P closed] -progress $progress]
+    set frames [::foldpark::ride::seat_frames $track $progress]
     # a ride going on is left first, so that the view put back is the one before it
     ::foldpark::guide::end
     ::foldpark::player::overview
     set t [::foldpark::scene::draw_track $track -color $color -spine [dict get $P spine]]
-    ::foldpark::player::load_track $track $m
+    ::foldpark::player::load_track $track $m $frames
     return $t
 }
 

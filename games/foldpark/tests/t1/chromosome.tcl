@@ -204,9 +204,42 @@ testkit same recolour_back [list [molinfo list] [lsort -unique [lmap p [reps $r]
 foldpark tour start
 testkit same tour [dict get [foldpark status] tour active] 1
 foldpark tour end
+# opened during a ride: after it, in the view it has when opened with none,
+# and its track with it; the ridden one back in its own
 foldpark clear
+proc view {mol} { molinfo $mol get {center_matrix rotate_matrix scale_matrix global_matrix} }
+proc viewdiff {a b} { ::fptest::maxdiff [list [concat {*}[concat {*}[concat {*}$a]]]] [list [concat {*}[concat {*}[concat {*}$b]]]] }
+set walk [file join $data synthetic_walk.ndb]
+set x [foldpark open $walk]
+set calm [view $x]
+mol delete $x
+set mine [view $other]
+foldpark build -mol $other
+foldpark ride
+::foldpark::player::tick 0.03
+set x [foldpark open $walk]
+::foldpark::player::tick 0.03
+set t [foldpark build -mol $x]
+testkit near opened_riding_view [viewdiff [view $x] $calm] 0 1e-4
+testkit near opened_riding_track_view [viewdiff [view $t] $calm] 0 1e-4
+testkit near opened_riding_other_view [viewdiff [view $other] $mine] 0 1e-4
+# the seat's frames are worked out with progress, before anything drawn changes
+set ::order {}
+proc ::fptest_seat {call args} { lappend ::order [lindex $args end] }
+proc ::fptest_draw {args} { lappend ::order draw }
+proc ::fptest_tick {done total} { lappend ::order tick }
+trace add execution ::foldpark::ride::seat_frames {enter leave} ::fptest_seat
+trace add execution ::foldpark::scene::draw_track enter ::fptest_draw
+::foldpark::Build [vmdkit spec values $::foldpark::BUILD [list -mol $x]] ::fptest_tick
+trace remove execution ::foldpark::ride::seat_frames {enter leave} ::fptest_seat
+trace remove execution ::foldpark::scene::draw_track enter ::fptest_draw
+set from [lsearch $::order enter]
+testkit same seat_before_drawing [list [llength [lsearch -all $::order enter]] [expr {"tick" in [lrange $::order $from [lsearch $::order leave]]}] \
+    [expr {[lsearch $::order leave] < [lsearch $::order draw]}]] {1 1 1}
+foldpark clear
+mol delete $x
 testkit same clear_keeps_the_model [expr {$m in [molinfo list]}] 1
 testkit same clear_owned [vmdkit vmd owned_all -host FoldPark] ""
 mol delete $m
 mol delete $other
-testkit done -min 49
+testkit done -min 53

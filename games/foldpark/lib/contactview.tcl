@@ -124,7 +124,10 @@ proc ::foldpark::contactview::Refresh {} {
     set S(v,rule) "$guide ≤ 8 Å · each filled cell holds a contact between guide atoms"
     set S(v,line) "Computing contacts…"
     set S(xyz) [::foldpark::contacts::coords [dict get $track residues]]
-    set S(cutoff) [::foldpark::contacts::cutoff $S(xyz) $beads]
+    if {[catch {::foldpark::contacts::cutoff $S(xyz) $beads} S(cutoff)]} {
+        set S(v,line) $S(cutoff)
+        return
+    }
     if {$beads} {
         set S(v,head) "Model contacts"
         set S(v,rule) "Beads ≤ 2× the median bead step · each filled cell holds a contact"

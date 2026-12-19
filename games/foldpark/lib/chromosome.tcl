@@ -40,11 +40,13 @@ proc ::foldpark::chromosome::compartment {type} {
     return $label
 }
 
-# A finite number, or "".
+# A finite decimal number, or "" (read by scan: to expr 010 is 8 in Tcl 8.6).
 proc ::foldpark::chromosome::Number {text} {
     set text [string trim $text]
-    if {![string is double -strict $text] || [regexp -nocase {nan|inf} $text]} { return "" }
-    expr {double($text)}
+    if {![regexp {^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$} $text]} { return "" }
+    scan $text %f x
+    if {abs($x) == Inf} { return "" }
+    return $x
 }
 
 # A whole number of 0 or more, or "" (base pairs may be written 5e4 or 1.0).
