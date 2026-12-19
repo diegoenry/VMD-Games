@@ -4,6 +4,7 @@ Newest first.
 
 ## Unreleased
 
+- **Licence**: MIT instead of BSD 3-Clause, as the FoldPark it is a port of.
 - **In the VMD games' repository**: put that folder on `auto_path`; this one alone no longer
   loads. `vec`, `curve`, `carts` and `chain` are in `shared/foldpark`, with RaceTrack. Nothing else changes in the game.
 - **Smooth rails**: the rails and the central rail are VMD NewTubes

@@ -121,8 +121,8 @@ Foldpark contributors (`LICENSE-FoldPark`). FoldPark's cars are drawn with
 shapes from three.js (MIT, `LICENSE-three.js`).
 
 The cars, the chain reader and their vector and curve helpers are FoldPark for VMD's
-own files, which both games load from the repository's `shared/foldpark`. They are BSD
-3-Clause (`shared/foldpark/LICENSE`).
+own files, which both games load from the repository's `shared/foldpark`. They are MIT
+too (`shared/foldpark/LICENSE`).
 
 RaceTrack is a VMD plugin built on VMDKit: the games carry one exact
 copy of VMDKit 1.9.0, in the repository's `vendor/vmdkit`.

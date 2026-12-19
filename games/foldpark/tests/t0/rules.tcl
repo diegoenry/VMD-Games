@@ -19,6 +19,7 @@ testkit same "its version is the same in foldpark.tcl, pkgIndex.tcl and the chan
 # Attribution: FoldPark for VMD is a port of FoldPark (MIT) and of parts of
 # three.js (MIT); each licence travels with it as published, the README
 # says so, and every Tcl file names where it comes from.
+testkit check "its licence is MIT, as FoldPark's" {[string match "MIT License*" [vmdkit files read_text [file join $root LICENSE]]]}
 set fp [vmdkit files read_text [file join $root LICENSE-FoldPark]]
 set three [vmdkit files read_text [file join $root LICENSE-three.js]]
 set readme [vmdkit files read_text [file join $root README.md]]
@@ -53,4 +54,4 @@ testkit same "the README's three.js credit names every file that ports three.js"
 foreach l {LICENSE LICENSE-FoldPark LICENSE-three.js} {
     testkit same "$l travels with the shared files" [vmdkit files read_text [file join $shared $l]] [vmdkit files read_text [file join $root $l]]
 }
-testkit done -min 10
+testkit done -min 11

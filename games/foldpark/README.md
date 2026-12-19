@@ -158,6 +158,6 @@ They end with `ALL GREEN`.
   conversion; `shared/foldpark/carts.tcl` ports the rounded box, box, sphere and torus
   the cars are built from.
 - **VMDKit** 1.9.0 — its own licence, in the repository's `vendor/vmdkit/LICENSE`.
-- **FoldPark for VMD**'s own code: BSD 3-Clause (`LICENSE`).
+- **FoldPark for VMD**'s own code: MIT (`LICENSE`), as FoldPark's.
 
 Every Tcl file names where it comes from in its first lines.

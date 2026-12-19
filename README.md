@@ -6,7 +6,7 @@ Three games played on real molecular structures, inside VMD.
 |---|---|---|
 | [RaceTrack](games/racetrack/README.md) | Race a car round a protein's chain, laid out as a closed circuit | MIT |
 | [Virus Assembler](games/virusassembler/README.md) | Build a virus shell from its own pieces | MIT |
-| [FoldPark](games/foldpark/README.md) | Ride a protein's backbone as a roller coaster | BSD 3-Clause |
+| [FoldPark](games/foldpark/README.md) | Ride a protein's backbone as a roller coaster | MIT |
 
 ![On ubiquitin's helix, with the loop ahead](games/racetrack/docs/gallery/ubiquitin-loop.png)
 
@@ -49,7 +49,7 @@ They end with `ALL GREEN` (the clean Linux with `ci: passed`).
 
 ## Licences
 
-Each game's folder has its licence. What belongs to no game (`shared/hotkeys.tcl`,
-`tests/`, the index) is MIT (`LICENSE`). `shared/foldpark` is FoldPark for VMD's, BSD
-3-Clause, and ports code of FoldPark and three.js, both MIT; their notices are beside
-it. VMDKit keeps its own (`vendor/vmdkit/LICENSE`).
+The games are MIT: each one's folder has its licence. What belongs to no game
+(`shared/hotkeys.tcl`, `tests/`, the index) is MIT too (`LICENSE`). `shared/foldpark` is
+FoldPark for VMD's, and ports code of FoldPark and three.js, both MIT; their notices are
+beside it. VMDKit keeps its own, BSD 3-Clause (`vendor/vmdkit/LICENSE`).
