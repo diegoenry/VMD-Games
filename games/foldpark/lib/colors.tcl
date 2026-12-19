@@ -6,23 +6,35 @@
 # (coasterScene.js, _computeSampleColors): secondary structure, rainbow
 # from N to C, Kyte–Doolittle hydrophobicity, B-factor (or pLDDT). The
 # value modes give a number in [0, 1] a sample, shown with VMD's colour
-# scale (ids 33–1056), which is read, never changed; the lift is silver.
+# scale (ids 33–1056), which is read, never changed; the lift is silver. A
+# chromosome has its compartments (chromatinStyle.js) and the rainbow: the
+# compartments in VMD's named colours nearest the website's.
 
 package require Tcl 8.6-
 package require foldpark::chain 0.1
 
 namespace eval ::foldpark::colors {
     variable SS {HELIX magenta SHEET yellow LOOP cyan DNA purple LIFT silver}
+    variable COMPARTMENT {A1 red A2 orange B1 cyan B2 blue B3 violet B4 mauve A red B blue}
 }
 
-proc ::foldpark::colors::modes {} { return {ss rainbow hydro bfactor} }
+# The colour modes: a track's, or with none every one there is.
+proc ::foldpark::colors::modes {{track ""}} {
+    if {$track eq ""} { return {ss rainbow hydro bfactor compartment} }
+    if {[dict get $track chain isChromosome]} { return {compartment rainbow} }
+    return {ss rainbow hydro bfactor}
+}
+
+# The mode a track is drawn in when none is asked for.
+proc ::foldpark::colors::default {track} { lindex [modes $track] 0 }
 
 # One entry a sample of the track: the secondary structure's name in mode
-# ss, else a value in [0, 1]; LIFT on the return lift.
+# ss, the compartment's in mode compartment, else a value in [0, 1]; LIFT on
+# the return lift.
 proc ::foldpark::colors::values {track mode} {
-    if {$mode ni [modes]} {
+    if {$mode ni [modes $track]} {
         return -code error -errorcode {FOLDPARK VALUE} \
-            "colour \"$mode\": must be one of [join [modes] {, }]"
+            "colour \"$mode\": must be one of [join [modes $track] {, }]"
     }
     set residues [dict get $track residues]
     set nRes [dict get $track nRes]
@@ -40,6 +52,7 @@ proc ::foldpark::colors::values {track mode} {
         if {[dict get $m isLift]} { lappend out LIFT; continue }
         switch -- $mode {
             ss { lappend out [dict get $m ss] }
+            compartment { lappend out [dict get [lindex $residues [dict get $m resIdx]] resName] }
             rainbow { lappend out [expr {[dict get $m resFloat] / max(1, $nRes - 1)}] }
             hydro { lappend out [lindex $hydro [dict get $m resIdx]] }
             bfactor {
@@ -50,13 +63,20 @@ proc ::foldpark::colors::values {track mode} {
     return $out
 }
 
-# The VMD colour of a value: a named colour for a secondary structure and
-# the lift, else the colour scale's id.
+# The VMD colour of a value: a named colour for a secondary structure, a
+# compartment (gray when not known) and the lift, else the colour scale's id.
 proc ::foldpark::colors::vmd {value mode} {
     variable SS
     if {$mode eq "ss" || $value eq "LIFT"} {
         if {[dict exists $SS $value]} { return [dict get $SS $value] }
         return cyan
+    }
+    if {$mode eq "compartment"} {
+        variable COMPARTMENT
+        set code [string toupper [string trim $value]]
+        if {[dict exists $COMPARTMENT $code]} { return [dict get $COMPARTMENT $code] }
+        if {[regexp {^[AB]\d+$} $code]} { return [dict get $COMPARTMENT [string index $code 0]] }
+        return gray
     }
     expr {33 + int(min(1.0, max(0.0, $value)) * 1023)}
 }

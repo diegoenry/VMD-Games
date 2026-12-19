@@ -7,6 +7,9 @@ source [file join $::plugintest::root tests fixtures.tcl]
 package require foldpark::chromosome
 package require foldpark::track
 package require foldpark::ride
+package require foldpark::contacts
+package require foldpark::tour
+package require foldpark::colors
 testkit begin chromosome
 set C ::foldpark::chromosome
 
@@ -168,6 +171,56 @@ foreach c [::fptest::chromosomes] {
     }
 }
 
+# --- contacts, stops, labels, colours -----------------------------------------------------------
+foreach c [::fptest::chromosomes] {
+    set ref [::fptest::json chrom_$c.json]
+    set t [track_of $c]
+    set want [dict get $ref contacts]
+    set xyz [::foldpark::contacts::coords [dict get $t residues]]
+    set cutoff [::foldpark::contacts::cutoff $xyz 1]
+    testkit near ${c}_cutoff [expr {$cutoff * [dict get $t scale]}] [dict get $want cutoff] 1e-9
+    set map [::foldpark::contacts::map $xyz -cutoff $cutoff]
+    set B [dict get $map bins]
+    testkit same ${c}_contacts [list $B [dict get $map cutoff] [dict get $map pairs]] [list [dict get $want bins] $cutoff [dict get $want pairs]]
+    set rows {}
+    for {set k 0} {$k < $B} {incr k} { lappend rows [join [lrange [dict get $map occupied] [expr {$k * $B}] [expr {($k + 1) * $B - 1}]] ""] }
+    testkit same ${c}_map $rows [dict get $want rows]
+    set stops [::foldpark::tour::stops $t]
+    foreach k {label kind title text partnerLabel} {
+        testkit same ${c}_stop_$k [lmap s $stops {dict get $s $k}] [lmap s [dict get $ref stops] {dict get $s $k}]
+    }
+    set worst 0.0
+    foreach s $stops w [dict get $ref stops] {
+        foreach k {u partnerU} {
+            if {([dict get $s $k] eq "") != ([dict get $w $k] eq "")} { set worst Inf }
+            if {[dict get $w $k] ne ""} { set worst [expr {max($worst, abs([dict get $s $k] - [dict get $w $k]))}] }
+        }
+    }
+    testkit near ${c}_stop_u $worst 0 1e-9
+    set stride [dict get $ref track stride]
+    set lift {v { expr {$v eq "LIFT" ? "" : $v} }}
+    testkit same ${c}_compartments [lmap v [strided [::foldpark::colors::values $t compartment] $stride] {apply $lift $v}] \
+        [dict get $ref colors compartment]
+    set rainbow [lmap v [strided [::foldpark::colors::values $t rainbow] $stride] {apply $lift $v}]
+    testkit same ${c}_rainbow_lift [lmap v $rainbow {expr {$v eq ""}}] [lmap v [dict get $ref colors rainbow] {expr {$v eq ""}}]
+    testkit near ${c}_rainbow [::fptest::maxdiff $rainbow [dict get $ref colors rainbow]] 0 1e-6
+}
+testkit same cutoff_protein [::foldpark::contacts::cutoff {0 0 0 1 0 0} 0] 8
+testkit same colours [lmap x {A1 A2 B1 B2 B3 B4 A B A7 B9 a1 NA LIFT} {::foldpark::colors::vmd $x compartment}] \
+    {red orange cyan blue violet mauve red blue red blue red gray silver}
+set beadChain {isChromosome 1 isNucleic 0}
+testkit same label_mb [::foldpark::tour::residue_label $beadChain {resSeq 3 startBp 17200001 endBp 17250000}] "17.20–17.25 Mb"
+testkit same label_kb [::foldpark::tour::residue_label $beadChain {resSeq 3 startBp 5001 endBp 10000}] "0.005–0.010 Mb"
+testkit same label_none [::foldpark::tour::residue_label $beadChain {resSeq 12 startBp {} endBp {}}] "Bead 12"
+testkit same interval [${C}::interval {resSeq 3 startBp 17200001 endBp 17250000}] "17,200,001–17,250,000 bp"
+testkit same interval_none [${C}::interval {resSeq 12 startBp {} endBp {}}] "Bead 12"
+set t [track_of walk_s90_c]
+testkit same modes [::foldpark::colors::modes $t] {compartment rainbow}
+testkit same modes_protein [::foldpark::colors::modes {chain {isChromosome 0}}] {ss rainbow hydro bfactor}
+testkit same modes_all [::foldpark::colors::modes] {ss rainbow hydro bfactor compartment}
+testkit same default_mode [list [::foldpark::colors::default $t] [::foldpark::colors::default {chain {isChromosome 0}}]] {compartment ss}
+testkit err wrong_mode {::foldpark::colors::values $t hydro} "*must be one of compartment, rainbow" {FOLDPARK VALUE*}
+
 # A whole chromosome (5,000 beads, the size of the website's largest): the build
 # says how far it is often enough for a job to keep VMD's window alive.
 proc big_walk {n} {
@@ -196,4 +249,4 @@ set ::last $t0
 set bigTrack [${T}::build $big chr1 -smoothing 0.9 -progress ticked]
 testkit note "build of 5,000 beads: [expr {([clock microseconds] - $t0) / 1000}] ms, M [dict get $bigTrack M], control [llength [dict get $bigTrack controlPoints]], [format %.0f [dict get $bigTrack totalLength]] m, longest gap [expr {$::gap / 1000}] ms"
 testkit check build_big_ticks_often {$::gap < 250000}
-testkit done -min 360
+testkit done -min 540

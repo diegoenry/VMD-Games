@@ -13,6 +13,7 @@
 # the website's, when the track is built.
 
 package require Tcl 8.6-
+package require foldpark::tour 0.1
 
 namespace eval ::foldpark::chromosome {
     variable MIN_BEADS 4
@@ -192,6 +193,12 @@ proc ::foldpark::chromosome::structure {polymers} {
     }
     dict create center [list [expr {$sx / $n}] [expr {$sy / $n}] [expr {$sz / $n}]] \
         scale [expr {$SPACING / [Median $distances]}] chains $chains
+}
+
+# Where a bead is on its chromosome, for people (genomicInterval).
+proc ::foldpark::chromosome::interval {bead} {
+    if {[dict get $bead startBp] eq "" || [dict get $bead endBp] eq ""} { return "Bead [dict get $bead resSeq]" }
+    return "[::foldpark::tour::thousands [dict get $bead startBp]]–[::foldpark::tour::thousands [dict get $bead endBp]] bp"
 }
 
 package provide foldpark::chromosome 0.1.0

@@ -3,7 +3,8 @@
 # 2026 Foldpark contributors (LICENSE-FoldPark).
 #
 # foldpark::contacts — which positions of a chain come close in 3D, as the
-# website's contactMapMath.js finds them: guide atoms within 8 Å, at least 4
+# website's contactMapMath.js finds them: guide atoms within 8 Å, or beads of a
+# chromosome within twice their median spacing, at least 4
 # positions apart along the chain, binned into at most 192 × 192 cells, with
 # a grid search. Coordinates are a flat list x y z … in Å.
 
@@ -14,6 +15,25 @@ namespace eval ::foldpark::contacts {
     variable MIN_SEQUENCE_GAP 4
     variable MAX_BINS 192
     variable CUTOFF 8
+}
+
+# How near is a contact, in the coordinates' own unit (contactCutoff): 8 Å, or
+# twice the median distance between a chromosome's neighbouring beads.
+proc ::foldpark::contacts::cutoff {xyz isChromosome} {
+    variable CUTOFF
+    if {!$isChromosome} { return $CUTOFF }
+    set d {}
+    foreach {x y z} $xyz {
+        if {[info exists px]} { lappend d [expr {sqrt(($x - $px) ** 2 + ($y - $py) ** 2 + ($z - $pz) ** 2)}] }
+        set px $x; set py $y; set pz $z
+    }
+    set d [lsort -real $d]
+    set mid [expr {[llength $d] / 2}]
+    if {[llength $d] % 2} { set median [lindex $d $mid] } else { set median [expr {([lindex $d [expr {$mid - 1}]] + [lindex $d $mid]) / 2}] }
+    if {!($median > 0)} {
+        return -code error -errorcode {FOLDPARK VALUE} "contacts: half the neighbouring beads or more are at one place: no distance to call a contact"
+    }
+    expr {2 * $median}
 }
 
 # The guide atoms' coordinates of residues (dicts with x y z), flat.
@@ -43,16 +63,17 @@ proc ::foldpark::contacts::partners {xyz index {cutoff 8}} {
     return $out
 }
 
-# The contact map (buildContactMap): {bins B cutoff 8 pairs P occupied
-# {B·B of 0 and 1, row by row}}. -progress: a kit progress command.
+# The contact map (buildContactMap): {bins B cutoff C pairs P occupied
+# {B·B of 0 and 1, row by row}}. -cutoff: how near is a contact (cutoff);
+# -progress: a kit progress command.
 proc ::foldpark::contacts::map {xyz args} {
     variable MIN_SEQUENCE_GAP
     variable MAX_BINS
     variable CUTOFF
-    set o [vmdkit opts FOLDPARK "foldpark::contacts::map" {-progress ""} $args]
+    set o [vmdkit opts FOLDPARK "foldpark::contacts::map" [list -cutoff $CUTOFF -progress ""] $args]
     set progress [dict get $o -progress]
     set n [expr {[llength $xyz] / 3}]
-    set cutoff $CUTOFF
+    set cutoff [dict get $o -cutoff]
     set limit [expr {$cutoff * $cutoff}]
     set bins [expr {min($n, $MAX_BINS)}]
     set occupied [lrepeat [expr {$bins * $bins}] 0]

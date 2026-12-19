@@ -9,7 +9,7 @@ package require foldpark::colors
 testkit begin colors
 set K ::foldpark::colors
 
-testkit same colors_modes [${K}::modes] {ss rainbow hydro bfactor}
+testkit same colors_modes [${K}::modes {chain {isChromosome 0}}] {ss rainbow hydro bfactor}
 foreach c [::fptest::cases] {
     set ref [::fptest::fixture $c]
     set in [dict get $ref input]

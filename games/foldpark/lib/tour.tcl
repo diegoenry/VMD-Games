@@ -3,9 +3,11 @@
 # 2026 Foldpark contributors (LICENSE-FoldPark).
 #
 # foldpark::tour — the guided stops of a ride, as the website's tourStops.js
-# chooses them (protein and nucleic-acid chains): the first position, a
+# chooses them: the first position, a
 # helix, a β-strand or a loop, two positions far apart along the chain that
-# meet in 3D, and the whole fold; texts word for word.
+# meet in 3D, and the whole fold; on a chromosome the first bead, a change of
+# compartment and the track itself in place of the local shapes; texts word
+# for word.
 #
 # A stop is {u label kind title text partnerU partnerLabel}, the partner
 # fields "" but for the contact stop.
@@ -17,8 +19,16 @@ namespace eval ::foldpark::tour {
     variable CONTACT_LIMIT 65536
 }
 
-# A residue's name for people: Ala 23, a nucleotide as written (DA 5).
+# A residue's name for people: Ala 23, a nucleotide as written (DA 5), a
+# bead's stretch of the chromosome (17.20–17.25 Mb) or its number (Bead 12).
 proc ::foldpark::tour::residue_label {chain residue} {
+    if {[dict get $chain isChromosome]} {
+        set a [dict get $residue startBp]
+        set b [dict get $residue endBp]
+        if {$a eq "" || $b eq "" || $b - $a < 1000} { return "Bead [dict get $residue resSeq]" }
+        set digits [expr {$b - $a >= 10000 ? 2 : 3}]
+        return "[tofixed [expr {$a / 1e6}] $digits]–[tofixed [expr {$b / 1e6}] $digits] Mb"
+    }
     set name [dict get $residue resName]
     if {![dict get $chain isNucleic]} {
         set name [string index $name 0][string tolower [string range $name 1 end]]
@@ -96,7 +106,7 @@ proc ::foldpark::tour::ContactStop {chain sites lastU} {
     set residues [dict get $chain residues]
     if {[llength $residues] > $CONTACT_LIMIT} { return "" }
     set xyz [::foldpark::contacts::coords $residues]
-    set cutoff 8
+    if {[catch {::foldpark::contacts::cutoff $xyz [dict get $chain isChromosome]} cutoff]} { return "" }
     set best ""
     set probes {}
     for {set k 0} {$k < 12} {incr k} {
@@ -116,14 +126,20 @@ proc ::foldpark::tour::ContactStop {chain sites lastU} {
     set a [dict get $site residue]
     set b [dict get $other residue]
     set partnerLabel [residue_label $chain $b]
-    set text "[residue_label $chain $a] and $partnerLabel are $gap steps apart along the chain. The two atoms used to trace them are [tofixed [Dist $a $b] 1] Å apart in the source structure."
+    set d [Dist $a $b]
+    if {[dict get $chain isChromosome]} {
+        set text "These beads are [thousands $gap] steps apart along the chromosome. In this model their gap is [tofixed [expr {2 * $d / $cutoff}] 1]× the median bead spacing."
+    } else {
+        set text "[residue_label $chain $a] and $partnerLabel are $gap steps apart along the chain. The two atoms used to trace them are [tofixed $d 1] Å apart in the source structure."
+    }
     dict create u [dict get $site u] label [residue_label $chain $a] kind contact title "Neighbors in 3D" text $text \
         partnerU [dict get $other u] partnerLabel $partnerLabel
 }
 
 # A stop near fraction of the ride (the add of buildTourStops): before the
-# final stop, of the secondary structure ss when one is given, and 8 % of
-# the ride or more from every stop chosen.
+# final stop, of the secondary structure ss when one is given (change: where
+# the compartment changes, its title then naming both), and 8 % of the ride or
+# more from every stop chosen.
 proc ::foldpark::tour::Add {stopsVar sites finalU lastU chain fraction kind title text {ss ""}} {
     upvar 1 $stopsVar stops
     set target [expr {$fraction * $lastU}]
@@ -131,7 +147,9 @@ proc ::foldpark::tour::Add {stopsVar sites finalU lastU chain fraction kind titl
     dict for {i s} $sites {
         set u [dict get $s u]
         if {!($u < $finalU - 0.08 * $lastU)} continue
-        if {$ss ne "" && [dict get $s ss] ne $ss} continue
+        if {$ss eq "change"} {
+            if {![Changes $chain $i]} continue
+        } elseif {$ss ne "" && [dict get $s ss] ne $ss} continue
         set far 1
         foreach stop $stops {
             if {!(abs([dict get $stop u] - $u) >= 0.08 * $lastU)} { set far 0; break }
@@ -140,8 +158,22 @@ proc ::foldpark::tour::Add {stopsVar sites finalU lastU chain fraction kind titl
         if {$best eq "" || abs($u - $target) < abs([dict get $best u] - $target)} { set best $s }
     }
     if {$best eq ""} return
+    if {$ss eq "change"} {
+        set i [dict get $best resIdx]
+        set residues [dict get $chain residues]
+        set title "From [dict get [lindex $residues [expr {$i - 1}]] resName] to [dict get [lindex $residues $i] resName]"
+    }
     lappend stops [dict create u [dict get $best u] label [residue_label $chain [dict get $best residue]] kind $kind \
         title $title text $text partnerU "" partnerLabel ""]
+}
+
+# Whether bead i is in another compartment than the one before, both known.
+proc ::foldpark::tour::Changes {chain i} {
+    if {$i < 1} { return 0 }
+    set residues [dict get $chain residues]
+    set a [dict get [lindex $residues [expr {$i - 1}]] resName]
+    set b [dict get [lindex $residues $i] resName]
+    expr {$a ne $b && [regexp {^[AB]\d*$} $a] && [regexp {^[AB]\d*$} $b]}
 }
 
 # The guided stops of a track, in the order the ride meets them
@@ -159,7 +191,14 @@ proc ::foldpark::tour::stops {track} {
     set contact [ContactStop $chain $sites $lastU]
     if {$contact ne ""} { lappend stops $contact }
     set A [list stops $sites $finalU $lastU $chain]
-    if {[dict get $chain isNucleic]} {
+    if {[dict get $chain isChromosome]} {
+        Add {*}$A 0 chromosome "DNA in space" \
+            "A chromosome is DNA packaged with proteins. Here $count beads trace its path. Each bead represents a stretch of DNA."
+        Add {*}$A 0.27 chromosome "" \
+            "This bead marks a change in compartment. These labels group regions of DNA by the contacts they tend to make." change
+        Add {*}$A 0.43 chromosome "Beads and rails" \
+            "The beads mark positions in one 3D model. Smoothing rounds the turns of the track while keeping the DNA in order."
+    } elseif {[dict get $chain isNucleic]} {
         Add {*}$A 0 dna "One strand" \
             "DNA and RNA are chains of building blocks called nucleotides. This strand has $count positions in the structure."
         Add {*}$A 0.28 dna "Trace the backbone" \
