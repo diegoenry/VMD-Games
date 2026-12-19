@@ -16,6 +16,7 @@ package require foldpark::chain 0.1
 namespace eval ::foldpark::colors {
     variable SS {HELIX magenta SHEET yellow LOOP cyan DNA purple LIFT silver}
     variable COMPARTMENT {A1 red A2 orange B1 cyan B2 blue B3 violet B4 mauve A red B blue}
+    variable HEX {A1 #f43f5e A2 #f59e0b B1 #22d3ee B2 #3b82f6 B3 #8b5cf6 B4 #c084fc A #fb7185 B #60a5fa}
 }
 
 # The colour modes: a track's, or with none every one there is.
@@ -79,6 +80,15 @@ proc ::foldpark::colors::vmd {value mode} {
         return gray
     }
     expr {33 + int(min(1.0, max(0.0, $value)) * 1023)}
+}
+
+# The website's own colour of a compartment, #rrggbb (compartmentColor).
+proc ::foldpark::colors::hex {type} {
+    variable HEX
+    set code [string toupper [string trim $type]]
+    if {[dict exists $HEX $code]} { return [dict get $HEX $code] }
+    if {[regexp {^[AB]\d+$} $code]} { return [dict get $HEX [string index $code 0]] }
+    return #94a3b8
 }
 
 package provide foldpark::colors 0.1.0

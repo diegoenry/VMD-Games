@@ -29,7 +29,7 @@ if {!$::invmd} {
     settle
     testkit same contactview_shown_from_the_check [winfo exists $cw] 1
     testkit same contactview_waiting [line] "Waiting for a structure…"
-    foreach name {contactview_computing contactview_map_drawn contactview_line_counts contactview_line_one contactview_markers contactview_lift_line contactview_click_seeks} {
+    foreach name {contactview_computing contactview_map_drawn contactview_line_counts contactview_line_one contactview_markers contactview_lift_line contactview_click_seeks contactview_chromosome contactview_chromosome_line} {
         testkit skip $name "needs VMD: a track is built from a molecule"
     }
     destroy $cw
@@ -38,7 +38,7 @@ if {!$::invmd} {
     destroy .foldpark
     settle
     testkit same contactview_no_bgerror $::bgerrors ""
-    testkit done -min 11
+    testkit done -min 13
     return
 }
 
@@ -115,6 +115,23 @@ event generate $c <ButtonPress-1> -x 10 -y [expr {int(($k + 0.5) * $size / $n)}]
 settle
 testkit near contactview_click_seeks [dict get [foldpark status] u] [dict get $sites $k u] 1e-9
 
+# a chromosome: beads, within twice their median spacing, named by their base pairs
+set g [foldpark open [file join $::plugintest::repo tests data synthetic_walk.ndb]]
+foldpark build -mol $g
+for {set k 0} {$k < 100 && [vmdkit job running -host FoldPark] ne ""} {incr k} { settle 100 }
+settle
+set pairs [dict get [foldpark contacts] pairs]
+testkit same contactview_chromosome [lmap v {head rule scale} { set ::foldpark::contactview::S(v,$v) }] \
+    [list "Model contacts" "Beads ≤ 2× the median bead step · each filled cell holds a contact" "Chr1 (1–200) · 1–2 beads/bin · $pairs contacts"]
+set track [::foldpark::player::track]
+set xyz [::foldpark::contacts::coords [dict get $track residues]]
+set near [llength [::foldpark::contacts::partners $xyz 30 [::foldpark::contacts::cutoff $xyz 1]]]
+foldpark seek [dict get [::foldpark::tour::sites $track] 30 u]
+settle
+testkit same contactview_chromosome_line [line] \
+    "[::foldpark::chromosome::interval [lindex [dict get $track residues] 30]] · $near contact[expr {$near == 1 ? {} : {s}}]"
+mol delete $g
+
 # closed: the FoldPark window's check unticked
 destroy $cw
 settle
@@ -124,4 +141,4 @@ settle
 foldpark clear
 mol delete $m
 testkit same contactview_no_bgerror $::bgerrors ""
-testkit done -min 11
+testkit done -min 13

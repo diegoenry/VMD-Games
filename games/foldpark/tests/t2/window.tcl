@@ -34,7 +34,7 @@ if {$::invmd} {
 testkit same window_shown [foldpark gui] $w
 settle 250
 set missing {}
-foreach part {mol piece info smoothing loops closed spine pillars color build board pause restart overview camera scenery cart speed cruise bar where tour contactmap card} {
+foreach part {mol open piece info smoothing loops closed spine pillars color build board pause restart overview camera scenery cart speed cruise bar where tour contactmap card} {
     if {![info exists ::foldpark::gui::S($part)] || ![winfo exists [S $part]]} { lappend missing $part }
 }
 testkit same window_has_parts $missing ""
@@ -98,7 +98,7 @@ key H
 testkit same window_key_unfold [list {*}[lmap p $parts { winfo ismapped $p }] $::foldpark::gui::S(v,folded)] {1 1 1 1 0}
 
 if {!$::invmd} {
-    foreach name {window_build_disables_controls window_built window_bar_click_seeks window_camera_menu window_color_menu window_tour_card window_tour_next window_seek_moves_cart window_card_fits window_tour_finish window_camera_menu_follows window_space_after_board_click window_space_after_pause_click window_space_pauses window_space_resumes window_close_midride_state window_close_midride_views window_close_midride_no_bgerror} {
+    foreach name {window_build_disables_controls window_built window_bar_click_seeks window_camera_menu window_color_menu window_tour_card window_tour_next window_seek_moves_cart window_card_fits window_tour_finish window_camera_menu_follows window_space_after_board_click window_space_after_pause_click window_space_pauses window_space_resumes window_close_midride_state window_close_midride_views window_close_midride_no_bgerror window_open_chromosome window_chromosome_colors window_chromosome_built window_chromosome_where window_chromosome_bar window_kinds_apart window_other_kind_not_recoloured window_open_refused} {
         testkit skip $name "needs VMD: the ride sets VMD's views and display"
     }
     destroy $w
@@ -107,7 +107,7 @@ if {!$::invmd} {
     testkit same window_close_scenery_stays [foldpark scenery] night
     foldpark scenery off
     testkit same window_no_bgerror $::bgerrors ""
-    testkit done -min 44
+    testkit done -min 52
     return
 }
 
@@ -227,9 +227,78 @@ foldpark color rainbow
 settle
 testkit same window_speed_follows [list [expr {double($::foldpark::gui::S(v,speed))}] $::foldpark::gui::S(t,speed)] {1.5 1.50×}
 testkit same window_color_follows $::foldpark::gui::S(v,color) "Rainbow (N → C)"
+
+# a chromosome opened from the window: chosen, its own colours and smoothing
+set ::said {}
+proc said {call op} { lappend ::said [lindex $call end] }
+trace add execution ::foldpark::gui::Status enter said
+proc track_part {} {
+    list $::foldpark::gui::S(v,info) [[S loops] instate disabled] [[S color] cget -values] $::foldpark::gui::S(v,color) $::foldpark::gui::S(t,smoothing)
+}
+proc built {} {
+    [S build] invoke
+    for {set k 0} {$k < 100 && [vmdkit job running -host FoldPark] ne ""} {incr k} { settle 100 }
+    settle
+}
+::foldpark::gui::OpenChromosome [file join $::plugintest::repo tests data synthetic_walk.ndb]
+settle
+set g [vmdkit molpick get [S mol]]
+testkit same window_open_chromosome [list [lindex [molinfo $g get name] 0] $::foldpark::gui::S(v,piece)] {synthetic_walk.ndb {chr1 (1–200)}}
+testkit same window_chromosome_colors [track_part] {{(chromosome · 200 beads)} 1 {Compartment Rainbow} Compartment 0.90}
+set ::foldpark::gui::S(v,smoothing) 0.8
+set ::foldpark::gui::S(v,closed) 1
+built
+testkit same window_chromosome_built [list [dict get [foldpark status] color] [dict get [::foldpark::player::track] smoothing] [[S loops] instate disabled]] \
+    {compartment 0.8 1}
+set track [::foldpark::player::track]
+set sites [::foldpark::tour::sites $track]
+set where {}
+set want {}
+foreach type {A1 NA} {
+    set k [lsearch -exact [lmap r [dict get $track residues] { dict get $r resName }] $type]
+    if {$k < 0 || ![dict exists $sites $k]} continue
+    foldpark seek [dict get $sites $k u]
+    settle
+    lappend where $::foldpark::gui::S(v,where)
+    set label [::foldpark::tour::residue_label [dict get $track chain] [lindex [dict get $track residues] $k]]
+    lappend want [dict get [list A1 "$label · A1" NA $label] $type]
+}
+foldpark seek 0.9995
+settle
+testkit same window_chromosome_where [list {*}$where $::foldpark::gui::S(v,where)] [list {*}$want "Scenic return"]
+set fills [lsort -unique [lmap i [[S bar] find all] { if {[[S bar] type $i] ne "rectangle"} continue; [S bar] itemcget $i -fill }]]
+set present [lsort -unique [lmap x [dict get $track sampleMeta] {
+    if {[dict get $x isLift]} { string cat #73859e } else {
+        ::foldpark::colors::hex [dict get [lindex [dict get $track residues] [dict get $x resIdx]] resName]
+    }
+}]]
+testkit same window_chromosome_bar $fills $present
+# a protein chosen again has its own back, and its menu leaves the chromosome drawn as it is
+choose color Rainbow
+vmdkit molpick put [S mol] $m 1
+settle
+set protein [track_part]
+choose color Hydrophobicity
+testkit same window_other_kind_not_recoloured [dict get [foldpark status] color] rainbow
+vmdkit molpick put [S mol] $g 1
+settle
+testkit same window_kinds_apart [list $protein [track_part]] \
+    {{{(protein · 76 res)} 0 {Structure {Rainbow (N → C)} Hydrophobicity {B-factor / pLDDT}} {Rainbow (N → C)} 0.40} {{(chromosome · 200 beads)} 1 {Compartment Rainbow} Rainbow 0.80}}
+# a file that is none: said in the window, nothing loaded, the window usable
+set bad [file join $::plugintest::out bad.ndb]
+set f [open $bad w]
+puts $f "not a chromosome"
+close $f
+set mols [molinfo list]
+set ::said {}
+::foldpark::gui::OpenChromosome $bad
+settle
+testkit same window_open_refused [list [string match "bad.ndb: no CHROM*" [lindex $::said end]] [expr {$mols eq [molinfo list]}] [[S build] instate disabled]] {1 1 0}
+trace remove execution ::foldpark::gui::Status enter said
+mol delete $g
 destroy $w
 settle
 foldpark clear
 testkit same window_no_bgerror $::bgerrors ""
 mol delete $m
-testkit done -min 50
+testkit done -min 58

@@ -208,6 +208,7 @@ foreach c [::fptest::chromosomes] {
 testkit same cutoff_protein [::foldpark::contacts::cutoff {0 0 0 1 0 0} 0] 8
 testkit same colours [lmap x {A1 A2 B1 B2 B3 B4 A B A7 B9 a1 NA LIFT} {::foldpark::colors::vmd $x compartment}] \
     {red orange cyan blue violet mauve red blue red blue red gray silver}
+testkit same colours_hex [lmap x {A1 B3 A7 b NA} {::foldpark::colors::hex $x}] [list #f43f5e #8b5cf6 #fb7185 #60a5fa #94a3b8]
 set beadChain {isChromosome 1 isNucleic 0}
 testkit same label_mb [::foldpark::tour::residue_label $beadChain {resSeq 3 startBp 17200001 endBp 17250000}] "17.20–17.25 Mb"
 testkit same label_kb [::foldpark::tour::residue_label $beadChain {resSeq 3 startBp 5001 endBp 10000}] "0.005–0.010 Mb"

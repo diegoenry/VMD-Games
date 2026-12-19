@@ -19,6 +19,7 @@ foreach ::foldpark::_p {theme window job} {
 }
 unset ::foldpark::_p
 package require foldpark::contacts 0.1
+package require foldpark::chromosome 0.1
 package require foldpark::tour 0.1
 package require foldpark::player 0.1
 
@@ -119,10 +120,16 @@ proc ::foldpark::contactview::Refresh {} {
     set guide Cα
     if {[dict get $chain isNucleic]} { set guide C4′ }
     set S(v,head) "Geometric contacts"
+    set beads [dict get $chain isChromosome]
     set S(v,rule) "$guide ≤ 8 Å · each filled cell holds a contact between guide atoms"
     set S(v,line) "Computing contacts…"
     set S(xyz) [::foldpark::contacts::coords [dict get $track residues]]
-    set S(job) [vmdkit job start [list ::foldpark::contacts::map $S(xyz) -progress {vmdkit job tick}] \
+    set S(cutoff) [::foldpark::contacts::cutoff $S(xyz) $beads]
+    if {$beads} {
+        set S(v,head) "Model contacts"
+        set S(v,rule) "Beads ≤ 2× the median bead step · each filled cell holds a contact"
+    }
+    set S(job) [vmdkit job start [list ::foldpark::contacts::map $S(xyz) -cutoff $S(cutoff) -progress {vmdkit job tick}] \
         -host FoldPark -label "FoldPark contacts" -done [list ::foldpark::contactview::Computed $S(gen)]]
 }
 
@@ -177,6 +184,7 @@ proc ::foldpark::contactview::Paint {} {
     set chain [dict get $track chain]
     set unit residue
     if {[dict get $chain isNucleic]} { set unit nucleotide }
+    if {[dict get $chain isChromosome]} { set unit bead }
     if {$hi != 1} { append unit s }
     set label [dict get $chain label]
     set label [string toupper [string index $label 0]][string range $label 1 end]
@@ -222,7 +230,7 @@ proc ::foldpark::contactview::Marks {} {
     }
     set track [::foldpark::player::track]
     set n [dict get $track nRes]
-    set partners [::foldpark::contacts::partners $S(xyz) $index]
+    set partners [::foldpark::contacts::partners $S(xyz) $index $S(cutoff)]
     set unit [expr {double($SIZE) / $n}]
     set here [expr {($index + 0.5) * $unit}]
     set dot [expr {max(6.0, min(10.0, $unit)) / 2}]
@@ -239,7 +247,12 @@ proc ::foldpark::contactview::Marks {} {
     set count [llength $partners]
     set noun contacts
     if {$count == 1} { set noun contact }
-    set S(v,line) "[dict get $r resName] [dict get $r resSeq][dict get $r iCode] · $count $noun"
+    if {[dict get $track chain isChromosome]} {
+        set name [::foldpark::chromosome::interval $r]
+    } else {
+        set name "[dict get $r resName] [dict get $r resSeq][dict get $r iCode]"
+    }
+    set S(v,line) "$name · $count $noun"
 }
 
 # A click on a row: the cart at that row's residue.

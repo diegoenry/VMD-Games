@@ -19,6 +19,7 @@ foreach ::foldpark::_p {theme fonts tip toolbar window molpick job vmd} {
 }
 unset ::foldpark::_p
 package require foldpark::colors 0.1
+package require foldpark::chromosome 0.1
 package require foldpark::scene 0.1
 package require foldpark::player 0.1
 package require foldpark::tour 0.1
@@ -29,7 +30,7 @@ package require foldpark::carts 0.1
 
 namespace eval ::foldpark::gui {
     variable w .foldpark
-    # widgets and values: mol piece info smoothing loops closed spine pillars
+    # widgets and values: mol open piece info smoothing loops closed spine pillars
     # color build board pause restart overview camera scenery speed cruise
     # bar where tour contactmap card tb …; the controls' variables under
     # v,<name>; v,folded: the window folded to its Ride part (H)
@@ -41,11 +42,18 @@ namespace eval ::foldpark::gui {
     variable Stops {}
     variable Busy 0
     # the build settings as the window last had them (kept when it closes)
-    variable Kept {smoothing 0.62 loops 1.45 closed 1 spine 1}
+    variable Kept {loops 1.45 closed 1 spine 1}
+    # the kind of piece chosen, and what each kind was last built or shown
+    # with (as the website's viewByLibrary)
+    variable Kind protein
+    variable ByKind {protein {smoothing 0.62 color ss} chromosome {smoothing 0.9 color compartment}}
     variable PAD 8
     # the website's colours of the secondary structure (exporters.js SS_RGB)
     variable SS_RGB {HELIX #ff3d8c SHEET #ffb803 LOOP #21d4ed DNA #a854f7 LIFT #73859e}
-    variable COLORS {ss Structure rainbow {Rainbow (N → C)} hydro Hydrophobicity bfactor {B-factor / pLDDT}}
+    variable COLORS {
+        protein {ss Structure rainbow {Rainbow (N → C)} hydro Hydrophobicity bfactor {B-factor / pLDDT}}
+        chromosome {compartment Compartment rainbow Rainbow}
+    }
     variable CAMERAS {cockpit Cockpit chase Chase overview Overview}
 }
 
@@ -128,6 +136,7 @@ proc ::foldpark::gui::Destroyed {top} {
     foreach k [dict keys $Kept] {
         if {[info exists S(v,$k)]} { dict set Kept $k $S(v,$k) }
     }
+    if {[info exists S(v,smoothing)]} { KeepKind }
     set Busy 0
     foreach {kind token} $Tokens { catch {::foldpark::${kind}::off $token} }
     set Tokens {}
@@ -153,14 +162,18 @@ proc ::foldpark::gui::TrackPart {f} {
     variable S
     variable COLORS
     variable Kept
+    variable Kind
+    variable ByKind
     ttk::labelframe $f -text Track -padding 6
     dict for {k v} $Kept { set S(v,$k) $v }
     set S(v,pillars) [::foldpark::scene::pillars]
-    set S(v,color) [dict get $COLORS [::foldpark::scene::mode]]
+    set S(v,smoothing) [dict get $ByKind $Kind smoothing]
+    set S(v,color) [dict get $COLORS $Kind [dict get $ByKind $Kind color]]
     set S(v,piece) ""
     set S(v,info) ""
     ttk::label $f.lmol -text Molecule
     set S(mol) [vmdkit molpick make $f.mol -prefix Fp -top 0 -width 16 -command ::foldpark::gui::FillPieces]
+    set S(open) [ttk::button $f.open -text "Open chromosome…" -command ::foldpark::gui::OpenChromosome]
     ttk::label $f.lpiece -text Chain
     set S(piece) [ttk::combobox $f.piece -state readonly -width 14 -textvariable ::foldpark::gui::S(v,piece)]
     bind $f.piece <<ComboboxSelected>> ::foldpark::gui::PieceInfo
@@ -178,22 +191,27 @@ proc ::foldpark::gui::TrackPart {f} {
     set S(pillars) [ttk::checkbutton $f.pillars -text "Pillars" -variable ::foldpark::gui::S(v,pillars) \
         -command {::foldpark::gui::Do cmd_pillars [expr {$::foldpark::gui::S(v,pillars) ? "on" : "off"}]}]
     ttk::label $f.lcolor -text Colour
-    set S(color) [ttk::combobox $f.color -state readonly -width 16 -values [dict values $COLORS] \
+    set S(color) [ttk::combobox $f.color -state readonly -width 16 -values [dict values [dict get $COLORS $Kind]] \
         -textvariable ::foldpark::gui::S(v,color)]
     bind $f.color <<ComboboxSelected>> ::foldpark::gui::Recolor
     set S(build) [ttk::button $f.build -text Build -command ::foldpark::gui::Build]
     Shown smoothing 2
     Shown loops 2
+    Able $S(loops) [expr {$Kind ne "chromosome"}]
+    # (the colour as the console set it while the window was closed)
+    ColorShown
     grid $f.lmol $f.mol $f.lpiece $f.piece $f.info -sticky w -padx 3 -pady 2
-    grid $f.lsmooth $f.smooth $f.vsmooth $f.lloops $f.loops $f.vloops -sticky w -padx 3 -pady 2
-    grid $f.closed -row 2 -column 0 -columnspan 2 -sticky w -padx 3 -pady 2
-    grid $f.spine -row 2 -column 2 -columnspan 2 -sticky w -padx 3 -pady 2
-    grid $f.pillars -row 2 -column 4 -columnspan 2 -sticky w -padx 3 -pady 2
-    grid $f.lcolor -row 3 -column 0 -sticky w -padx 3
-    grid $f.color -row 3 -column 1 -columnspan 2 -sticky w -padx 3
-    grid $f.build -row 3 -column 5 -sticky e -padx 3
+    grid $f.open -row 1 -column 1 -columnspan 2 -sticky w -padx 3 -pady 2
+    grid $f.lsmooth $f.smooth $f.vsmooth $f.lloops $f.loops $f.vloops -row 2 -sticky w -padx 3 -pady 2
+    grid $f.closed -row 3 -column 0 -columnspan 2 -sticky w -padx 3 -pady 2
+    grid $f.spine -row 3 -column 2 -columnspan 2 -sticky w -padx 3 -pady 2
+    grid $f.pillars -row 3 -column 4 -columnspan 2 -sticky w -padx 3 -pady 2
+    grid $f.lcolor -row 4 -column 0 -sticky w -padx 3
+    grid $f.color -row 4 -column 1 -columnspan 2 -sticky w -padx 3
+    grid $f.build -row 4 -column 5 -sticky e -padx 3
+    vmdkit tip add $f.open "Open a chromosome model in the Nucleome Data Bank's text format (.ndb) as a molecule." -prefix Fp
     vmdkit tip add $f.smooth "How much the track rounds the chain's turns (0 to 1)." -prefix Fp
-    vmdkit tip add $f.loops "The loops ridden around each α-helix, as a share of its radius (0 to 2.4)." -prefix Fp
+    vmdkit tip add $f.loops "The loops ridden around each α-helix, as a share of its radius (0 to 2.4). A chromosome has none." -prefix Fp
     vmdkit tip add $f.closed "A scenic lift from the last position back to the first." -prefix Fp
     vmdkit tip add $f.spine "The central rail under the track, as on the website. Off: two rails only, which read better from a distance." -prefix Fp
     vmdkit tip add $f.pillars "The website's support columns under the track, drawn at once and for every track built after." -prefix Fp
@@ -204,6 +222,58 @@ proc ::foldpark::gui::TrackPart {f} {
 proc ::foldpark::gui::Shown {name digits args} {
     variable S
     set S(t,$name) [format %.${digits}f $S(v,$name)]
+}
+
+# A chromosome model opened (asked for when no file is given) and chosen; a
+# file that is none is said on the status line.
+proc ::foldpark::gui::OpenChromosome {{file ""}} {
+    variable S
+    variable w
+    if {$file eq ""} {
+        set file [tk_getOpenFile -parent $w -title "Open chromosome" \
+            -filetypes {{{Chromosome model} .ndb} {{All files} *}}]
+        if {$file eq ""} return
+    }
+    if {[catch {::foldpark::cmd_open $file} m]} {
+        Status $m
+        return
+    }
+    vmdkit molpick put $S(mol) $m 1
+    Status "[file tail $file] opened. Build its track to ride it."
+}
+
+# The smoothing and colour shown, kept for the kind of piece chosen.
+proc ::foldpark::gui::KeepKind {} {
+    variable S
+    variable Kind
+    variable ByKind
+    dict set ByKind $Kind [dict create smoothing $S(v,smoothing) color [Mode]]
+}
+
+# The controls for a kind of piece, protein (nucleic acids too) or
+# chromosome: the smoothing and colour it last had, the colours there are,
+# the helix loops for a protein only.
+proc ::foldpark::gui::SetKind {kind} {
+    variable S
+    variable Kind
+    variable ByKind
+    variable COLORS
+    variable Busy
+    if {$kind eq $Kind} return
+    KeepKind
+    set Kind $kind
+    set labels [dict get $COLORS $kind]
+    $S(color) configure -values [dict values $labels]
+    set S(v,color) [dict get $labels [dict get $ByKind $kind color]]
+    set S(v,smoothing) [dict get $ByKind $kind smoothing]
+    Shown smoothing 2
+    Able $S(loops) [expr {!$Busy && $kind ne "chromosome"}]
+}
+
+# The kind of a track (as it is, or as {chain …}).
+proc ::foldpark::gui::KindOf {track} {
+    if {[dict get $track chain isChromosome]} { return chromosome }
+    return protein
 }
 
 # The pieces of the molecule chosen, in the Chain menu.
@@ -231,6 +301,12 @@ proc ::foldpark::gui::PieceInfo {} {
         return
     }
     set p [dict get $Pieces $S(v,piece)]
+    if {[dict get $p isChromosome]} {
+        SetKind chromosome
+        set S(v,info) "(chromosome · [::foldpark::tour::thousands [dict get $p count]] beads)"
+        return
+    }
+    SetKind protein
     set kind protein
     if {[dict get $p isNucleic]} { set kind "nucleic acid" }
     set S(v,info) "($kind · [dict get $p count] res)"
@@ -239,8 +315,10 @@ proc ::foldpark::gui::PieceInfo {} {
 proc ::foldpark::gui::Mode {} {
     variable S
     variable COLORS
-    dict for {mode label} $COLORS { if {$label eq $S(v,color)} { return $mode } }
-    return ss
+    variable Kind
+    set labels [dict get $COLORS $Kind]
+    dict for {mode label} $labels { if {$label eq $S(v,color)} { return $mode } }
+    lindex $labels 0
 }
 
 # Build in the background: the controls disabled while it runs.
@@ -291,7 +369,10 @@ proc ::foldpark::gui::Built {status} {
 }
 
 proc ::foldpark::gui::Recolor {} {
-    if {[::foldpark::player::track] eq ""} return
+    # (a track of another kind, drawn still, keeps its colours)
+    variable Kind
+    set track [::foldpark::player::track]
+    if {$track eq "" || [KindOf $track] ne $Kind} return
     if {[catch {::foldpark::cmd_color [Mode]} err]} { Status $err }
 }
 
@@ -333,7 +414,7 @@ proc ::foldpark::gui::RidePart {f} {
     set colors [vmdkit theme colors Fp]
     set S(bar) [canvas $f.bar -height 30 -width 360 -highlightthickness 0 -background [dict get $colors surface]]
     set S(v,where) ""
-    set S(where) [ttk::label $f.where -width 18 -textvariable ::foldpark::gui::S(v,where)]
+    set S(where) [ttk::label $f.where -width 21 -textvariable ::foldpark::gui::S(v,where)]
     bind $f.bar <Configure> ::foldpark::gui::DrawBar
     bind $f.bar <ButtonPress-1> {::foldpark::gui::SeekAt %x}
     bind $f.bar <B1-Motion> {::foldpark::gui::SeekAt %x}
@@ -438,7 +519,21 @@ proc ::foldpark::gui::ColorShown {args} {
     variable S
     variable COLORS
     if {![info exists S(color)]} return
-    set label [dict get $COLORS $::foldpark::scene::Mode]
+    variable Kind
+    variable ByKind
+    set mode $::foldpark::scene::Mode
+    # (rainbow is a mode of both: the kind of the track drawn)
+    set kind $Kind
+    if {$mode eq "compartment"} {
+        set kind chromosome
+    } elseif {$mode ne "rainbow"} {
+        set kind protein
+    } elseif {$::foldpark::scene::Track ne ""} {
+        set kind [KindOf $::foldpark::scene::Track]
+    }
+    dict set ByKind $kind color $mode
+    if {$kind ne $Kind} return
+    set label [dict get $COLORS $kind $mode]
     if {$S(v,color) ne $label} { set S(v,color) $label }
 }
 
@@ -506,7 +601,7 @@ proc ::foldpark::gui::BarX {u} {
     expr {$PAD + $u * ($width - 2 * $PAD)}
 }
 
-# The bar drawn: the secondary structure along the track, the stops, the cart.
+# The bar drawn: the secondary structure, or the compartments, along the track, the stops, the cart.
 proc ::foldpark::gui::DrawBar {} {
     variable S
     variable PAD
@@ -529,6 +624,8 @@ proc ::foldpark::gui::DrawBar {} {
     }
     set M [dict get $track M]
     set meta [dict get $track sampleMeta]
+    set residues [dict get $track residues]
+    set chromosome [dict get $track chain isChromosome]
     set n [expr {max(1, int($x1 - $x0))}]
     set from $x0
     set last ""
@@ -536,7 +633,12 @@ proc ::foldpark::gui::DrawBar {} {
         set colour ""
         if {$k < $n} {
             set i [expr {min($M - 1, int(($k + 0.5) / $n * $M))}]
-            set colour [dict get $SS_RGB [dict get [lindex $meta $i] ss]]
+            set m [lindex $meta $i]
+            if {$chromosome && ![dict get $m isLift]} {
+                set colour [::foldpark::colors::hex [dict get [lindex $residues [dict get $m resIdx]] resName]]
+            } else {
+                set colour [dict get $SS_RGB [dict get $m ss]]
+            }
         }
         if {$colour ne $last} {
             set x [expr {$x0 + $k}]
@@ -600,6 +702,13 @@ proc ::foldpark::gui::Where {status} {
         set S(v,where) ""
         return
     }
+    if {[dict get $track chain isChromosome]} {
+        # the bead's place and its compartment, when it is known
+        set S(v,where) [dict get $status label]
+        set type [dict get [lindex [dict get $track residues] [dict get $status resIdx]] resName]
+        if {$type ne "NA" && ![dict get [::foldpark::track::sample $track [dict get $status u]] meta isLift]} { append S(v,where) " · $type" }
+        return
+    }
     set ss [dict get [::foldpark::track::sample $track [dict get $status u]] meta ss]
     if {$ss ni {DNA}} { set ss [string tolower $ss] }
     set S(v,where) "[dict get $status label] · $ss"
@@ -629,7 +738,9 @@ proc ::foldpark::gui::SetBusy {on} {
     variable S
     variable Busy
     set Busy $on
-    foreach k {build mol piece smoothing loops closed spine pillars color} { Able $S($k) [expr {!$on}] }
+    variable Kind
+    foreach k {build mol open piece smoothing loops closed spine pillars color} { Able $S($k) [expr {!$on}] }
+    if {$Kind eq "chromosome"} { Able $S(loops) 0 }
     Buttons
 }
 
