@@ -34,7 +34,9 @@ proc ::foldpark::ride::seat_frames {track} {
     foreach t [dict get $track tangents] b [dict get $track binormals] n [dict get $track normals] {
         lappend frames [q_norm [q_from_basis $b $n [mul $t -1]]]
     }
+    # (a chromosome's seat turns more slowly)
     set span 1
+    if {[dict get $track chain isChromosome]} { set span [expr {1.35 + 0.9 * [dict get $track smoothing]}] }
     foreach radius {0.4 0.85 1.45 2.2 2.7} {
         set step [clamp [jsround [expr {$radius * $span / $ds}]] 1 [expr {max(1, $M / 8)}]]
         set step [expr {entier($step)}]
@@ -57,8 +59,11 @@ proc ::foldpark::ride::seat_frames {track} {
     return $frames
 }
 
-# The seat's orientation a little ahead of progress u (sampleSeatFrame).
-proc ::foldpark::ride::seat_at {track frames progress {lookAhead 0.55}} {
+# The seat's orientation a little ahead of progress u (sampleSeatFrame):
+# lookAhead m, "" for the website's 0.55, or 1.0 on a chromosome.
+proc ::foldpark::ride::seat_at {track frames progress {lookAhead ""}} {
+    set chromosome [dict get $track chain isChromosome]
+    if {$lookAhead eq ""} { set lookAhead [expr {$chromosome ? 1.0 : 0.55}] }
     set M [dict get $track M]
     set closed [dict get $track closeLoop]
     set ahead [expr {$progress + $lookAhead / [dict get $track totalLength]}]
@@ -71,7 +76,28 @@ proc ::foldpark::ride::seat_at {track frames progress {lookAhead 0.55}} {
     }
     set i [expr {entier(floor($f))}]
     if {$closed} { set next [expr {($i + 1) % $M}] } else { set next [expr {min($i + 1, $M - 1)}] }
-    q_slerp [lindex $frames $i] [lindex $frames $next] [expr {$f - $i}]
+    set t [expr {$f - $i}]
+    if {!$chromosome} { return [q_slerp [lindex $frames $i] [lindex $frames $next] $t] }
+    # a cubic through four samples, each quaternion on its neighbour's side
+    if {$closed} {
+        set prev [expr {($i - 1 + $M) % $M}]
+        set after [expr {($next + 1) % $M}]
+    } else {
+        set prev [expr {max(0, $i - 1)}]
+        set after [expr {min($M - 1, $next + 1)}]
+    }
+    set a [lindex $frames $prev]
+    set b [lindex $frames $i]
+    set c [lindex $frames $next]
+    set d [lindex $frames $after]
+    set signC [expr {[q_dot $b $c] < 0 ? -1 : 1}]
+    set t2 [expr {$t * $t}]
+    set t3 [expr {$t2 * $t}]
+    set wa [expr {-0.5 * $t * (1 - $t) ** 2 * ([q_dot $a $b] < 0 ? -1 : 1)}]
+    set wb [expr {1 + 0.5 * (3 * $t3 - 5 * $t2)}]
+    set wc [expr {0.5 * ($t + 4 * $t2 - 3 * $t3) * $signC}]
+    set wd [expr {-0.5 * $t2 * (1 - $t) * $signC * ([q_dot $c $d] < 0 ? -1 : 1)}]
+    q_norm [lmap qa $a qb $b qc $c qd $d { expr {$wa * $qa + $wb * $qb + $wc * $qc + $wd * $qd} }]
 }
 
 # One step of the cart (stepCoasterPhysics): state is

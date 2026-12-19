@@ -6,6 +6,7 @@ source [file join [file dirname [file dirname [file normalize [info script]]]] s
 source [file join $::plugintest::root tests fixtures.tcl]
 package require foldpark::chromosome
 package require foldpark::track
+package require foldpark::ride
 testkit begin chromosome
 set C ::foldpark::chromosome
 
@@ -112,6 +113,61 @@ testkit near to_angstrom_first [::fptest::maxdiff [list [${T}::to_angstrom $t [l
     [list [list [dict get $first x] [dict get $first y] [dict get $first z]]]] 0 1e-9
 testkit near unit [${T}::unit $t] [expr {1.0 / [dict get [::fptest::json chrom_walk_s90_c.json] scale]}] 1e-9
 testkit same protein_unit [${T}::unit {scale 1.0}] 1.0
+# --- the seat and the ride ----------------------------------------------------------------------
+set R ::foldpark::ride
+# The largest difference between two lists of quaternions, q and −q the same.
+proc qdiff {a b} {
+    set worst 0.0
+    foreach p $a q $b {
+        set plus [::fptest::maxdiff [list $p] [list $q]]
+        set minus [::fptest::maxdiff [list $p] [list [lmap x $q {expr {-$x}}]]]
+        set worst [expr {max($worst, min($plus, $minus))}]
+    }
+    return $worst
+}
+# A pose against the website's, its eye brought into the website's scaled space.
+proc posediff {track pose want} {
+    set s [dict get $track scale]
+    dict set pose eye [lmap e [dict get $pose eye] c [dict get $track center] { expr {($e - $c) * $s} }]
+    ::fptest::maxdiff [lmap k {eye right up back} {dict get $pose $k}] [lmap k {eye right up back} {dict get $want $k}]
+}
+proc ridden {track run mode} {
+    set state {u 0}
+    set end 0
+    set trace {}
+    for {set k 1} {$k <= [dict get $run steps]} {incr k} {
+        set r [::foldpark::ride::step $track $state [dict get $run dt] [dict get $run speed] $mode]
+        set state [dict get $r state]
+        if {$k % 30 == 0} { lappend trace [list [dict get $state u] [dict get $state v]] }
+        if {[dict get $r reachedEnd]} { set end 1; break }
+    }
+    list [expr {min($k, [dict get $run steps])}] $end [list {*}$trace [list [dict get $state u] [dict get $state v]]]
+}
+foreach c [::fptest::chromosomes] {
+    set ref [::fptest::json chrom_$c.json]
+    set t [track_of $c]
+    set frames [${R}::seat_frames $t]
+    set seat [dict get $ref seat]
+    testkit near ${c}_seat_frames [qdiff [strided $frames [dict get $seat stride]] [dict get $seat quats]] 0 1e-6
+    testkit near ${c}_seat_probes [qdiff [lmap p [dict get $seat probes] {${R}::seat_at $t $frames [dict get $p progress]}] \
+        [lmap p [dict get $seat probes] {dict get $p quat}]] 0 1e-6
+    foreach run [list {*}[dict get $ref physics] [dict get $ref cruise]] mode {physics physics physics} {
+        if {$run eq ""} continue
+        if {$run eq [dict get $ref cruise]} { set mode constant }
+        lassign [ridden $t $run $mode] taken end trace
+        set name ${c}_${mode}_[dict get $run speed]
+        testkit same ${name}_end [list $taken $end] [list [dict get $run taken] [expr {[dict get $run reachedEnd] ? 1 : 0}]]
+        testkit near ${name}_trace [::fptest::maxdiff $trace [list {*}[dict get $run trace] [list [dict get $run u] [dict get $run v]]]] 0 1e-6
+    }
+    foreach which {cockpit chase} {
+        set worst 0.0
+        foreach p [dict get $ref poses] {
+            set worst [expr {max($worst, [posediff $t [${R}::${which}_pose $t $frames [dict get $p u]] [dict get $p $which]])}]
+        }
+        testkit near ${c}_$which $worst 0 1e-6
+    }
+}
+
 # A whole chromosome (5,000 beads, the size of the website's largest): the build
 # says how far it is often enough for a job to keep VMD's window alive.
 proc big_walk {n} {
@@ -140,4 +196,4 @@ set ::last $t0
 set bigTrack [${T}::build $big chr1 -smoothing 0.9 -progress ticked]
 testkit note "build of 5,000 beads: [expr {([clock microseconds] - $t0) / 1000}] ms, M [dict get $bigTrack M], control [llength [dict get $bigTrack controlPoints]], [format %.0f [dict get $bigTrack totalLength]] m, longest gap [expr {$::gap / 1000}] ms"
 testkit check build_big_ticks_often {$::gap < 250000}
-testkit done -min 225
+testkit done -min 360
