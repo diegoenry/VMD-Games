@@ -1,7 +1,7 @@
 # VMD games
-VMD Games is a hobby project where I build games that run inside VMD (Visual Molecular Dynamics), using real molecular structures as the playing field. Race a car around a protein's backbone, assemble a virus shell from its own pieces, or ride a protein as a roller coaster (from Contessoto lab).
+VMD Games is a hobby project where we build games that run inside VMD (Visual Molecular Dynamics), using real molecular structures as the playing field. Race a car around a protein's backbone, assemble a virus shell from its own pieces, or ride a protein as a roller coaster (from Contessoto lab).
 
-It's also my playground for mastering Tcl and Python interfaces, workflow design, clean contracts between modules, and 3D graphics, all while having lots of fun along the way!
+It's also a playground for mastering Tcl and Python interfaces, workflow design, clean contracts between modules, and 3D graphics, all while having lots of fun along the way!
 
 Games played on real molecular structures, inside VMD. Here's what we have so far:  
 
