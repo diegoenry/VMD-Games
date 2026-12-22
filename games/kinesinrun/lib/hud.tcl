@@ -10,46 +10,19 @@
 # and, if there are, banner and fact.
 
 package require Tcl 8.6-
+package require vmdgames::arcade 0.1
 package require kinesinrun::course 0.1
 package require kinesinrun::stage 0.1
 
 namespace eval ::kinesinrun::hud {
-    variable Z 1.90            ;# the depth it stands at: the eye is at 2, the near clip at 1.95
-    variable HALF 0.55         ;# half the picture's height at 1 from the eye (stage: height 4.4)
-    # how far the pen goes for each of VMD's letters at size 1, from space to ~
-    variable WIDTHS {
-        .0300 .0150 .0240 .0315 .0300 .0360 .0390 .0150 .0210 .0210 .0240 .0300 .0120 .0300 .0300 .0330
-        .0300 .0300 .0300 .0300 .0300 .0300 .0300 .0300 .0300 .0300 .0120 .0120 .0360 .0390 .0360 .0270
-        .0405 .0270 .0315 .0315 .0315 .0285 .0270 .0315 .0330 .0120 .0240 .0315 .0255 .0360 .0330 .0330
-        .0315 .0330 .0315 .0300 .0240 .0330 .0270 .0360 .0300 .0270 .0300 .0210 .0210 .0210 .0240 .0270
-        .0120 .0285 .0285 .0270 .0285 .0270 .0180 .0285 .0285 .0120 .0150 .0255 .0120 .0450 .0285 .0285
-        .0285 .0285 .0195 .0255 .0180 .0285 .0240 .0330 .0255 .0240 .0255 .0210 .0120 .0210 .0360
-    }
     variable HUES {gold gold atp atp shield shield magnet magnet spring spring boots pale
         block hazard wall hazard gap hazard mine hazard sweep hazard breach breach arch leg2}
     variable CAUSES {block "a spike" wall "the wall of spikes" gap "the red gap" mine "a mine" breach "the wide break" sweep "the sweeper" arch "the purple arch"}
-    variable S
-    array set S {key "" banner "" until 0 t 0 pulse 0 flash 0 flashhue hazard route {}}
 }
-
-proc ::kinesinrun::hud::width {text size} {
-    variable WIDTHS
-    set w 0.0
-    foreach c [split $text ""] {
-        set i [expr {[scan $c %c] - 32}]
-        if {$i < 0 || $i >= [llength $WIDTHS]} { set i 0 }
-        set w [expr {$w + [lindex $WIDTHS $i]}]
-    }
-    expr {$w * $size}
-}
+::vmdgames::arcade::use screen ::kinesinrun::hud {TITLE "Kinesin Run"}
+set ::kinesinrun::hud::S(route) {}
 
 # --- where everything is --------------------------------------------------------------------------
-
-# {k a}: k how large the things are (less in a narrow window), a half the picture's width.
-proc ::kinesinrun::hud::Scale {w h} {
-    set a [expr {double(max(1, $w)) / max(1, $h)}]
-    list [expr {min(1.0, $a / 1.33)}] $a
-}
 
 # The places of a status: name {x0 y0 x1 y1} …
 proc ::kinesinrun::hud::boxes {st w h} {
@@ -103,34 +76,6 @@ proc ::kinesinrun::hud::Powers {st} {
 }
 
 # --- the words ------------------------------------------------------------------------------------
-
-# Words in a box: x, y from its lower left corner in k, side left middle right; made
-# smaller when they would be wider than most (in k; 0: than the box).
-proc ::kinesinrun::hud::Put {box name k x y size hue text {side left} {most 0}} {
-    lassign $box x0 y0 x1 y1
-    set wide [expr {$x1 - $x0 - 0.06 * $k}]
-    if {$most > 0} { set wide [expr {min($wide, $most * $k)}] }
-    set size [expr {$size * $k}]
-    set w [width $text $size]
-    if {$w > $wide} { set size [expr {$size * $wide / $w}]; set w $wide }
-    switch $side {
-        left { set at [expr {$x0 + $x * $k}] }
-        middle { set at [expr {($x0 + $x1) / 2 + $x * $k - $w / 2}] }
-        right { set at [expr {$x1 - $x * $k - $w}] }
-    }
-    list $name $at [expr {$y0 + $y * $k}] $size $hue $text
-}
-
-# A text cut in lines no wider than that at a size.
-proc ::kinesinrun::hud::Lines {text size wide} {
-    set lines {}
-    set line ""
-    foreach w [split $text " "] {
-        set more [string trimleft "$line $w"]
-        if {$line ne "" && [width $more $size] > $wide} { lappend lines $line; set line $w } else { set line $more }
-    }
-    lappend lines $line
-}
 
 # All that is written for a status: {place x y size hue text} each.
 proc ::kinesinrun::hud::words {st w h} {
@@ -269,46 +214,6 @@ proc ::kinesinrun::hud::Result {box k st c} {
 
 # --- drawn ----------------------------------------------------------------------------------------
 
-proc ::kinesinrun::hud::At {x y {layer 0}} {
-    variable Z
-    variable HALF
-    set z [expr {$Z + 0.0006 * $layer}]
-    set f [expr {(2 - $z) * $HALF}]
-    list [expr {$x * $f}] [expr {$y * $f}] $z
-}
-# (The corners go round away from the eye: facing it, VMD's lights shine on the panel,
-# materials off or not, and black comes out grey.)
-proc ::kinesinrun::hud::Box {m x0 y0 x1 y1 layer} {
-    set p [At $x0 $y0 $layer]; set q [At $x1 $y0 $layer]; set r [At $x1 $y1 $layer]; set s [At $x0 $y1 $layer]
-    graphics $m triangle $p $r $q
-    graphics $m triangle $p $s $r
-}
-# (Flat, its corners going round away from the eye too: a ball near the picture's edge
-# is seen from the side and comes out as an egg.)
-proc ::kinesinrun::hud::Disc {m x y r layer} {
-    set mid [At $x $y $layer]
-    set was [At [expr {$x + $r}] $y $layer]
-    for {set i 1} {$i <= 16} {incr i} {
-        set a [expr {$i * acos(-1) / 8}]
-        set now [At [expr {$x + $r * cos($a)}] [expr {$y + $r * sin($a)}] $layer]
-        graphics $m triangle $mid $now $was
-        set was $now
-    }
-}
-proc ::kinesinrun::hud::Hue {m name} { graphics $m color [::kinesinrun::stage::hue $name] }
-
-proc ::kinesinrun::hud::show {} {
-    variable S
-    array set S {key "" banner "" until 0 t 0 pulse 0 flash 0}
-    set I {{1 0 0 0} {0 1 0 0} {0 0 1 0} {0 0 0 1}}
-    foreach {key title} {hudback "Kinesin Run panel" hud "Kinesin Run words"} {
-        set m [::kinesinrun::stage::made $key $title]
-        molinfo $m set {center_matrix rotate_matrix scale_matrix global_matrix} [list $I $I $I $I]
-        mol fix $m
-    }
-}
-proc ::kinesinrun::hud::hide {} { ::kinesinrun::stage::drop hud* }
-
 # The path as a line for the route's panel, {x y} each, from 0 to 1 both ways.
 proc ::kinesinrun::hud::route {c p} {
     variable S
@@ -349,7 +254,6 @@ proc ::kinesinrun::hud::heard {event} {
         pickup { set S(pulse) 1.0 }
     }
 }
-proc ::kinesinrun::hud::banner {text secs} { variable S; set S(banner) $text; set S(until) [expr {$S(t) + $secs}] }
 
 # The screen for a status, dt seconds after the last; flash and hue the light at the edge.
 proc ::kinesinrun::hud::paint {st dt {flash 0} {hue hazard}} {
@@ -440,15 +344,6 @@ proc ::kinesinrun::hud::paint {st dt {flash 0} {hue hazard}} {
         Hue $m $thue
         graphics $m text [At $x $y 5] $text size [format %.3f $size] thickness [format %.1f [expr {max(1.0, $size * $h / 560.0)}]]
     }
-}
-
-proc ::kinesinrun::hud::Edges {m a wide hue} {
-    Hue $m $hue
-    set w [expr {$a - $wide}]
-    Box $m -$a [expr {1 - $wide}] $a 1 1
-    Box $m -$a -1 $a [expr {-1 + $wide}] 1
-    Box $m -$a -1 -$w 1 1
-    Box $m $w -1 $a 1 1
 }
 
 # The tube's cross-section turning under the runner, who is always at the top; the lanes

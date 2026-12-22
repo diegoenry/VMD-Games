@@ -8,10 +8,12 @@ game's own `AGENTS.md`. `README.md` says what is where.
 - What one game needs is in its folder.
 - What two games need is in `shared/`, once, with its package in `shared/pkgIndex.tcl`.
   It is never copied into a game. It keeps no state of a game: a shared procedure
-  returns what it took, and the game keeps it.
+  returns what it took, and the game keeps it. (The parts of `shared/arcade` are placed
+  in a game's own namespace, where their state is: `docs/decisions/0002`.)
 - What any VMD plugin needs belongs in VMDKit.
 - `shared/foldpark` keeps FoldPark's names (`foldpark::vec`, `curve`, `carts`,
   `chain`). RaceTrack uses them too: run both games' tests after a change there.
+- `shared/arcade` is Kinesin Run's and Odyssey's: the same holds for it.
 
 ## Rules that are never broken
 

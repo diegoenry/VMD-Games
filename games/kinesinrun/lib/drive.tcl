@@ -1,7 +1,6 @@
 # kinesinrun::drive — the game's clock, its states and its keys. Each tick moves the game
 # in steps of 1/120 s, sets the scene for a moment between two steps, and returns: VMD's
-# own loop draws it. (A tick must not call "display update": VMD serves timers in a loop
-# that never ends when a tick lasts longer than the timer, and its renderer gives up.)
+# own loop draws it (the arcade part clock, which says why).
 #
 # States: closed → title → running → (won) replay → result → title of the next …
 #                     ↘ flyover ↗        ↘ (lost) result → running again
@@ -14,6 +13,7 @@ package require Tcl 8.6-
 package require vmdkit
 vmdkit need KinesinRun 1.9
 package require vmdgames::hotkeys 0.1
+package require vmdgames::arcade 0.1
 foreach p {course rules track stage camera scene effects hud sound records} { package require kinesinrun::$p 0.1 }
 
 namespace eval ::kinesinrun::drive {
@@ -23,40 +23,15 @@ namespace eval ::kinesinrun::drive {
     variable FREEZE 0.08       ;# s the picture stands at a hit
     variable FLIGHT 6.0        ;# s of the first title; the later ones 2 s
     variable TOUR 13.0         ;# s of the flyover
-    variable Timer 1           ;# 0: tick is called by hand (tests)
-    variable After ""
-    variable Paced 0           ;# ticks that had to wait here: VMD was not drawing (tests)
     # the 3D window's keys taken while the game is open, and the command they run
     variable KEYS {Left Right Up Down a A d D w W j J m M s S f F p P v V n N c C Escape}
     variable KeyCommand ::kinesinrun::from_display
     variable Kept ""
     variable Last 0            ;# the circuit played last
-    variable Listeners {}
-    variable Tokens 0
     variable S
     array set S {state closed}
 }
-
-# --- who listens ----------------------------------------------------------------------------------
-
-proc ::kinesinrun::drive::on {cmd} {
-    variable Listeners
-    variable Tokens
-    dict set Listeners [incr Tokens] $cmd
-    return $Tokens
-}
-proc ::kinesinrun::drive::off {token} { variable Listeners; dict unset Listeners $token }
-
-proc ::kinesinrun::drive::Tell {args} {
-    variable Listeners
-    foreach {token cmd} $Listeners {
-        if {![dict exists $Listeners $token]} continue
-        if {[catch { uplevel #0 [list {*}$cmd {*}$args] } err]} {
-            vmdkit log warning "Kinesin Run: a listener failed and is no longer called: $err"
-            dict unset Listeners $token
-        }
-    }
-}
+::vmdgames::arcade::use clock ::kinesinrun::drive {TITLE "Kinesin Run"}
 
 # An event of the rules: seen, written, heard, told. They only listen: none stops the run.
 proc ::kinesinrun::drive::Happens {events {heard 1}} {
@@ -281,44 +256,7 @@ proc ::kinesinrun::drive::Tour {} {
     To flyover
 }
 
-# --- the clock ------------------------------------------------------------------------------------
-
-proc ::kinesinrun::drive::Arm {{ms 1}} {
-    variable Timer
-    variable After
-    if {!$Timer} return
-    set After [after $ms ::kinesinrun::drive::Beat]
-}
-proc ::kinesinrun::drive::Beat {} {
-    variable S
-    variable Paced
-    variable After
-    set After ""
-    set now [clock milliseconds]
-    # VMD draws once between two ticks and waits for the screen. When nothing makes it
-    # wait (its window is covered), the clock is kept to about 60 ticks a second here.
-    set since 16
-    if {$S(last) ne ""} { set since [expr {$now - $S(last)}] }
-    if {$since >= 0 && $since < 8} { incr Paced; Arm [expr {16 - $since}]; return }
-    tick $now
-    if {$S(state) ne "closed"} Arm
-}
-
-# The game at a time, ms. After a gap (the computer slept, VMD was busy) it goes on where
-# it was: a tick is at most 0.1 s of the game.
-proc ::kinesinrun::drive::tick {now} {
-    variable S
-    if {$S(state) eq "closed"} return
-    if {![::kinesinrun::stage::intact]} { stop; return }
-    set dt [expr {$S(last) eq "" ? 0.0 : max(0.0, min(0.1, ($now - $S(last)) / 1000.0))}]
-    set S(last) $now
-    if {[catch { Tick $dt } err opts]} {
-        vmdkit log error "Kinesin Run stopped: $err"
-        stop
-        return
-    }
-    if {$S(state) ne "closed"} { Tell tick }
-}
+# --- the time -------------------------------------------------------------------------------------
 
 proc ::kinesinrun::drive::Tick {dt} {
     variable S

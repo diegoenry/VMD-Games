@@ -11,6 +11,7 @@ Games played on real molecular structures, inside VMD. Here's what we have so fa
 | [Virus Assembler](games/virusassembler/README.md) | Build a virus shell from its own pieces | MIT |
 | [FoldPark](games/foldpark/README.md) | Ride a protein's backbone, or a chromosome, as a roller coaster | MIT |
 | [Kinesin Run](games/kinesinrun/README.md) | Run a motor protein and its cargo along a microtubule, jumping what is in the way (drawn by the game, not read from a structure) | MIT |
+| [Odyssey](games/odyssey/README.md) | Follow a lost ship down a blood vessel, shrink into a red cell, and tow it home through a crowd of hemoglobins | MIT |
 
 ![On ubiquitin's helix, with the loop ahead](games/racetrack/docs/gallery/ubiquitin-loop.png)
 
@@ -24,6 +25,7 @@ package require racetrack
 package require virusassembler
 package require foldpark
 package require kinesinrun
+package require odyssey
 ```
 
 Each game is then in **Extensions → Visualization**. The games need this whole folder:
@@ -36,7 +38,9 @@ pkgIndex.tcl      the one index: the games, the shared code, VMDKit
 games/            a folder a game: its code, documents, tools and tests
 shared/           the code more than one game uses
   foldpark/       vectors, curves, cars and the chain reader (FoldPark, RaceTrack)
-  hotkeys.tcl     the 3D window's keys, taken and given back (RaceTrack, Virus Assembler, Kinesin Run)
+  hotkeys.tcl     the 3D window's keys, taken and given back (RaceTrack, Virus Assembler,
+                  Kinesin Run, Odyssey)
+  arcade/         clock, screen, sound, sparks, records and more (Kinesin Run, Odyssey)
 vendor/vmdkit/    the one copy of VMDKit 1.9.0, never edited
 tests/            the runner, what every suite starts with, the shared structures
 ```
@@ -55,6 +59,6 @@ They end with `ALL GREEN` (the clean Linux with `ci: passed`).
 ## Licences
 
 The games are MIT: each one's folder has its licence. What belongs to no game
-(`shared/hotkeys.tcl`, `tests/`, the index) is MIT too (`LICENSE`). `shared/foldpark` is
+(`shared/hotkeys.tcl`, `shared/arcade`, `tests/`, the index) is MIT too (`LICENSE`). `shared/foldpark` is
 FoldPark for VMD's, and ports code of FoldPark and three.js, both MIT; their notices are
 beside it. VMDKit keeps its own, BSD 3-Clause (`vendor/vmdkit/LICENSE`).

@@ -1,8 +1,9 @@
 # Working on Kinesin Run
 
 Read the repository's `AGENTS.md` first (two folders up): the rules, the tests and how
-to do things are the same for every game. Shared code it uses: `shared/hotkeys.tcl` (with
-RaceTrack and Virus Assembler).
+to do things are the same for every game. Shared code it uses: `shared/hotkeys.tcl`, and
+the parts of `shared/arcade` (each placed in this game's own namespace, where its state is;
+with Odyssey): stage, records, sound, bits, screen, clock, keyboard, track, view.
 
 ```
 kinesinrun.tcl       the package and its commands (namespace ::kinesinrun)
@@ -17,7 +18,7 @@ lib/stage.tcl        VMD's settings taken and put back; the game's molecules
 lib/scene.tcl        the track, the cell, the runner, the objects
 lib/effects.tcl      sparks, dust, trail, flashes
 lib/hud.tcl          what the screen says
-lib/sound.tcl, .js   what is heard; the program that plays it
+lib/sound.tcl        what is heard
 lib/gui.tcl          the panel
 sounds/, art/        the sounds and the script that makes them; the background
 tests/               sh tests/run.sh kinesinrun, in the repository

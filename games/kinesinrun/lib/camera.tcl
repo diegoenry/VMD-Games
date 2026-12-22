@@ -5,6 +5,9 @@
 
 package require Tcl 8.6-
 package require kinesinrun::course 0.1
+package require vmdgames::arcade 0.1
+
+::vmdgames::arcade::use view ::kinesinrun::camera {}
 
 namespace eval ::kinesinrun::camera {
     variable HEIGHT 5.6        ;# m over the surface
@@ -31,25 +34,6 @@ proc ::kinesinrun::camera::tilted {} { variable S; variable TILT; set S(tilt) $T
 # The view pulled back, while on (a boost, a mega jump).
 proc ::kinesinrun::camera::pull {on} { variable S; set S(pull) $on }
 
-proc ::kinesinrun::camera::Unit {v} {
-    lassign $v x y z
-    set n [expr {sqrt($x * $x + $y * $y + $z * $z)}]
-    list [expr {$x / $n}] [expr {$y / $n}] [expr {$z / $n}]
-}
-proc ::kinesinrun::camera::Cross {a b} {
-    lassign $a x y z
-    lassign $b u v w
-    list [expr {$y * $w - $z * $v}] [expr {$z * $u - $x * $w}] [expr {$x * $v - $y * $u}]
-}
-proc ::kinesinrun::camera::Mix {a b t} { lmap i $a j $b { expr {$i + $t * ($j - $i)} } }
-
-# The eye at a place, looking at another, with a third direction up.
-proc ::kinesinrun::camera::Look {eye target up} {
-    set back [Unit [lmap e $eye t $target { expr {$e - $t} }]]
-    set right [Unit [Cross $up $back]]
-    dict create eye $eye right $right up [Cross $back $right] back $back
-}
-
 # At metre d and lane x: {feet out side fwd}, out away from the tube, side to the right.
 proc ::kinesinrun::camera::Stand {p d x} {
     lassign [::kinesinrun::course::at $p $d] mid r u f
@@ -60,10 +44,6 @@ proc ::kinesinrun::camera::Stand {p d x} {
     set side [lmap i $r j $u { expr {$ca * $i - $sa * $j} }]
     set R $::kinesinrun::course::RADIUS
     list [lmap m $mid o $out { expr {$m + $R * $o} }] $out $side $f
-}
-proc ::kinesinrun::camera::Move {at args} {
-    foreach {v by} $args { set at [lmap a $at i $v { expr {$a + $by * $i} }] }
-    return $at
 }
 
 # Behind the runner, dt seconds after the last call.
@@ -97,17 +77,6 @@ proc ::kinesinrun::camera::chase {p st dt} {
     Tilted [Look $eye [Move $there $tout [expr {1.2 + 0.45 * $S(y)}]] $out] $S(tilt)
 }
 
-# A pose turned down by an angle, radians.
-proc ::kinesinrun::camera::Tilted {pose a} {
-    if {abs($a) < 1e-6} { return $pose }
-    set c [expr {cos($a)}]
-    set s [expr {sin($a)}]
-    set up [dict get $pose up]
-    set back [dict get $pose back]
-    dict set pose up [lmap u $up b $back { expr {$c * $u - $s * $b} }]
-    dict set pose back [lmap u $up b $back { expr {$c * $b + $s * $u} }]
-}
-
 # Behind the runner at the start line.
 proc ::kinesinrun::camera::rest {p} {
     variable S
@@ -136,11 +105,6 @@ proc ::kinesinrun::camera::flight {p t T} {
     set eye [Move $feet $fwd [expr {$far * cos($a)}] $side [expr {$far * sin($a)}] $out $high]
     set target [Mix [Move $feet $out -2.2] [Move [dict get $end eye] [dict get $end back] -17.0] [expr {$w ** 3}]]
     Look $eye $target [Unit [Mix $out [dict get $end up] $w]]
-}
-proc ::kinesinrun::camera::Dot {a b} {
-    lassign $a x y z
-    lassign $b u v w
-    expr {$x * $u + $y * $v + $z * $w}
 }
 
 # The replay: from the side and a little ahead, drifting back over its t from 0 to 1.
@@ -178,11 +142,6 @@ proc ::kinesinrun::camera::bounds {p length aspect} {
     set r 0.0
     foreach a $lo b $hi { set r [expr {$r + ($b - $a) ** 2 / 4.0}] }
     list [Mix $lo $hi 0.5] [expr {(sqrt($r) + 8) / 0.55 / min(1.0, $aspect / 1.4)}]
-}
-
-# A pose as VMD's rotation, a 4x4 matrix.
-proc ::kinesinrun::camera::rotation {pose} {
-    list [concat [dict get $pose right] 0] [concat [dict get $pose up] 0] [concat [dict get $pose back] 0] {0 0 0 1}
 }
 
 package provide kinesinrun::camera 0.1.0

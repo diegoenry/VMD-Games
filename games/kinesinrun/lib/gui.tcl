@@ -13,6 +13,7 @@ package require vmdkit::theme
 package require vmdkit::fonts
 package require vmdkit::window
 package require vmdkit::tip
+package require vmdgames::arcade 0.1
 package require kinesinrun::drive 0.1
 
 namespace eval ::kinesinrun::gui {
@@ -21,15 +22,15 @@ namespace eval ::kinesinrun::gui {
     variable S
     array set S {}
     variable Token ""
-    variable KEYS {
+}
+::vmdgames::arcade::use keyboard ::kinesinrun::gui {
+    KEYS {
         Left left a left A left Right right d right D right Up jump w jump W jump j jump J jump space jump
         m mega M mega Down land s land S land f boost F boost p pause P pause v flyover V flyover
         Return go KP_Enter go n sound N sound c calm C calm Escape panel
     }
-    # keys down: keysym → the ms it counts as down until; let go: keysym → ms
-    variable Down [dict create]
-    variable Up [dict create]
-    variable REPEAT 30
+    HELD {left right land}
+    ONCE {pause flyover sound calm}
 }
 
 proc ::kinesinrun::gui::show {} {
@@ -82,12 +83,6 @@ proc ::kinesinrun::gui::Make {} {
     set Token [::kinesinrun::drive::on ::kinesinrun::gui::Heard]
     vmdkit window fit $w
     Follow
-}
-
-proc ::kinesinrun::gui::Below {top} {
-    set out [list $top]
-    foreach child [winfo children $top] { lappend out {*}[Below $child] }
-    return $out
 }
 
 # The panel closed: the game too, VMD as it was.
@@ -163,62 +158,6 @@ proc ::kinesinrun::gui::Best {} {
     if {$r eq ""} { set S(v,best) "Not delivered yet" } else {
         set S(v,best) "Best: [dict get $r score] points, [dict get $r count] pickups, [dict get $r medal] medal"
     }
-}
-
-# --- the keys -------------------------------------------------------------------------------------
-
-# A key pressed. While a game is open its keys go no further (-code break), so that Enter
-# or the space bar does not press the button in focus as well. Held, an arrow goes on in a
-# run (the keyboard repeats it); all else acts once.
-proc ::kinesinrun::gui::KeyDown {keysym} {
-    variable KEYS
-    variable Down
-    variable Up
-    variable REPEAT
-    if {![dict exists $KEYS $keysym] || ![Open]} return
-    set ms [clock milliseconds]
-    # (macOS presses again and again; X11 lets go and presses at once)
-    set repeat [expr {([dict exists $Down $keysym] && $ms < [dict get $Down $keysym]) || ([dict exists $Up $keysym] && $ms - [dict get $Up $keysym] < $REPEAT)}]
-    dict set Down $keysym Inf
-    dict unset Up $keysym
-    set does [dict get $KEYS $keysym]
-    if {!$repeat || ($does in {left right land} && [Running])} { Act $does }
-    return -code break
-}
-proc ::kinesinrun::gui::KeyUp {keysym} {
-    variable Down
-    variable Up
-    if {[dict exists $Down $keysym]} { dict unset Down $keysym; dict set Up $keysym [clock milliseconds] }
-}
-proc ::kinesinrun::gui::Act {does} {
-    if {$does eq "panel"} {
-        if {[dict get [::kinesinrun::drive::status] state] eq "running"} { ::kinesinrun::drive::press pause }
-    } else { ::kinesinrun::drive::press $does }
-}
-
-# A key of VMD's 3D window, which never says when it is let go: it acts once, and the
-# panel has the keyboard from then on. What a key switches is not switched back by the
-# same key still held.
-proc ::kinesinrun::gui::from_display {keysym} {
-    variable w
-    variable KEYS
-    variable Down
-    if {![winfo exists $w]} { show }
-    if {[dict exists $KEYS $keysym] && [Open]} {
-        set does [dict get $KEYS $keysym]
-        Act $does
-        if {$does in {pause flyover sound calm}} { dict set Down $keysym [expr {[clock milliseconds] + 600}] }
-        if {$does eq "panel"} { raise $w }
-    }
-    focus -force $w
-    return ""
-}
-
-# The keyboard gone to another window: no key is held.
-proc ::kinesinrun::gui::Left {widget detail} {
-    variable w
-    variable Down
-    if {$widget eq $w && $detail ne "NotifyInferior"} { set Down [dict create] }
 }
 
 package provide kinesinrun::gui 0.1.0

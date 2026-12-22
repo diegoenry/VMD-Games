@@ -10,6 +10,7 @@ if {![package vsatisfies [package provide Tcl] 8.6-]} { return }
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir games virusassembler]
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir games foldpark]
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir games kinesinrun]
+::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir games odyssey]
 
 # >>> VMDKit: the copy in vendor/vmdkit, declared by VMDKit's tools/vendor.tcl (run it again; do not edit)
 ::apply {{dir} { source -encoding utf-8 [file join $dir pkgIndex.tcl] }} [file join $dir vendor vmdkit]

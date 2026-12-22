@@ -35,7 +35,7 @@ testkit same "gone when stopped" [alive $pid] 0
 # the program that started it killed: the pipe ends, and so does the player
 set script [file join $::plugintest::out "killed-[pid].sh"]
 set ch [open $script w]
-puts $ch "/usr/bin/osascript -l JavaScript '[file join $::plugintest::root lib sound.js]' '[file join $::plugintest::root sounds]' <&0 >/dev/null 2>&1 &\necho \$!\nwait"
+puts $ch "/usr/bin/osascript -l JavaScript '[file join $::plugintest::repo shared arcade sound.js]' '[file join $::plugintest::root sounds]' <&0 >/dev/null 2>&1 &\necho \$!\nwait"
 close $ch
 set outer [open "|/bin/sh $script" r+]
 gets $outer inner

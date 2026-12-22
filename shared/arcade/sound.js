@@ -1,4 +1,4 @@
-// Plays Kinesin Run's sounds: osascript -l JavaScript sound.js <folder of sounds>
+// Plays a game's sounds: osascript -l JavaScript sound.js <folder of sounds>
 //
 // One program for the whole game, told what to do a line at a time on its standard input:
 //   play name volume | music n (layers heard, 0-4) | dip | level v | where name | quit

@@ -1,65 +1,15 @@
 # kinesinrun::effects — the answers to what happens: sparks, dust, pieces, trails and the
 # light at the edge of the picture; the blows to the view go to the camera. It listens to
 # the events of the rules and changes nothing in the game. Only paint speaks to VMD.
-#
-# A bit is {born life place speed fall radius hue glow home}: it flies from its place,
-# falls (m/s2, towards the track), shrinks to nothing over its life; home 1 flies to the
-# counter of pickups at the upper left instead.
+# The sparks themselves are the arcade part bits.
 
 package require Tcl 8.6-
+package require vmdgames::arcade 0.1
 package require kinesinrun::course 0.1
 package require kinesinrun::camera 0.1
 package require kinesinrun::stage 0.1
 
-namespace eval ::kinesinrun::effects {
-    variable MOST 150          ;# shapes at once
-    variable FLASHES 3         ;# in any second
-    variable S
-    array set S {t 0.0 bits {} flash 0.0 flashhue hazard flashes {} seed 1 trail 0.0 out {0 1 0} calm 0}
-}
-
-proc ::kinesinrun::effects::reset {} {
-    variable S
-    array set S {t 0.0 bits {} flash 0.0 flashes {} seed 1 trail 0.0}
-}
-proc ::kinesinrun::effects::calm {on} { variable S; set S(calm) $on; ::kinesinrun::camera::calm $on }
-
-# A number from -1 to 1, the same ones after each reset, so that a replay looks alike.
-proc ::kinesinrun::effects::Any {} {
-    variable S
-    set S(seed) [expr {($S(seed) * 16807) % 2147483647}]
-    expr {$S(seed) / 1073741823.5 - 1}
-}
-
-proc ::kinesinrun::effects::Bit {place speed life radius hue {glow 0} {fall 0} {home 0}} {
-    variable S
-    variable MOST
-    lappend S(bits) [list $S(t) $life $place $speed $fall $radius [::kinesinrun::stage::hue $hue] $glow $home]
-    if {[llength $S(bits)] > $MOST} { set S(bits) [lrange $S(bits) end-[expr {$MOST - 1}] end] }
-}
-
-# n bits from a place, thrown away from the track at up to v m/s, and along at f m/s.
-proc ::kinesinrun::effects::Burst {n place stand v along life radius hue {glow 0} {fall 9}} {
-    lassign $stand - out side fwd
-    for {set i 0} {$i < $n} {incr i} {
-        set speed [::kinesinrun::camera::Move {0 0 0} $side [expr {$v * [Any]}] $out [expr {$v * (0.55 + 0.45 * [Any])}] $fwd [expr {$along + 0.6 * $v * [Any]}]]
-        Bit $place $speed [expr {$life * (0.8 + 0.2 * [Any])}] [expr {$radius * (0.75 + 0.25 * [Any])}] $hue $glow $fall
-    }
-}
-
-# The edge of the picture lights up, if it has not done so too often.
-proc ::kinesinrun::effects::Flash {hue} {
-    variable S
-    variable FLASHES
-    if {$S(calm)} return
-    set S(flashes) [lmap t $S(flashes) { if {$t <= $S(t) - 1.0} continue; set t }]
-    if {[llength $S(flashes)] >= $FLASHES} return
-    lappend S(flashes) $S(t)
-    set S(flash) 1.0
-    set S(flashhue) $hue
-}
-proc ::kinesinrun::effects::flash {} { variable S; return $S(flash) }
-proc ::kinesinrun::effects::flash_hue {} { variable S; return $S(flashhue) }
+::vmdgames::arcade::use bits ::kinesinrun::effects {TITLE "Kinesin Run"}
 
 # An event of the rules, at a state, on a path.
 proc ::kinesinrun::effects::heard {event st p} {
@@ -147,49 +97,6 @@ proc ::kinesinrun::effects::step {dt st p} {
             set S(out) $out
             Bit [::kinesinrun::camera::Move $feet $out [expr {[dict get $st y] + 0.4 + 0.5 * [Any]}] $side [expr {0.75 * [Any]}] $fwd -0.4] {0 0 0} 0.42 0.10 atp 1
         }
-    }
-}
-
-# What is to be drawn, for a pose of the camera: {radius hue place glow} each.
-proc ::kinesinrun::effects::shapes {pose} {
-    variable S
-    lassign $S(out) ox oy oz
-    set goal [::kinesinrun::camera::Move [dict get $pose eye] [dict get $pose back] -7.0 [dict get $pose right] -5.4 [dict get $pose up] 3.2]
-    set shapes {}
-    foreach b $S(bits) {
-        lassign $b born life place speed fall radius hue glow home
-        set t [expr {$S(t) - $born}]
-        if {$t >= $life} continue
-        lassign $place x y z
-        lassign $speed u v w
-        set g [expr {0.5 * $fall * $t * $t}]
-        set at [list [expr {$x + $u * $t - $ox * $g}] [expr {$y + $v * $t - $oy * $g}] [expr {$z + $w * $t - $oz * $g}]]
-        set k [expr {double($t) / $life}]
-        if {$home} {
-            set at [::kinesinrun::camera::Mix $at $goal [expr {$k * $k * (3 - 2 * $k)}]]
-            set r [expr {$radius * (1 - 0.55 * $k)}]
-        } else { set r [expr {$radius * (1 - $k * $k)}] }
-        lappend shapes [list $r $hue $at $glow]
-    }
-    return $shapes
-}
-
-# The two molecules they are drawn in: lit ones, and those that give light.
-proc ::kinesinrun::effects::mols {} {
-    list [::kinesinrun::stage::made bits "Kinesin Run dust"] [::kinesinrun::stage::made sparks "Kinesin Run sparks"]
-}
-proc ::kinesinrun::effects::paint {pose} {
-    lassign [mols] m g
-    foreach {x material} [list $m $::kinesinrun::stage::SURFACE $g $::kinesinrun::stage::GLOW] {
-        graphics $x delete all
-        graphics $x materials on
-        graphics $x material $material
-    }
-    foreach shape [shapes $pose] {
-        lassign $shape r hue at glow
-        set x [lindex [list $m $g] $glow]
-        graphics $x color $hue
-        graphics $x sphere $at radius $r resolution 7
     }
 }
 

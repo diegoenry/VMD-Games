@@ -3,3 +3,5 @@
 # and the reason, a line each.
 shadow  games/foldpark/tests/t1/chain_vmd.tcl  the test replaces VMD's mol for a while (with_ssrecalc) to imitate STRIDE failing as measured, and puts it back
 shadow  games/kinesinrun/tests/t1/stage.tcl  the test replaces VMD's axes, material and display for a while, to imitate a VMD that refuses them, and puts them back
+shadow  games/odyssey/tests/t1/stage.tcl  the test replaces VMD's axes for a while, to imitate one that fails, and puts it back
+shadow  games/odyssey/tests/t1/worlds.tcl  the test replaces VMD's mol for a while, to imitate a VMD without instances, and puts it back

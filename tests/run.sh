@@ -5,7 +5,8 @@
 #   sh tests/run.sh             every game's suites in tclsh 8.6 and 9
 #   VMD=/path/to/vmd sh tests/run.sh
 #                               inside VMD (text mode) too
-#   sh tests/run.sh racetrack   one game (racetrack, virusassembler, foldpark, kinesinrun;
+#   sh tests/run.sh racetrack   one game (racetrack, virusassembler, foldpark, kinesinrun,
+#                               odyssey;
 #                               repo: the repository's own suites)
 #   sh tests/run.sh racetrack hud car
 #                               only these suites of it
@@ -36,7 +37,7 @@ OUT="$ROOT/tests/out"
 mkdir -p "$OUT"
 failed=0; ran=0; skipped=""
 # the first word may name a game; the others are suites (one may have a game's name)
-GAMES="repo racetrack virusassembler foldpark kinesinrun"
+GAMES="repo racetrack virusassembler foldpark kinesinrun odyssey"
 if [ $# -gt 0 ] && { [ "$1" = repo ] || [ -d "games/$1" ]; }; then GAMES=$1; shift; fi
 ONLY="$*"
 # (a suite asked for that no game asked for has is a mistake, not a pass)

@@ -1,6 +1,6 @@
 # T0 · the repository's rules: its copy of VMDKit is the release VENDOR.json names,
 # unchanged and declared, and the copy is what loads; VMDKit's lint finds nothing in
-# any file (lint.allow says what was looked at); the four games load from the one
+# any file (lint.allow says what was looked at); the five games load from the one
 # index, on one copy of the shared code.
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
@@ -18,7 +18,7 @@ foreach f [vmdkit lint project $repo] {
 testkit same "VMDKit's lint finds nothing (tclsh8.6 vendor/vmdkit/tools/lint.tcl . lists it)" $found {}
 
 set games [lsort [glob -tails -directory [file join $repo games] -type d *]]
-testkit same "the games" $games {foldpark kinesinrun racetrack virusassembler}
+testkit same "the games" $games {foldpark kinesinrun odyssey racetrack virusassembler}
 foreach g $games { testkit same "$g loads" [catch {package require $g} err] 0 }
 
 # every package of this repository is declared once (Tcl keeps the last of two), and
