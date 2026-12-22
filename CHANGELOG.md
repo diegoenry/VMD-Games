@@ -4,6 +4,7 @@ What concerns all the games, newest first. Each game has its own changelog.
 
 ## 2026-12-22
 
+- Drug Invaders, a sixth game (`games/druginvaders`): in 2D, for a controller or the keyboard.
 - Odyssey, a fifth game (`games/odyssey`).
 - The arcade parts it has in common with Kinesin Run are in `shared/arcade`, and Kinesin
   Run uses them there; it plays as before (`docs/decisions/0002`).

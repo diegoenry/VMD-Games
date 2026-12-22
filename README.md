@@ -12,6 +12,7 @@ Games played on real molecular structures, inside VMD. Here's what we have so fa
 | [FoldPark](games/foldpark/README.md) | Ride a protein's backbone, or a chromosome, as a roller coaster | MIT |
 | [Kinesin Run](games/kinesinrun/README.md) | Run a motor protein and its cargo along a microtubule, jumping what is in the way (drawn by the game, not read from a structure) | MIT |
 | [Odyssey](games/odyssey/README.md) | Follow a lost ship down a blood vessel, shrink into a red cell, and tow it home through a crowd of hemoglobins | MIT |
+| [Drug Invaders](games/druginvaders/README.md) | Fire the right drug at each protein coming down, and find another when a boss mutates; with a controller or the keyboard | MIT |
 
 ![On ubiquitin's helix, with the loop ahead](games/racetrack/docs/gallery/ubiquitin-loop.png)
 
@@ -26,6 +27,7 @@ package require virusassembler
 package require foldpark
 package require kinesinrun
 package require odyssey
+package require druginvaders
 ```
 
 Each game is then in **Extensions → Visualization**. The games need this whole folder:
@@ -40,7 +42,8 @@ shared/           the code more than one game uses
   foldpark/       vectors, curves, cars and the chain reader (FoldPark, RaceTrack)
   hotkeys.tcl     the 3D window's keys, taken and given back (RaceTrack, Virus Assembler,
                   Kinesin Run, Odyssey)
-  arcade/         clock, screen, sound, sparks, records and more (Kinesin Run, Odyssey)
+  arcade/         clock, screen, sound, sparks, records and more (Kinesin Run, Odyssey,
+                  Drug Invaders)
 vendor/vmdkit/    the one copy of VMDKit 1.9.0, never edited
 tests/            the runner, what every suite starts with, the shared structures
 ```
