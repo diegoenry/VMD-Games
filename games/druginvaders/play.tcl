@@ -8,9 +8,9 @@ if {[catch { package require druginvaders }]} {
 # (wish's own empty window)
 if {[info commands ::vmdinfo] eq "" && [info commands ::wm] ne ""} {
     wm withdraw .
-    bind . <Destroy> {exit}
 }
 focus -force [druginvaders gui]
 if {[info commands ::vmdinfo] eq ""} {
-    ::druginvaders::drive::on {apply {{what args} { if {$what eq "state" && [lindex $args 0] eq "closed"} { after idle exit } }}}
+    # (closed, the program ends: once, and when Tk is done with hiding the window)
+    ::druginvaders::drive::on {apply {{what args} { if {$what eq "state" && [lindex $args 0] eq "closed"} { after 50 exit } }}}
 }

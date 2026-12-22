@@ -12,3 +12,4 @@ The game's first version made anew, for a controller or the keyboard.
 - Each protein has a way of its own to fight.
 - A row of right hits, close misses, a blast, a dodge; medals and records at three levels.
 - Proteins and drugs rendered by VMD, in four sizes; sound, music, and a calm way to play.
+- Started in `wish`, the program ends when the game is closed (it stood still, 2026-12-22).
