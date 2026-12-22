@@ -2,6 +2,10 @@
 
 What concerns all the games, newest first. Each game has its own changelog.
 
+## 2026-12-21
+
+- Kinesin Run, a fourth game (`games/kinesinrun`).
+
 ## 2026-12-18
 
 - RaceTrack, Virus Assembler and FoldPark in one repository, with their histories.

@@ -10,6 +10,7 @@ Games played on real molecular structures, inside VMD. Here's what we have so fa
 | [RaceTrack](games/racetrack/README.md) | Race a car round a protein's chain, laid out as a closed circuit | MIT |
 | [Virus Assembler](games/virusassembler/README.md) | Build a virus shell from its own pieces | MIT |
 | [FoldPark](games/foldpark/README.md) | Ride a protein's backbone, or a chromosome, as a roller coaster | MIT |
+| [Kinesin Run](games/kinesinrun/README.md) | Run a motor protein and its cargo along a microtubule, jumping what is in the way (drawn by the game, not read from a structure) | MIT |
 
 ![On ubiquitin's helix, with the loop ahead](games/racetrack/docs/gallery/ubiquitin-loop.png)
 
@@ -22,6 +23,7 @@ lappend auto_path /path/to/VMD-games
 package require racetrack
 package require virusassembler
 package require foldpark
+package require kinesinrun
 ```
 
 Each game is then in **Extensions → Visualization**. The games need this whole folder:
@@ -34,7 +36,7 @@ pkgIndex.tcl      the one index: the games, the shared code, VMDKit
 games/            a folder a game: its code, documents, tools and tests
 shared/           the code more than one game uses
   foldpark/       vectors, curves, cars and the chain reader (FoldPark, RaceTrack)
-  hotkeys.tcl     the 3D window's keys, taken and given back (RaceTrack, Virus Assembler)
+  hotkeys.tcl     the 3D window's keys, taken and given back (RaceTrack, Virus Assembler, Kinesin Run)
 vendor/vmdkit/    the one copy of VMDKit 1.9.0, never edited
 tests/            the runner, what every suite starts with, the shared structures
 ```
