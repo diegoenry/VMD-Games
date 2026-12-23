@@ -2,6 +2,16 @@
 
 What concerns all the games, newest first. Each game has its own changelog.
 
+## 2026-12-23
+
+- A key of the 3D window that was given another command during a game keeps it afterwards
+  (`shared/hotkeys.tcl`).
+- Reading a game controller is a part of `shared/arcade`, for Odyssey and Drug Invaders. Odyssey
+  no longer needs Apple's developer tools for it.
+- Odyssey's and Drug Invaders' windows are `.odyssey2` and `.druginvaders2`: they open beside
+  the games' first versions.
+- The tests delete no folder, and the runner empties old results instead of deleting them.
+
 ## 2026-12-22
 
 - Drug Invaders, a sixth game (`games/druginvaders`): in 2D, for a controller or the keyboard.

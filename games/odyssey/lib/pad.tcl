@@ -1,98 +1,58 @@
-# odyssey::pad — a game controller, on macOS, by a small helper written in Swift
-# (gamepad.swift) that is started only when asked for and needs Apple's developer tools. It
-# says one action a line; each does what the key does. When it dies or the controller goes,
-# the game pauses and says so.
+# odyssey::pad — a game controller, started only when asked for: the arcade part of that
+# name, and what each button and the stick do here: what a key does. When the helper dies or
+# the controller goes, the game pauses and says so.
 
 package require Tcl 8.6-
-package require vmdkit
+package require vmdgames::arcade 0.1
 
+::vmdgames::arcade::use pad ::odyssey::pad {TITLE Odyssey}
 namespace eval ::odyssey::pad {
-    namespace export start stop state pid_of
-    variable HERE [file dirname [file normalize [info script]]]
-    variable ACTIONS {left right up down act go pause lab focus faster slower}
-    variable Command {}        ;# the helper's (tests put a stand-in there)
-    variable Channel ""
-    variable State off         ;# off starting waiting connected failed
-    variable Why ""            ;# of failed
-    variable Changed ""        ;# a command called with the state when it changes
+    variable DOES {A act B pause MENU pause X lab Y go LB focus RB focus LT slower RT faster LEFT left RIGHT right UP up DOWN down}
+    # what goes on while it is held, and after how many ms again
+    variable AGAIN {left 145 right 145 up 145 down 145 slower 250 faster 250}
+    variable DEAD 0.45         ;# how far the stick is pushed before it steers
+    variable Down {}           ;# what is held: button, or side of the stick → action
+    variable Timer             ;# action → when it is done again
+    array set Timer {}
     variable Press ""          ;# a command called with an action
+    variable Event ::odyssey::pad::Heard
 }
 
-proc ::odyssey::pad::state {} { variable State; return $State }
-proc ::odyssey::pad::why {} { variable Why; return $Why }
-proc ::odyssey::pad::pid_of {} { variable Channel; if {$Channel eq ""} { return "" }; lindex [::pid $Channel] 0 }
-
-proc ::odyssey::pad::Now {state} {
-    variable State
-    variable Changed
-    if {$state eq $State} return
-    set State $state
-    if {$Changed ne ""} { uplevel #0 [list {*}$Changed $state] }
-}
-
-# The helper's command, or an error that says what is missing.
-proc ::odyssey::pad::Helper {} {
-    variable Command
-    variable HERE
-    if {[llength $Command]} { return $Command }
-    if {$::tcl_platform(os) ne "Darwin"} { error "a controller needs macOS" }
-    # (without the tools macOS's swift opens a window that offers to install them)
-    if {[catch { exec /usr/bin/xcode-select -p 2>/dev/null }] || ![file executable /usr/bin/swift]} { error "a controller needs Apple's developer tools (xcode-select --install)" }
-    list /usr/bin/swift [file join $HERE gamepad.swift]
-}
-
-proc ::odyssey::pad::start {} {
-    variable State
-    variable Channel
-    if {$State in {starting waiting connected}} return
-    if {[catch {
-        set Channel [open "|[Helper] 2>/dev/null" r+]
-        fconfigure $Channel -blocking 0 -buffering line
-        fileevent $Channel readable ::odyssey::pad::Read
-    } err]} { Fail $err; return }
-    Now starting
-}
-
-proc ::odyssey::pad::Read {} {
-    variable Channel
-    variable ACTIONS
-    variable Press
-    # (a few lines at a time: the game goes on meanwhile)
-    for {set i 0} {$i < 32 && $Channel ne ""} {incr i} {
-        if {[catch { gets $Channel line } n]} { Fail $line; return }
-        if {$n < 0} {
-            if {[eof $Channel]} { Fail "its helper ended" }
-            return
-        }
-        switch $line {
-            ready - disconnected { Now waiting }
-            connected { Now connected }
-            default { if {$line in $ACTIONS && $Press ne ""} { uplevel #0 [list {*}$Press $line] } }
-        }
+proc ::odyssey::pad::Heard {what args} {
+    variable DOES
+    variable DEAD
+    if {$what ne "stick"} {
+        if {[dict exists $DOES [lindex $args 0]]} { Held [lindex $args 0] [dict get $DOES [lindex $args 0]] [expr {$what eq "down"}] }
+        return
     }
+    lassign $args x y
+    Held stick-x- left [expr {$x < -$DEAD}]
+    Held stick-x+ right [expr {$x > $DEAD}]
+    Held stick-y- up [expr {$y < -$DEAD}]
+    Held stick-y+ down [expr {$y > $DEAD}]
 }
 
-proc ::odyssey::pad::Fail {why} {
-    variable Why
-    Close
-    set Why $why
-    vmdkit log warning "Odyssey: no controller ($why)"
-    Now failed
+proc ::odyssey::pad::Held {by does on} {
+    variable Down
+    if {!$on} { dict unset Down $by; return }
+    if {[dict exists $Down $by]} return
+    set new [expr {$does ni [dict values $Down]}]
+    dict set Down $by $does
+    if {$new} { Do $does }
 }
 
-proc ::odyssey::pad::Close {} {
-    variable Channel
-    if {$Channel eq ""} return
-    set ch $Channel
-    set Channel ""
-    # (its input ends, which ends the helper; but Apple's swift reads none while it is
-    # starting. The pid is surely the helper's: it is given back only by close)
-    foreach p [::pid $ch] { catch { exec /bin/sh -c "kill $p" 2>/dev/null } }
-    catch { fconfigure $ch -blocking 0 }
-    catch { fileevent $ch readable {} }
-    catch { close $ch }
+proc ::odyssey::pad::Do {does} {
+    variable AGAIN
+    variable Down
+    variable Timer
+    variable Press
+    if {[info exists Timer($does)]} { after cancel $Timer($does) }
+    if {$does ni [dict values $Down]} return
+    if {[dict exists $AGAIN $does]} { set Timer($does) [after [dict get $AGAIN $does] [list ::odyssey::pad::Do $does]] }
+    if {$Press ne ""} { uplevel #0 [list {*}$Press $does] }
 }
 
-proc ::odyssey::pad::stop {} { Close; Now off }
+# Nothing is held any more.
+proc ::odyssey::pad::let_go {} { variable Down; set Down {} }
 
 package provide odyssey::pad 0.1.0

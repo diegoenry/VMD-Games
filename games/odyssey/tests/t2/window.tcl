@@ -10,12 +10,26 @@ package require odyssey
 testkit begin window
 set ::odyssey::drive::Timer 0
 set ::odyssey::sound::Command ""
-set w .odyssey
+set w .odyssey2
 proc S {k} { set ::odyssey::gui::S($k) }
 proc settle {{ms 100}} { ::plugintest::settle $ms }
+# The keyboard given to another window of ours, one that is shown (a withdrawn one cannot have it).
+proc elsewhere {} {
+    if {![winfo exists .elsewhere]} { toplevel .elsewhere; settle }
+    focus -force .elsewhere
+    settle
+}
+# 1 when the panel has the keyboard. Another program in front has it for all of us (focus is
+# then ""): nothing to see. A window of ours that has it instead is named, and fails.
+proc keyboard {} {
+    set f [focus]
+    if {$f eq ""} { puts "NOTE another program is in front: who has the keyboard is not seen" }
+    if {$f eq "" || [string match $::w* $f]} { return 1 }
+    return $f
+}
 set ::bgerrors {}
 interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
-if {$::invmd} { testkit check "in VMD's menu" {"odyssey_tk" in [menu list] || "odyssey" in [menu list]} } else {
+if {$::invmd} { testkit check "in VMD's menu" {"odyssey2" in [menu list]} } else {
     testkit check "in VMD's menu" {[string match "*Visualization/Odyssey*" [::vmdkit::stubs::calls vmd_install_extension]]}
 }
 
@@ -73,11 +87,11 @@ key d; up d; key d; up d
 event generate $w <KeyPress-d>
 settle 30
 testkit same "another key is not the game's" [list [key x] [llength $::pressed]] {0 2}
-focus -force .
+elsewhere
 set ::pressed {}
 ::odyssey::from_display Right
 settle
-testkit same "a key of the 3D window acts, and gives the panel the keyboard" [list $::pressed [string match $w* [focus]]] {right 1}
+testkit same "a key of the 3D window acts, and gives the panel the keyboard" [list $::pressed [keyboard]] {right 1}
 rename ::odyssey::drive::press {}
 rename ::odyssey::drive::press_ ::odyssey::drive::press
 proc ::odyssey::gui::Open {} { expr {[dict get [odyssey status] state] ne "closed"} }
@@ -93,7 +107,7 @@ testkit same "and that it can" [list [[S sound] cget -text] [[S sound] instate d
 [S calm] invoke
 [S sound] invoke
 testkit same "the boxes act" [list [odyssey calm] [odyssey sound]] {on off}
-set ::odyssey::pad::Command [list /bin/sh -c "echo ready; echo connected; while read l; do :; done"]
+set ::odyssey::pad::Command [list /bin/sh -c "echo ready; echo connected Stand-in; while read l; do :; done"]
 [S pad] invoke
 for {set i 0} {$i < 40 && [odyssey gamepad] ne "connected"} {incr i} { settle 50 }
 testkit same "a controller, when asked for" [list [odyssey gamepad] [S v,pad]] {connected 1}
@@ -131,7 +145,7 @@ settle
 testkit same "choosing a difficulty starts nothing" [st state] closed
 [S play] invoke
 settle
-testkit same "Play: its title, and the keyboard is the panel's" [list [st state] [st difficulty] [string match $w* [focus]]] {title 3 1}
+testkit same "Play: its title, and the keyboard is the panel's" [list [st state] [st difficulty] [keyboard]] {title 3 1}
 key 1; up 1
 testkit same "1: Cadet, in the panel too" [list [st difficulty] [[S level] current]] {1 0}
 [S level] current 1
@@ -154,12 +168,12 @@ testkit same "N and C, and their boxes" [list [odyssey sound] [odyssey calm] [S 
 testkit same "Pause" [list [st state] [[S play] cget -text]] [list paused "Go on"]
 [S play] invoke
 testkit same "Go on" [st state] flight
-focus -force .
+elsewhere
 set esc ""
 foreach k [user list keys] { if {[lindex $k 0] eq "Escape"} { set esc [lindex $k 1] } }
 uplevel #0 $esc
 settle
-testkit same "Escape in the 3D window: paused, the panel has the keyboard" [list [st state] [string match $w* [focus]]] {paused 1}
+testkit same "Escape in the 3D window: paused, the panel has the keyboard" [list [st state] [keyboard]] {paused 1}
 [S stop] invoke
 settle
 testkit same "Stop: VMD as it was" [list [st state] [vmdkit sandbox diff $before [vmdkit sandbox state]] [string equal $was [user list keys]] [[S play] cget -text]] {closed {} 1 Play}

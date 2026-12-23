@@ -46,9 +46,9 @@ The screen says what comes next and what to do about it, and an arrow points the
 **Calm** (C) keeps the view still, turns off every flash, and makes the way into the cell a
 fade.
 
-A **game controller** works on macOS with Apple's developer tools (`xcode-select
---install`): tick it in the panel; the first start can take a
-minute. It is tested only with a stand-in, not with a controller.
+A **game controller** (an Xbox controller, or another that macOS knows) needs macOS and
+nothing to install: tick it in the panel. It is tested only with a stand-in, not with a real
+controller.
 
 | | |
 |---|---|

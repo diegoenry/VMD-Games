@@ -7,4 +7,4 @@ if {[catch { package require odyssey }]} {
 }
 odyssey gui
 odyssey play
-focus -force .odyssey
+focus -force .odyssey2

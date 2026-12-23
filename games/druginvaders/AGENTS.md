@@ -13,7 +13,7 @@ lib/rules.tcl        one step of a run; says what happened     (pure Tcl)
 lib/story.tcl        what is told of each, the levels          (pure Tcl)
 lib/records.tcl      the best runs and the choices
 lib/drive.tcl        the clock, the screens, the keys; no Tk
-lib/pad.tcl, pad.js  a game controller
+lib/pad.tcl          a game controller (shared/arcade/pad.tcl, pad.js)
 lib/sound.tcl        what is heard
 lib/art.tcl          the pictures, cut from a sheet
 lib/view.tcl         the field: what is said again each picture stays

@@ -3,9 +3,9 @@
 - **Date:** 2026-12-22
 - **Status:** accepted; not yet tried with a real controller
 
-Tk knows no game controllers. `lib/pad.js` reads one through Apple's GameController, run by
-`osascript`, which every Mac has: Odyssey's helper in Swift needs Apple's developer tools
-and up to a minute to start. It says a line for each change (`stick 0.5 -1`, `down X`), so that
+Tk knows no game controllers. `shared/arcade/pad.js` (Odyssey's too) reads one through Apple's GameController, run by
+`osascript`, which every Mac has: a helper in Swift, as Odyssey had, needs Apple's developer
+tools and up to a minute to start. It says a line for each change (`stick 0.5 -1`, `down X`), so that
 another helper, for another system, can take its place.
 
 It must ask for events in the background (`setShouldMonitorBackgroundEvents(true)`, called as

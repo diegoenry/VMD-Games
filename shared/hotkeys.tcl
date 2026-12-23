@@ -17,23 +17,35 @@ namespace eval ::vmdgames::hotkeys {}
 # Is there a window to hand the keys to?
 proc ::vmdgames::hotkeys::able {} { expr {[info commands ::winfo] ne ""} }
 
-# Each of the keys runs command with the key's keysym. Returns what they did, key →
-# command, for put_back; a key VMD has no command for is left alone.
+# Each of the keys runs command with the key's keysym. Returns key → {what it did, what it
+# does now}, for put_back; a key VMD has no command for is left alone.
 proc ::vmdgames::hotkeys::take {keys command} {
-    set was [dict create]
-    foreach k [user list keys] { dict set was [lindex $k 0] [lindex $k 1] }
+    set was [Now]
     set kept [dict create]
     foreach key $keys {
         if {![dict exists $was $key]} continue
-        dict set kept $key [dict get $was $key]
+        dict set kept $key [list [dict get $was $key] "$command $key"]
         user add key $key "$command $key"
     }
     return $kept
 }
 
+# A key that was given another command meanwhile, by the user or a plugin, keeps it.
 proc ::vmdgames::hotkeys::put_back {kept} {
-    dict for {key command} $kept { user add key $key $command }
+    if {![dict size $kept]} { return "" }
+    set now [Now]
+    dict for {key pair} $kept {
+        lassign $pair was ours
+        if {[dict exists $now $key] && [dict get $now $key] eq $ours} { user add key $key $was }
+    }
     return ""
+}
+
+# key → command, as VMD has them.
+proc ::vmdgames::hotkeys::Now {} {
+    set now [dict create]
+    foreach k [user list keys] { dict set now [lindex $k 0] [lindex $k 1] }
+    return $now
 }
 
 package provide vmdgames::hotkeys 0.1.0

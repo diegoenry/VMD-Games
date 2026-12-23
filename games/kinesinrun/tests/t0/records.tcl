@@ -56,7 +56,7 @@ testkit same "cleared" [::r::best 0] ""
 testkit same "clearing leaves the choices" [::r::choice calm 0] 0
 
 # a folder that cannot be written: the game goes on, the best is known while it runs
-file delete -force $::env(VMDKIT_HOME)
+set ::env(VMDKIT_HOME) [file join $::plugintest::out "home-no-folder-[pid]-[clock clicks]"]
 set ch [open $::env(VMDKIT_HOME) w]; close $ch
 ::r::forget_cache
 testkit same "nowhere to write: no error" [list [catch { ::r::add 1 {score 7 count 24 medal bronze life 1} } n] [dict get [::r::best 1] score]] {0 7}

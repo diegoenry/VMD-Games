@@ -13,5 +13,6 @@ to this repository, and held to it by recorded flights.
   records, one fact a rescue.
 - Every event is seen and heard at once; sound is optional, and so is all movement of the
   view (calm).
+- A game controller needs nothing but macOS.
 - A new screen, readable from 900 x 600 up. The lab shows the turn between hemoglobin's two
   forms.

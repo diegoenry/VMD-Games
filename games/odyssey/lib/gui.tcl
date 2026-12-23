@@ -18,7 +18,8 @@ package require vmdgames::arcade 0.1
 package require odyssey::drive 0.1
 
 namespace eval ::odyssey::gui {
-    variable w .odyssey
+    # (not .odyssey: that is the first game's, 3d/odyssey)
+    variable w .odyssey2
     # widgets: level play stop lab sound calm pad best keys; values under v,<name>
     variable S
     array set S {}
@@ -65,7 +66,7 @@ proc ::odyssey::gui::Make {} {
     }
     set S(pad) [ttk::checkbutton $f.pad -text "Game controller" -variable ::odyssey::gui::S(v,pad) -command ::odyssey::gui::Pad]
     vmdkit tip add $S(calm) "The view neither shakes nor zooms, and nothing flashes"
-    vmdkit tip add $S(pad) "Needs macOS and Apple's developer tools"
+    vmdkit tip add $S(pad) "An Xbox controller, or another that macOS knows"
     set S(keys) [ttk::label $f.keys -justify left -text "Arrows  steer     D or Space  act: recover, decoy, pass\nF  faster     B  slower     G  Focus     P  pause\nI  the lab     1 2 3  difficulty, at the title\nN  sound     C  calm     Enter  goes on\nEsc  pauses, back to this panel"]
     grid $f.llevel $f.level $f.play $f.lab $f.stop -sticky w -padx 4 -pady 4
     grid $f.best -row 1 -column 1 -columnspan 4 -sticky w -padx 4 -pady {0 4}
@@ -174,7 +175,7 @@ proc ::odyssey::gui::Follow {} {
         result "D or Enter goes on."
     } $state]
     switch $pad {
-        starting { append text " The controller's helper starts: this can take a minute." }
+        starting { append text " Looking for a controller." }
         waiting { append text " No controller found yet." }
         connected { append text " Controller connected." }
         failed { set text "No controller: [::odyssey::pad::why]." }

@@ -99,5 +99,5 @@ package provide druginvaders 0.1.0
 # VMD's Extensions menu: Visualization/Drug Invaders, when VMD has a window (after the
 # package is provided: VMD requires it again).
 if {[info commands ::vmd_install_extension] ne "" && [info commands ::tk] ne ""} {
-    catch {::vmd_install_extension druginvaders ::druginvaders::cmd_gui "Visualization/Drug Invaders"}
+    catch {::vmd_install_extension druginvaders ::druginvaders::cmd_gui "Visualization/Drug Invaders" druginvaders2}
 }
