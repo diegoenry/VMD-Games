@@ -61,13 +61,13 @@ tier() {  # a tier asked for in $TIERS
     return 1
 }
 
-fresh() {  # the verdict and logs an earlier run left for this run
-    /bin/rm -f -- "${OUT:?}/${1:?}.verdict" "${OUT:?}/${1:?}.log" "${OUT:?}/${1:?}.vmdout"
+fresh() {  # the verdict and logs an earlier run left for this run, emptied (nothing is deleted)
+    for kind in verdict log vmdout; do : > "$OUT/$1.$kind"; done
 }
 
 verdict() {  # name
     ran=$((ran+1))
-    if [ ! -f "$OUT/$1.verdict" ]; then
+    if [ ! -s "$OUT/$1.verdict" ]; then
         echo "FAIL $1: no verdict (see tests/out/$1.log)"
         failed=$((failed+1))
         return
@@ -86,7 +86,7 @@ in_tclsh() {  # suite file tag shell
         VMDKIT_VERDICT="$OUT/$1.$3.verdict" "$4" "$2" > "$OUT/$1.$3.log" 2>&1
         status=$?
         # (an error after the verdict, which would leave a good verdict behind, fails it)
-        if [ "$status" -ne 0 ] && [ -f "$OUT/$1.$3.verdict" ]; then
+        if [ "$status" -ne 0 ] && [ -s "$OUT/$1.$3.verdict" ]; then
             echo "RESULT suite=$1 pass=0 fail=1 skip=0 (tclsh exited $status after the verdict)" > "$OUT/$1.$3.verdict"
         fi
         verdict "$1.$3"

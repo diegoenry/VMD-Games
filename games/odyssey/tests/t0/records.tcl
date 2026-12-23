@@ -20,5 +20,4 @@ set f [::r::path]
 set ch [open $f w]; puts $ch {{"best":{"1":{"score":7,"medal":"gold","route":"through the wall","retries":0}},"choices":{}}}; close $ch
 ::r::forget_cache
 testkit same "a route that is none: the file is set aside, not deleted" [list [::r::best 1] [llength [glob -nocomplain $f.bad-*]] [llength $log]] {{} 1 1}
-file delete -force $::env(VMDKIT_HOME)
 testkit done -min 7

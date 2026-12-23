@@ -3,9 +3,10 @@
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 testkit begin arcade
+set ::env(VMDKIT_HOME) [file join $::plugintest::out "home-arcade-[pid]-[clock clicks]"]
 package require vmdgames::arcade
 
-testkit same "the parts" [::vmdgames::arcade::parts] {bits clock keyboard records screen sound stage track view}
+testkit same "the parts" [::vmdgames::arcade::parts] {bits clock keyboard pad records screen sound stage track view}
 testkit err "a part that is none" { ::vmdgames::arcade::use nothing ::one::x {} } "*no part \"nothing\"*"
 testkit err "a setting left out is named" { ::vmdgames::arcade::use records ::one::records {TITLE One} } "*records needs FOLDER*"
 testkit err "a setting it does not have is named" { ::vmdgames::arcade::use view ::one::camera {SIZE 3} } "*view has no setting SIZE*"
@@ -16,7 +17,6 @@ foreach g {one two} {
     # (only ever a folder of the tests')
     set folder [file dirname [::${g}::records::path]]
     if {![string match [file join $::plugintest::out *] $folder]} { error "not in tests/out: $folder" }
-    file delete -force $folder
 }
 testkit check "each game has its own file" {[::one::records::path] ne [::two::records::path]}
 testkit same "a record kept" [::one::records::add 0 {score 10 medal bronze way left}] 1

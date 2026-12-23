@@ -14,7 +14,8 @@ package require druginvaders::hud 0.1
 
 namespace eval ::druginvaders::gui {
     namespace export show
-    variable w .druginvaders
+    # (not .druginvaders: that is the first game's, tk/druginvaders)
+    variable w .druginvaders2
     variable KEYS {
         Left left Right right Up up Down down a left A left d right D right w up W up s down S down
         j X J X i Y I Y k A K A l B L B z X Z X x Y X Y c A C A v B V B

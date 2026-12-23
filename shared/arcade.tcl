@@ -1,5 +1,6 @@
 # vmdgames::arcade — what the arcade games have in common: VMD's display taken and given
-# back, records, sound, sparks, the screen's drawing, the clock, the keyboard, the replay.
+# back, records, sound, sparks, the screen's drawing, the clock, the keyboard, a game
+# controller, the replay.
 #
 # Each part is one body of code (shared/arcade/<part>.tcl) that is placed in a namespace of
 # the game's: the code is there once, and the state is the game's own.
@@ -20,6 +21,7 @@ namespace eval ::vmdgames::arcade {
         bits     {TITLE}
         clock    {TITLE}
         keyboard {KEYS HELD ONCE}
+        pad      {TITLE}
         records  {TITLE FOLDER FIELDS}
         screen   {TITLE}
         sound    {TITLE HERE}

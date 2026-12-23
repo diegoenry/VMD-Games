@@ -13,13 +13,13 @@ set ::druginvaders::pad::Command {}
 set ::druginvaders::drive::Auto 0
 set ::bgerrors {}
 interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
-if {$::invmd} { testkit check "in VMD's menu" {"druginvaders_tk" in [menu list] || "druginvaders" in [menu list]} } else {
+if {$::invmd} { testkit check "in VMD's menu" {"druginvaders2" in [menu list]} } else {
     testkit check "in VMD's menu" {[string match "*Visualization/Drug Invaders*" [::vmdkit::stubs::calls vmd_install_extension]]}
 }
 set before [llength [image names]]
 set w [druginvaders gui]
 set c $w.c
-testkit same "shown, at its title" [list $w [::druginvaders::drive::state]] {.druginvaders title}
+testkit same "shown, at its title" [list $w [::druginvaders::drive::state]] {.druginvaders2 title}
 # (what someone types while the tests run would be played: the keys are called by hand)
 foreach e {KeyPress KeyRelease FocusOut} { bind $w <$e> {} }
 proc settle {{ms 60}} { ::plugintest::settle $ms }
@@ -124,7 +124,7 @@ if {$late > 25} { testkit skip "50 pictures a second or more" "$mid ms, 95 % wit
 testkit same "no error on the way" $bgerrors {}
 proc shut {} { list [wm state $::w] [::druginvaders::drive::state] [expr {[llength [image names]] - $::before}] [::druginvaders::drive::gamepad] }
 druginvaders stop
-testkit same "stopped and opened at once" [list [druginvaders play 3] $::druginvaders::drive::Level [::druginvaders::drive::state]] {.druginvaders 2 title}
+testkit same "stopped and opened at once" [list [druginvaders play 3] $::druginvaders::drive::Level [::druginvaders::drive::state]] {.druginvaders2 2 title}
 settle 200
 testkit same "it stays open" [list [wm state $w] [::druginvaders::drive::state]] {normal title}
 druginvaders stop

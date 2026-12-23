@@ -123,5 +123,5 @@ package provide odyssey 0.1.0
 # VMD's Extensions menu: Visualization/Odyssey, when VMD has a window (after the
 # package is provided: VMD requires it again).
 if {[info commands ::vmd_install_extension] ne "" && [info commands ::tk] ne ""} {
-    catch {::vmd_install_extension odyssey ::odyssey::cmd_gui "Visualization/Odyssey"}
+    catch {::vmd_install_extension odyssey ::odyssey::cmd_gui "Visualization/Odyssey" odyssey2}
 }

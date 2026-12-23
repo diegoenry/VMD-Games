@@ -318,6 +318,7 @@ proc ::odyssey::drive::gamepad {{on ""}} {
 proc ::odyssey::drive::Pad {state} {
     variable S
     variable Pads
+    if {$state ne "connected"} ::odyssey::pad::let_go
     if {$S(state) in {flight scene} && $Pads eq "connected"} {
         if {$S(state) eq "scene"} { To flight }
         press pause

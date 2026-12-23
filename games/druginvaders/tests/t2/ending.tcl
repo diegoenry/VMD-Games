@@ -27,11 +27,11 @@ puts $f {
     set ::druginvaders::sound::Command {}
     set ::druginvaders::pad::Command {}
     source [file join $root play.tcl]
-    foreach e {KeyPress KeyRelease FocusOut} { bind .druginvaders <$e> {} }
+    foreach e {KeyPress KeyRelease FocusOut} { bind .druginvaders2 <$e> {} }
     if {$go} { foreach ms {500 1000} { after $ms { ::druginvaders::drive::press go; ::druginvaders::drive::release go } } }
     after 1700 {
         say [::druginvaders::drive::state]
-        if {$how eq "quit"} { exit } else { eval [wm protocol .druginvaders WM_DELETE_WINDOW] }
+        if {$how eq "quit"} { exit } else { eval [wm protocol .druginvaders2 WM_DELETE_WINDOW] }
     }
 }
 close $f

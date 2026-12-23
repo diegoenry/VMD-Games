@@ -61,8 +61,7 @@ The flights are the same. Kept for the next time.
 ## `odyssey gamepad ?on|off?`
 
 Starts or ends the helper that listens to a game controller, and returns its state: `off`,
-`starting`, `waiting` (no controller yet), `connected` or `failed`. It needs macOS and Apple's
-developer tools. It ends with the game; when it ends by itself in a flight the game pauses.
+`starting`, `waiting` (no controller yet), `connected` or `failed`. It needs macOS. It ends with the game; when it ends by itself in a flight the game pauses.
 
 ## `odyssey records ?clear?`
 

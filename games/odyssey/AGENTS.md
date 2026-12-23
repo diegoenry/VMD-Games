@@ -24,7 +24,7 @@ lib/lab.tcl          the molecules to look at
 lib/effects.tcl      sparks, streaks, flashes
 lib/hud.tcl          what the screen says
 lib/sound.tcl        what is heard
-lib/pad.tcl          a game controller, by gamepad.swift
+lib/pad.tcl          what the buttons of a game controller do
 lib/gui.tcl          the panel
 structures/, sounds/ the molecules and the sounds; tools/ and sounds/ have what makes them
 tests/               sh tests/run.sh odyssey, in the repository

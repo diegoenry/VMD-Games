@@ -13,6 +13,20 @@ set ::kinesinrun::sound::Command ""
 set w .kinesinrun
 proc S {k} { set ::kinesinrun::gui::S($k) }
 proc settle {{ms 100}} { ::plugintest::settle $ms }
+# The keyboard given to another window of ours, one that is shown (a withdrawn one cannot have it).
+proc elsewhere {} {
+    if {![winfo exists .elsewhere]} { toplevel .elsewhere; settle }
+    focus -force .elsewhere
+    settle
+}
+# 1 when the panel has the keyboard. Another program in front has it for all of us (focus is
+# then ""): nothing to see. A window of ours that has it instead is named, and fails.
+proc keyboard {} {
+    set f [focus]
+    if {$f eq ""} { puts "NOTE another program is in front: who has the keyboard is not seen" }
+    if {$f eq "" || [string match $::w* $f]} { return 1 }
+    return $f
+}
 set ::bgerrors {}
 interp bgerror {} [list apply {{msg opts} { lappend ::bgerrors $msg }}]
 if {$::invmd} { testkit check "in VMD's menu" {"kinesinrun_tk" in [menu list] || "kinesinrun" in [menu list]} } else {
@@ -74,11 +88,11 @@ key j; up j; key j; up j
 event generate $w <KeyPress-j>
 settle 30
 testkit same "another key is not the game's" [list [key x] [llength $::pressed]] {0 2}
-focus -force .
+elsewhere
 set ::pressed {}
 ::kinesinrun::from_display Right
 settle
-testkit same "a key of the 3D window acts, and gives the panel the keyboard" [list $::pressed [string match $w* [focus]]] {right 1}
+testkit same "a key of the 3D window acts, and gives the panel the keyboard" [list $::pressed [keyboard]] {right 1}
 rename ::kinesinrun::drive::press {}
 rename ::kinesinrun::drive::press_ ::kinesinrun::drive::press
 proc ::kinesinrun::gui::Open {} { expr {[dict get [kinesinrun status] state] ne "closed"} }
@@ -120,7 +134,7 @@ settle
 testkit same "choosing a circuit starts nothing" [st state] closed
 [S play] invoke
 settle
-testkit same "Play: its title, and the keyboard is the panel's" [list [st state] [st circuit] [string match $w* [focus]]] {title 2 1}
+testkit same "Play: its title, and the keyboard is the panel's" [list [st state] [st circuit] [keyboard]] {title 2 1}
 key Right; up Right
 testkit same "Right: the next, in the panel too" [list [st circuit] [[S circuit] current]] {3 2}
 [S circuit] current 0
@@ -137,12 +151,12 @@ testkit same "N and C, and their boxes" [list [kinesinrun sound] [kinesinrun cal
 testkit same "Pause" [list [st state] [[S play] cget -text]] [list paused "Go on"]
 [S play] invoke
 testkit same "Go on" [st state] running
-focus -force .
+elsewhere
 set esc ""
 foreach k [user list keys] { if {[lindex $k 0] eq "Escape"} { set esc [lindex $k 1] } }
 uplevel #0 $esc
 settle
-testkit same "Escape in the 3D window: paused, the panel has the keyboard" [list [st state] [string match $w* [focus]]] {paused 1}
+testkit same "Escape in the 3D window: paused, the panel has the keyboard" [list [st state] [keyboard]] {paused 1}
 [S stop] invoke
 settle
 testkit same "Stop: VMD as it was" [list [st state] [vmdkit sandbox diff $before [vmdkit sandbox state]] [string equal $was [user list keys]] [[S play] cget -text]] {closed {} 1 Play}
