@@ -242,4 +242,21 @@ testkit same clear_keeps_the_model [expr {$m in [molinfo list]}] 1
 testkit same clear_owned [vmdkit vmd owned_all -host FoldPark] ""
 mol delete $m
 mol delete $other
-testkit done -min 53
+# compartments with odd names: every bead drawn
+set odd [foldpark open [put odd.ndb [join [lmap {k t} {1 $ 2 $ 3 \\x 4 \\x 5 {"a"} 6 {"a"} 7 A$1 8 A$1} {
+    format "CHROM %d %s X %d %d 0 0" $k $t $k $k }] \n]]]
+set shown 0
+for {set i 0} {$i < [molinfo $odd get numreps]} {incr i} { incr shown [llength [atoms $odd [molinfo $odd get "{selection $i}"] index]] }
+testkit same odd_names_all_shown $shown 8
+mol delete $odd
+
+# VMD failing after the molecule is made: no molecule left behind
+set n [molinfo list]
+rename ::foldpark::colors::vmd ::fptest_vmd
+proc ::foldpark::colors::vmd {args} { error "made to fail" }
+testkit err open_fails_late {foldpark open [file join $data synthetic_walk.ndb]} "made to fail" *
+rename ::foldpark::colors::vmd {}
+rename ::fptest_vmd ::foldpark::colors::vmd
+testkit same open_fails_late_nothing_left [molinfo list] $n
+
+testkit done -min 56

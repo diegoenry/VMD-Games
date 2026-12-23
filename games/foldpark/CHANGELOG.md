@@ -4,6 +4,12 @@ Newest first.
 
 ## Unreleased
 
+- **Fixed** (chromosomes): beads whose compartment name has a `$`, a
+  backslash or quotes are drawn; a bead number VMD cannot keep (beyond
+  2,147,483,647) is refused with its line; a molecule half made when VMD
+  fails while opening a file is deleted; a model whose compartment changes
+  nearly every bead has about 4,600 points a rail, not 12,000. Large
+  models' beads have six sides (about 28 frames a second at 5,000 beads).
 - **Chromosome rides**: `foldpark open file.ndb`, or the window's **Open
   chromosome…**, opens a model in the Nucleome Data Bank's text format as
   a molecule of beads; `foldpark pieces` and `build` take it, and any

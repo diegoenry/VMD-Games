@@ -143,8 +143,10 @@ in the chase picture above, or hide the structure while you ride.
   size, where the website scales the model. On a long one the rails are
   drawn through fewer points, close together in the bends, within about
   0.3 Å of the track (as a protein's rails are scaled) at the smoothing
-  it starts with; 5,000 beads ride at about 27 frames a second, 2,700 at
-  about 55 (an Apple computer, VMD 2.1a1).
+  it starts with; 5,000 beads ride at about 28 frames a second, 2,700 at
+  about 55 (an Apple computer, VMD 2.1a1). A model whose compartment
+  changes nearly every bead rides slower (about 21 at 5,000 beads), and
+  its colours change at the nearest point of the rails.
 - **Not in the plugin:** VR, audio, the stations and signs.
 - **The same track:** the control points, the curve, the banking, the
   samples and the ride's physics are ports of the website's code, checked

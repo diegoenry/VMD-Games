@@ -321,4 +321,19 @@ foreach {name track most} [list big $bigTrack 3600 walk [track_of walk_s90_c] 90
     }
     testkit same stands_${name}_at_changes [lmap i $changes { if {$i in $idx} continue; set i }] {}
 }
-testkit done -min 560
+# a bead number VMD cannot keep (its resid is 32 bits) is refused, with its line
+testkit err bead_number_too_big {${C}::parse "CHROM 1 A1 X 1 0 0 0\nCHROM 2 A1 X 3000000001 1 0 0\n" big.ndb} \
+    "big.ndb: line 2: *bead number*" {FOLDPARK VALUE*}
+
+# a compartment a bead: the rails' stand-ins stay few (no stand-in forced at each change)
+set beads [big_walk 5000]
+set k 0
+foreach b $beads { dict set b type [lindex {A1 B1} [expr {[incr k] % 2}]]; lappend striped $b }
+set stripedTrack [${T}::build [${C}::structure [list chr1 $striped]] chr1 -smoothing 0.9]
+set stands [::foldpark::scene::Stands $stripedTrack [::foldpark::scene::RailSamples $stripedTrack]]
+lassign [tube_drift $stripedTrack $stands] p99 worst
+testkit note "striped: [llength $stands] stand-ins a rail, the tube [format %.3f $p99] Å off (99 %), [format %.3f $worst] at most"
+testkit check stands_striped_few {[llength $stands] <= 2 * $::foldpark::scene::RAIL_LIMIT}
+testkit check stands_striped_on_the_rail {$p99 < 0.25 && $worst < 0.4}
+
+testkit done -min 564

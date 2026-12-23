@@ -102,6 +102,10 @@ proc ::foldpark::chromosome::parse {text {file chromosome.ndb}} {
                 }
                 # (scan: 010 is ten, not Tcl 8's octal)
                 scan $seq %lld seq
+                if {$seq > 2147483647 || $seq < -2147483648} {
+                    return -code error -errorcode {FOLDPARK VALUE} \
+                        "$file: line $at: bead number $seq: VMD keeps numbers from -2,147,483,648 to 2,147,483,647"
+                }
                 dict lappend polymers $id [Bead $seq $type $x $y $z $start $end]
                 set last $id
             }
@@ -269,38 +273,64 @@ proc ::foldpark::chromosome::open_file {path} {
     }
     set views [vmdkit vmd views [molinfo list]]
     set m [mol new atoms [llength $rows]]
-    animate dup $m
-    mol rename $m $file
-    set all [atomselect $m all]
-    $all set {name type resname resid chain segname beta occupancy} $rows
-    $all set {x y z} $places
-    $all set radius [expr {0.3 * [Median [Spacings [lmap p $places { dict create x [lindex $p 0] y [lindex $p 1] z [lindex $p 2] }]]]}]
-    $all setbonds $bonds
-    $all delete
-    mol reanalyze $m
-    while {[molinfo $m get numreps] > 0} { mol delrep 0 $m }
-    # small beads (an eighth of their spacing: the ride passes among them), in
-    # the rails' colours, a representation a colour
-    set colours [dict create]
-    foreach type [lsort -unique [lmap row $rows { lindex $row 0 }]] {
-        dict lappend colours [::foldpark::colors::vmd $type compartment] $type
-    }
-    dict for {colour types} $colours {
-        mol addrep $m
-        set i [expr {[molinfo $m get numreps] - 1}]
-        mol modstyle $i $m VDW 0.4 8
-        mol modcolor $i $m ColorID [colorinfo index $colour]
-        mol modselect $i $m "type [join [lmap t $types { format {"%s"} $t }]]"
-    }
-    mol top $m
-    # (resetview turns every molecule: the others' views put back)
-    display resetview
-    foreach {o view} $views {
-        molinfo $o set {center_matrix rotate_matrix scale_matrix global_matrix} $view
+    # (an error in VMD leaves no molecule half made)
+    try {
+        animate dup $m
+        mol rename $m $file
+        set all [atomselect $m all]
+        $all set {name type resname resid chain segname beta occupancy} $rows
+        $all set {x y z} $places
+        $all set radius [expr {0.3 * [Median [Spacings [lmap p $places { dict create x [lindex $p 0] y [lindex $p 1] z [lindex $p 2] }]]]}]
+        $all setbonds $bonds
+        $all delete
+        mol reanalyze $m
+        while {[molinfo $m get numreps] > 0} { mol delrep 0 $m }
+        # small beads (an eighth of their spacing: the ride passes among them), in
+        # the rails' colours, a representation a colour
+        # (chosen by atom number: VMD's selections read $ \\ and quotes in a name)
+        set colours [dict create]
+        set i 0
+        foreach row $rows {
+            dict lappend colours [::foldpark::colors::vmd [lindex $row 0] compartment] $i
+            incr i
+        }
+        # (6 sides to a bead on a large model: 3 ms of a frame at 5,000 beads)
+    set sides 8
+    if {[llength $rows] > 2000} { set sides 6 }
+    dict for {colour indices} $colours {
+            mol addrep $m
+            set i [expr {[molinfo $m get numreps] - 1}]
+            mol modstyle $i $m VDW 0.4 $sides
+            mol modcolor $i $m ColorID [colorinfo index $colour]
+            mol modselect $i $m "index [Ranges $indices]"
+        }
+        mol top $m
+        # (resetview turns every molecule: the others' views put back)
+        display resetview
+        foreach {o view} $views {
+            molinfo $o set {center_matrix rotate_matrix scale_matrix global_matrix} $view
+        }
+    } on error {msg opts} {
+        catch {mol delete $m}
+        return -options $opts $msg
     }
     dict set Opened $m $known
     foreach o [dict keys $Opened] { if {$o ni [molinfo list]} { dict unset Opened $o } }
     return $m
+}
+
+# Increasing whole numbers as VMD's selections write them: 0 to 3 7 9 to 12.
+proc ::foldpark::chromosome::Ranges {numbers} {
+    set out {}
+    set from [lindex $numbers 0]
+    set to $from
+    foreach n [list {*}[lrange $numbers 1 end] ""] {
+        if {$n ne "" && $n == $to + 1} { set to $n; continue }
+        if {$from == $to} { lappend out $from } else { lappend out "$from to $to" }
+        set from $n
+        set to $n
+    }
+    join $out " "
 }
 
 # Whether molecule m is a chromosome model: every atom a bead.

@@ -366,6 +366,11 @@ proc ::foldpark::scene::BeadRailSamples {track} {
         incr i
     }
     lappend cuts $end
+    # shortcut: a colour a few beads (more changes than RAIL_LIMIT / 4) has no
+    # stand-in at each change, which would make thousands: the colours then
+    # change at the stand-in nearest, a short stretch may not show; place
+    # them by colour runs when such models need it
+    if {[llength $cuts] > $RAIL_LIMIT / 4} { set cuts [list 0 $end] }
     set least [expr {max(1.0, $RAIL_SPACING / $h)}]
     set most [expr {max($least, $RAIL_FARTHEST / $h)}]
     foreach tolerance $RAIL_TOLERANCES {
