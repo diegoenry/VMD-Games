@@ -16,7 +16,8 @@ The same, at a level: 1 Cadet, 2 Pilot, 3 Ace; without one, the one played last.
 
 A key or button goes down, by what it does: `left`, `right`, `up`, `down`, `X`, `Y`, `A`, `B`,
 `dodge`, `blast`, `go`, `start`, `back`, `pause`, `sound`, `calm`. A direction or one of the
-four buttons is held until it is released.
+four buttons is held until it is released. `go` is Enter's and `start` the controller's Menu:
+both go on, and `start` pauses a wave too, as `pause` does; `pause` also goes on from a pause.
 
 ## `druginvaders release name`
 

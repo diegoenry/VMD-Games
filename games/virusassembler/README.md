@@ -85,14 +85,16 @@ Play.
 | P, R, Esc | pause, start again, stop |
 
 The keys work in the game's window and, while you play, in VMD's 3D window. There F
-docks, not Space. The mouse turns the shell freely; the next key brings the view back.
+docks, not Space. The mouse turns the shell freely; the next key that moves, docks,
+undoes, hints or starts again brings the view back.
 
 From the console or a script: `virusassembler play 3 -mode clock`.
 `docs/commands.md` describes every command.
 
 While you play, your molecules are hidden and the game has VMD's display and keys.
 All of it is put back when the game ends, however it ends. A RaceTrack race or a
-FoldPark ride and this game end each other.
+FoldPark ride and this game end each other. Kinesin Run and Odyssey take the 3D window's
+keys too: open with this game, each gives them back as it closes, in any order.
 
 ## Where it runs
 

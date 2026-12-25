@@ -4,6 +4,9 @@ Newest first.
 
 ## Unreleased
 
+- **Fixed**: at the last stop of a tour the two buttons that end it no longer have the same
+  name: **Finish and ride on ▶** rides on, **Finish tour** leaves the cart where it is.
+  The README describes every button of the window, and what Space and Esc do.
 - **Fixed** (chromosomes): beads whose compartment name has a `$`, a
   backslash or quotes are drawn; a bead number VMD cannot keep (beyond
   2,147,483,647) is refused with its line; a molecule half made when VMD

@@ -2,7 +2,7 @@
 
 Read the repository's `AGENTS.md` first (two folders up): the rules, the tests and how
 to do things are the same for every game. Shared code it uses: `shared/hotkeys.tcl`, and the parts of `shared/arcade` (each placed in this game's own namespace,
-where its state is): stage, records, sound, bits, screen, clock, keyboard, track, view.
+where its state is): stage, records, sound, bits, screen, clock, keyboard, pad, track, view.
 
 ```
 odyssey.tcl          the package and its commands (namespace ::odyssey)

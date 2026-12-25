@@ -107,7 +107,7 @@ proc ::virusassembler::gui::Make {} {
     grid columnconfigure $p 0 -weight 1
     grid rowconfigure $p 0 -weight 1
 
-    set S(keys) [ttk::label $main.keys -text "← → ↑ ↓ or A D W S the place · Q E turn · Space or F dock · T calm · Z undo · H hint\nP pause · R start again · Esc stop, here and in the 3D window during a game"]
+    set S(keys) [ttk::label $main.keys -text "← → ↑ ↓ or A D W S the place · Q E turn · Space or F dock · T calm · Z undo · H hint\nP pause · R start again · Esc stop\nHere, and during a game in the 3D window, where F docks, not Space"]
     grid $main.game -row 0 -column 0 -sticky ew -padx 6 -pady {6 3}
     grid $main.board -row 1 -column 0 -sticky ew -padx 6 -pady 3
     grid $main.about -row 2 -column 0 -sticky nsew -padx 6 -pady 3
@@ -243,17 +243,21 @@ proc ::virusassembler::gui::KeyDown {keysym} {
     variable REPEAT
     set what [lindex [::virusassembler::hotkeys::action $keysym] 0]
     if {$what eq "" || [dict get [virusassembler status] state] eq ""} { return }
+    set press $keysym
+    # (a letter as it is held: let go with Shift down, f comes back as F)
+    if {[string length $keysym] == 1} { set keysym [string tolower $keysym] }
     set now [clock milliseconds]
     set held [expr {([dict exists $Down $keysym] && $now < [dict get $Down $keysym]) || ([dict exists $Up $keysym] && $now - [dict get $Up $keysym] < $REPEAT)}]
     dict set Down $keysym Inf
     dict unset Up $keysym
-    if {!$held || $what in {move turn}} { ::virusassembler::play::press $keysym }
+    if {!$held || $what in {move turn}} { ::virusassembler::play::press $press }
     return -code break
 }
 
 proc ::virusassembler::gui::KeyUp {keysym} {
     variable Down
     variable Up
+    if {[string length $keysym] == 1} { set keysym [string tolower $keysym] }
     if {[dict exists $Down $keysym]} {
         dict unset Down $keysym
         dict set Up $keysym [clock milliseconds]

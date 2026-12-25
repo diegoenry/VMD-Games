@@ -78,7 +78,7 @@ proc ::racetrack::gui::Make {} {
     CircuitPart $main.circuit
     RacePart $main.race
     BoardPart $main.board
-    ttk::label $main.keys -text "↑ W throttle · ↓ S brake · ← → A D steer · Space boost\nP pause · C camera · M maps · R new race · Esc stop, here and in the 3D window during a race"
+    ttk::label $main.keys -text "↑ W throttle · ↓ S brake · ← → A D steer · Space boost\nP pause · C camera · M maps · R new race · Esc stop\nHere, and during a race in the 3D window (not Space there)"
     grid $main.circuit -row 0 -column 0 -sticky ew -padx 6 -pady {6 3}
     grid $main.race -row 1 -column 0 -sticky ew -padx 6 -pady 3
     grid $main.board -row 2 -column 0 -sticky ew -padx 6 -pady 3

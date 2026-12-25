@@ -212,7 +212,7 @@ The keys:
 | ↓ or S | brake |
 | ← → or A D | steer |
 | Space | boost, which pulls without the throttle |
-| P | pause, or go on |
+| P | pause, or go on; with no race on, a race |
 | C | the next camera |
 | M | the maps on or off |
 | R | a new race |
@@ -222,8 +222,9 @@ They work in this window, except in the Mutations box, and during a race in
 VMD's 3D window too. There, VMD says when a key is pressed but never when it is
 let go, so the first key gives this window the keyboard (it opens when it is
 closed). Space is the exception: VMD cannot give it a command, so it boosts only
-once this window has the keyboard. When the race ends, the 3D window's keys have
-their own commands again.
+once this window has the keyboard. While a circuit is being built, P, C, M, R
+and Esc do nothing. When the race is stopped, the 3D window's keys have their
+own commands again.
 
 ## `racetrack clear`
 

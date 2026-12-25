@@ -4,7 +4,7 @@ Read the repository's `AGENTS.md` first (two folders up): the rules, the tests a
 to do things are the same for every game.
 
 Build a virus shell from its own pieces, against the clock or calmly.
-Shared code it uses: `shared/hotkeys.tcl` (with RaceTrack).
+Shared code it uses: `shared/hotkeys.tcl` (with RaceTrack, Kinesin Run and Odyssey).
 
 ```
 virusassembler.tcl   the package and its commands (namespace ::virusassembler)

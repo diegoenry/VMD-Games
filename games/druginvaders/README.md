@@ -26,11 +26,15 @@ Extensions → Visualization → Drug Invaders.
 | X Y A B | J I K L, or Z X C V | fire the drug on that button; hold it to go on |
 | RB, LB | Space | dodge: for a moment nothing hits you |
 | RT, LT | E | blast, when it is full: all that is in sight |
-| Menu | P or Esc | pause |
-| A, or Menu | Enter | go on |
-| View | Backspace | back to the title, from a pause or a card |
+| Menu | P or Esc | pause, and go on |
+| A, or Menu | Enter | go on: start, begin a wave, go on from a card |
+| View | Backspace | back to the title, from a wave's brief, a pause, or the over and result cards |
 | | M, T | sound, calm |
 | | − + | the size of the window |
+
+At the title, left and right choose the level (Cadet, Pilot, Ace). Before a Pilot's or an Ace's
+wave, left and right choose a drug and X Y A B (J I K L) load it on that button; then only Menu
+or Enter begin, since A loads. On the over and result cards, B (L) goes to the title too.
 
 **A controller** (an Xbox controller, or another that macOS knows) needs macOS and nothing to
 install. Switch it on before the game or during it. *It has been tested with a stand-in, not

@@ -2,6 +2,13 @@
 
 What concerns all the games, newest first. Each game has its own changelog.
 
+## 2026-12-25
+- Games open together that take the 3D window's keys (RaceTrack, Virus Assembler, Kinesin
+  Run, Odyssey) give them back in any order: a game closed never keeps a key
+  (`shared/hotkeys.tcl` keeps, for each key, the games holding it).
+- A letter let go with Shift held is let go (`shared/arcade/keyboard.tcl`): its next press acts.
+
+
 ## 2026-12-23
 
 - A key of the 3D window that was given another command during a game keeps it afterwards

@@ -21,15 +21,18 @@ Extensions → Visualization → Odyssey.
 | Key | |
 |---|---|
 | ← → ↑ ↓ | steer: each press is a push of the jets |
-| D or Space | act: recover, send a decoy, take oxygen, hook up Kite |
+| D or Space | act: recover, send a decoy, take oxygen, hook up Kite, brake at a narrow opening |
 | F, B | faster, slower |
 | G | Focus: more time for what is ahead, while you have a charge |
-| P | pause |
+| P | pause, and go on |
 | I | the lab: the game's molecules, to turn and look into |
-| 1 2 3 | Cadet, Pilot, Ace, at the title; in the lab another molecule |
+| 1 2 3 | Cadet, Pilot, Ace, at the title and the result |
 | N, C | sound, calm |
-| Enter or D | go on, wherever you are |
+| Enter or D | go on: start, end a pause, a card or the result |
 | Esc | back to the panel; a flight pauses |
+
+In the lab, the arrows turn the molecule, F and B bring it nearer and farther, 1 2 3 choose
+another, D or Space plays the turn, and I, Enter, P or Esc go back.
 
 The keys work in the panel, and in VMD's 3D window, whose first key gives the panel the
 keyboard. Enter and Space work only in the panel: VMD does not give them away.
@@ -48,7 +51,17 @@ fade.
 
 A **game controller** (an Xbox controller, or another that macOS knows) needs macOS and
 nothing to install: tick it in the panel. It is tested only with a stand-in, not with a real
-controller.
+controller. If it goes, or is turned off, during a flight, the game pauses.
+
+| Controller | |
+|---|---|
+| left stick, or the cross | steer (in the lab, turn) |
+| A | act, and go on |
+| Y | go on |
+| B, Menu | pause |
+| X | the lab |
+| LB, RB | Focus |
+| LT, RT | slower, faster |
 
 | | |
 |---|---|

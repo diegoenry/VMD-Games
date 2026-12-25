@@ -4,6 +4,9 @@ Newest first.
 
 ## Unreleased
 
+- **Fixed**: a key pressed again in the 3D window is held until the later time.
+- **Docs**: Esc gives the view back and the road stays; Space and the Mutations box are the
+  keys' exceptions; P with no race on starts one.
 - **In the VMD games' repository**: put that folder on `auto_path`; this one alone no longer
   loads. The cars, the chain reader and their helpers are no longer renamed copies of FoldPark's
   but FoldPark's own, in `shared/foldpark`. Nothing else changes in the game.

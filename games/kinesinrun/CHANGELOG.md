@@ -2,6 +2,11 @@
 
 Newest first.
 
+## Unreleased
+
+- **Fixed**: a letter let go with Shift held is let go; its next press acts.
+- **Docs**: left and right choose the circuit between runs; every jump key goes on.
+
 ## 0.1.0 — not released
 
 The courses, rules, speeds and scores are those of the game's first version, made before
