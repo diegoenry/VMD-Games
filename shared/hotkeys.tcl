@@ -55,8 +55,9 @@ proc ::vmdgames::hotkeys::put_back {kept} {
             set was [lindex $list $i 1]
             set list [lreplace $list $i $i]
             if {$i < [llength $list]} {
-                # (the next one gives back what this one had)
-                lset list $i 1 $was
+                # (the next one, if it took the key from this one, gives back what this
+                # one had; one that took it from the user gives the user's back)
+                if {[lindex $list $i 1] eq $ours} { lset list $i 1 $was }
                 dict set Holders $key $list
                 continue
             }

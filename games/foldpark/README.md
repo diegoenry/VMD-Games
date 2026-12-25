@@ -66,7 +66,7 @@ VMD's console):
    start), with the website's texts. **Ride ▶** rides to the next stop,
    **Back** and **Next** go to a stop at once, **Skip to…** goes straight
    to the stop the cart rides to, **⇄ Jump to…** to the other residue of a
-   contact and back. **Finish tour** ends the tour and leaves the cart where it
+   contact and back. **Finish tour** ends the tour and leaves the ride as it
    is; at the last stop **Finish and ride on ▶** ends it and rides on.
 4. **Contact map.** Tick it for the chain's contact map: the current
    position as a gold circle, its partners in pink. Click a row to go to

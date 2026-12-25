@@ -52,5 +52,14 @@ user add key a {puts mine}
 ::vmdgames::hotkeys::put_back $ka
 ::vmdgames::hotkeys::put_back $kb
 testkit same "two games, the user's command kept" [dict get $keys a] {puts mine}
+# taken by A, rebound by the user, taken by B; A ends, then B: the user's comes back
+set keys $vmd
+set ka [::vmdgames::hotkeys::take {a} ::A]
+user add key a {puts mine}
+set kb [::vmdgames::hotkeys::take {a} ::B]
+::vmdgames::hotkeys::put_back $ka
+testkit same "a rebound key, taken again: the second game keeps it" [dict get $keys a] {::B a}
+::vmdgames::hotkeys::put_back $kb
+testkit same "a rebound key, taken again: the user's comes back" [dict get $keys a] {puts mine}
 rename user {}
-testkit done -min 19
+testkit done -min 21
