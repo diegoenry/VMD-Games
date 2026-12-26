@@ -15,8 +15,8 @@ game's own `AGENTS.md`. `README.md` says what is where.
 - What any VMD plugin needs belongs in VMDKit.
 - `shared/foldpark` keeps FoldPark's names (`foldpark::vec`, `curve`, `carts`,
   `chain`). RaceTrack uses them too: run both games' tests after a change there.
-- `shared/arcade` is Kinesin Run's and Odyssey's, and Drug Invaders uses its `records`,
-  `sound` and `pad`: the same holds for it.
+- `shared/arcade` is Kinesin Run's and Odyssey's; Drug Invaders uses its `records`, `sound`
+  and `pad`, and Kinesin Quest these and `canvas`, `loop` and `window`: the same holds for it.
 
 ## Rules that are never broken
 

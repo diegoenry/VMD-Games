@@ -6,7 +6,7 @@ testkit begin arcade
 set ::env(VMDKIT_HOME) [file join $::plugintest::out "home-arcade-[pid]-[clock clicks]"]
 package require vmdgames::arcade
 
-testkit same "the parts" [::vmdgames::arcade::parts] {bits clock keyboard pad records screen sound stage track view}
+testkit same "the parts" [::vmdgames::arcade::parts] {bits canvas clock keyboard loop pad records screen sound stage track view window}
 testkit err "a part that is none" { ::vmdgames::arcade::use nothing ::one::x {} } "*no part \"nothing\"*"
 testkit err "a setting left out is named" { ::vmdgames::arcade::use records ::one::records {TITLE One} } "*records needs FOLDER*"
 testkit err "a setting it does not have is named" { ::vmdgames::arcade::use view ::one::camera {SIZE 3} } "*view has no setting SIZE*"
