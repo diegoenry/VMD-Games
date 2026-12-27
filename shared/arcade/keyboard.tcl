@@ -24,12 +24,13 @@ proc KeyDown {keysym} {
     variable REPEAT
     variable HELD
     if {![dict exists $KEYS $keysym] || ![Open]} return
+    set does [dict get $KEYS $keysym]
+    set keysym [Plain $keysym]
     set ms [clock milliseconds]
     # (macOS presses again and again; X11 lets go and presses at once)
     set repeat [expr {([dict exists $Down $keysym] && $ms < [dict get $Down $keysym]) || ([dict exists $Up $keysym] && $ms - [dict get $Up $keysym] < $REPEAT)}]
     dict set Down $keysym Inf
     dict unset Up $keysym
-    set does [dict get $KEYS $keysym]
     if {!$repeat || ($does in $HELD && [Running])} { Act $does }
     return -code break
 }
@@ -37,8 +38,12 @@ proc KeyDown {keysym} {
 proc KeyUp {keysym} {
     variable Down
     variable Up
+    set keysym [Plain $keysym]
     if {[dict exists $Down $keysym]} { dict unset Down $keysym; dict set Up $keysym [clock milliseconds] }
 }
+
+# A letter as it is held: let go with Shift down, j comes back as J.
+proc Plain {keysym} { if {[string length $keysym] == 1} { string tolower $keysym } else { return $keysym } }
 
 proc Act {does} {
     if {$does eq "panel"} {
@@ -58,7 +63,7 @@ proc from_display {keysym} {
     if {[dict exists $KEYS $keysym] && [Open]} {
         set does [dict get $KEYS $keysym]
         Act $does
-        if {$does in $ONCE} { dict set Down $keysym [expr {[clock milliseconds] + 600}] }
+        if {$does in $ONCE} { dict set Down [Plain $keysym] [expr {[clock milliseconds] + 600}] }
         if {$does eq "panel"} { raise $w }
     }
     focus -force $w

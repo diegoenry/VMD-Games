@@ -149,6 +149,9 @@ set cx [expr {[lindex [[S bar] coords cart] 0] + 6}]
 testkit near window_seek_moves_cart $cx [::foldpark::gui::BarX [dict get [foldpark status] u]] 1.5
 set buttons [S card].buttons
 testkit check window_card_fits {[winfo rooty $buttons] + [winfo height $buttons] <= [winfo rooty [vmdkit window part $w status]]}
+# at the last stop the two buttons that end the tour say what each does
+while {[winfo ismapped $buttons.next]} { $buttons.next invoke; settle }
+testkit check window_tour_last_labels {[$buttons.ride cget -text] ne [$buttons.finish cget -text] && [winfo ismapped $buttons.ride]}
 [S card].buttons.finish invoke
 settle
 testkit same window_tour_finish [list [winfo ismapped [S card]] [dict get [foldpark status] tour active]] {0 0}
@@ -301,4 +304,4 @@ settle
 foldpark clear
 testkit same window_no_bgerror $::bgerrors ""
 mol delete $m
-testkit done -min 58
+testkit done -min 59

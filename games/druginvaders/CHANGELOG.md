@@ -2,6 +2,11 @@
 
 Newest first.
 
+## Unreleased
+
+- **Docs**: how the level and the drugs are chosen with the keys, and where Backspace and A
+  act.
+
 ## 0.1.0 — not released
 
 The game's first version made anew, for a controller or the keyboard.

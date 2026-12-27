@@ -64,7 +64,7 @@ proc ::kinesinrun::gui::Make {} {
     set S(calm) [ttk::checkbutton $f.calm -text Calm -variable ::kinesinrun::gui::S(v,calm) \
         -command {::kinesinrun::gui::Do calm $::kinesinrun::gui::S(v,calm)}]
     vmdkit tip add $S(calm) "The view neither shakes nor zooms, and nothing flashes"
-    set S(keys) [ttk::label $f.keys -justify left -text "← → A D  another lane\n↑ W J Space  jump     M  mega jump, over the wide breaks\n↓ S  land at once     F  ATP boost: smash through\nP  pause     V  flyover     N  sound     C  calm\nEnter or J  goes on     Esc  back to this panel"]
+    set S(keys) [ttk::label $f.keys -justify left -text "← → A D  another lane (between runs: circuit)\n↑ W J Space  jump     M  mega jump, over the wide breaks\n↓ S  land at once     F  ATP boost: smash through\nP  pause     V  flyover     N  sound     C  calm\nEnter or a jump key  goes on     Esc  back to this panel"]
     grid $f.lcircuit $f.circuit $f.play $f.stop -sticky w -padx 4 -pady 4
     grid $f.best -row 1 -column 1 -columnspan 3 -sticky w -padx 4 -pady {0 4}
     grid $f.sound -row 2 -column 1 -sticky w -padx 4 -pady 2

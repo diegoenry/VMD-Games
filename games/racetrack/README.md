@@ -7,6 +7,12 @@ structure. Helices and strands are the straights, the loops between them are
 the corners, and a long helix carries a real loop you drive round upside down.
 You have a car, three rivals to beat, and a medal for each.
 
+The carts in this plugin were ported to VMD from [FoldPark](https://contessotolab.org/foldpark/),
+the Contessoto Lab's web app (source:
+[github.com/contessoto/Foldpark](https://github.com/contessoto/Foldpark),
+MIT License, Copyright (c) 2026 Foldpark contributors; see
+[Credits and licences](#credits-and-licences)).
+
 ![On ubiquitin's helix, with the loop ahead](docs/gallery/ubiquitin-loop.png)
 
 ## The game
@@ -80,13 +86,15 @@ a chain, Build, then Race.
 |---|---|
 | ↑ ↓ ← → or W S A D | throttle, brake, steer |
 | Space | boost |
-| P | pause, or go on |
+| P | pause, or go on; with no race on, a race |
 | C | the next camera: chase, cockpit, overview |
 | M | the maps on or off |
 | R | a new race |
-| Esc | stop, and VMD as it was |
+| Esc | stop, and your view back (the road stays until `racetrack clear`) |
 
-The keys work in RaceTrack's window, and during a race in VMD's 3D window too.
+The keys work in RaceTrack's window, except in the Mutations box, and during a
+race in VMD's 3D window too, except Space: VMD cannot give it away. While a
+circuit is being built, only the driving keys do something.
 
 From the console or a script:
 
@@ -103,7 +111,8 @@ racetrack clear           ;# VMD as it was
 `docs/commands.md` describes every command.
 
 While you race, RaceTrack has VMD's camera, sky, fog and its own keys. All of
-it is put back when the race ends, however it ends. A FoldPark ride also
+it is put back when you stop (Esc, Stop, or `racetrack stop`), however the race
+ended: at the finish it is kept, for another race. A FoldPark ride also
 moves the camera, so starting a race ends a ride first. Starting a FoldPark ride
 during a race is not supported.
 

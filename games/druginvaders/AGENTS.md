@@ -2,7 +2,7 @@
 
 Read the repository's `AGENTS.md` first (two folders up): the rules, the tests and how
 to do things are the same for every game. Shared code it uses: the parts
-`records` and `sound` of `shared/arcade`.
+`records`, `sound` and `pad` of `shared/arcade`.
 
 ```
 druginvaders.tcl     the package and its commands (namespace ::druginvaders)

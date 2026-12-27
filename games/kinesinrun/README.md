@@ -21,7 +21,7 @@ Extensions → Visualization → Kinesin Run.
 
 | Key | |
 |---|---|
-| ← → or A D | another lane |
+| ← → or A D | another lane; between runs, another circuit |
 | ↑ W J Space | jump |
 | M | mega jump, over the wide breaks |
 | ↓ S | land at once |
@@ -29,7 +29,7 @@ Extensions → Visualization → Kinesin Run.
 | P | pause |
 | V | fly over the circuit, from its title |
 | N, C | sound, calm |
-| Enter or J | go on, wherever you are |
+| Enter, or a jump key | go on, wherever there is nothing to jump |
 | Esc | back to the panel; a run pauses |
 
 The keys work in the panel, and in VMD's 3D window, whose first key gives the panel the

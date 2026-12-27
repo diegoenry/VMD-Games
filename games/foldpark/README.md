@@ -45,7 +45,9 @@ VMD's console):
    own structure colours), rainbow from N to C, hydrophobicity, or
    B-factor / pLDDT. **Pillars** draws the website's support columns under
    it.
-2. **Ride.** **Board** rides from the front seat; **Camera** changes to the
+2. **Ride.** **Board** rides from the front seat; **Pause** stops the cart
+   and **Resume** goes on; **Restart** goes back to the start; **Speed**
+   sets how fast the cart rides; **Camera** changes to the
    chase view (behind the cart) or your own view (the cart moving in it).
    **Scenery** puts the website's settings around the ride: Cellular Drift,
    Solar Eclipse, Aurora Fjord, Twilight Reef, Nebula Observatory,
@@ -61,7 +63,11 @@ VMD's console):
 3. **Guided tour.** The stops the website chooses for this chain (the
    start; a helix, a β-strand or a bend; two residues far apart along the
    chain that touch in 3D; the whole fold, on a track that returns to the
-   start), with the website's texts. **Ride ▶** rides to the next stop.
+   start), with the website's texts. **Ride ▶** rides to the next stop,
+   **Back** and **Next** go to a stop at once, **Skip to…** goes straight
+   to the stop the cart rides to, **⇄ Jump to…** to the other residue of a
+   contact and back. **Finish tour** ends the tour and leaves the ride as it
+   is; at the last stop **Finish and ride on ▶** ends it and rides on.
 4. **Contact map.** Tick it for the chain's contact map: the current
    position as a gold circle, its partners in pink. Click a row to go to
    its residue.
@@ -82,9 +88,12 @@ files with `replica…` groups: the website's `.cndb` files keep their
 frames at the top level, and it refuses them. Any molecule whose atoms all
 have the residue name `CHR` can be ridden.
 
-Keys in the window: Space pauses and resumes, R restarts, Esc returns to
-the overview, 1 2 3 choose the Cockpit, Chase and Overview cameras, C the
-next one, H folds the window to its Ride part and back. Closing the window
+Keys in the window: Space pauses and goes on (in a tour, it rides to the
+next stop), or boards a track built and not ridden yet; R restarts; Esc
+leaves the ride, as **Overview** does; 1 2 3 choose the Cockpit, Chase and
+Overview cameras, C the next one; H folds the window to its Ride part and
+back. Space is the window's pause key whichever button has the keyboard,
+so it never presses a button. Closing the window
 leaves the ride and keeps the track and the scenery.
 
 Everything the window does is a command too (`foldpark build -mol top`,

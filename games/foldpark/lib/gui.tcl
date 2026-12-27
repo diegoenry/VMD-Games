@@ -808,7 +808,7 @@ proc ::foldpark::gui::UpdateCard {st} {
     set S(v,text) [dict get $stop text]
     Able $b.back [expr {$i > 0}]
     if {$last} { grid remove $b.next } else { grid $b.next }
-    $b.ride configure -text [expr {$last ? "Finish tour" : "Ride ▶"}]
+    $b.ride configure -text [expr {$last ? "Finish and ride on ▶" : "Ride ▶"}]
     set target [dict get $st target]
     if {$target >= 0} {
         grid remove $b.ride

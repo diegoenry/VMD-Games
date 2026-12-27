@@ -78,6 +78,9 @@ set ::pressed {}
 key j; uplevel #0 $::Bound(KeyRelease); up j; key j; up j
 testkit same "let go and pressed again" $::pressed {jump jump}
 set ::pressed {}
+key j; up J; key j; up j
+testkit same "let go with Shift held, and pressed again" $::pressed {jump jump}
+set ::pressed {}
 proc ::kinesinrun::gui::Running {} { return 0 }
 key Left; key Left; key Left; up Left
 testkit same "held, an arrow goes on only in a run" $::pressed {left}
@@ -170,4 +173,4 @@ testkit same "opened again" [list [kinesinrun gui] [st state]] [list $w closed]
 settle
 destroy $w
 testkit same "no error in the background" $::bgerrors {}
-testkit done -min 54
+testkit done -min 55

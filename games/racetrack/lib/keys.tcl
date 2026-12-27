@@ -42,7 +42,8 @@ proc ::racetrack::keys::press {state keysym ms {until ""}} {
     dict unset state pending $a
     if {$until eq ""} {
         dict unset state until $a
-    } elseif {$a ni [held $state $ms]} {
+    } elseif {[dict exists $state until $a] || $a ni [held $state $ms]} {
+        # (provisional still, or not held: held until the later time)
         dict set state until $a $until
     }
     if {$a ni [dict get $state held]} { dict lappend state held $a }

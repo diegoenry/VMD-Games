@@ -131,7 +131,8 @@ SHA-256: a level changed is another level.
 
 The window: the level and the mode, the buttons, what was won on each shell, and a
 page about the shell chosen. Also under Extensions › Visualization › Virus
-Assembler.
+Assembler. During a game, Play is Pause, and pressed again it goes on with that game (a
+shell chosen meanwhile waits for the next one). Closing the window ends the game.
 
 The keys work in it, and during a game in VMD's 3D window too:
 

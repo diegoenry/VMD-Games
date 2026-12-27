@@ -1,6 +1,7 @@
 # vmdgames::arcade — what the arcade games have in common: VMD's display taken and given
 # back, records, sound, sparks, the screen's drawing, the clock, the keyboard, a game
-# controller, the replay.
+# controller, the replay; and, for a game in a window of its own, the window, its canvas and
+# its clock.
 #
 # Each part is one body of code (shared/arcade/<part>.tcl) that is placed in a namespace of
 # the game's: the code is there once, and the state is the game's own.
@@ -19,8 +20,10 @@ namespace eval ::vmdgames::arcade {
     # part → the settings it must be given
     variable NEEDS {
         bits     {TITLE}
+        canvas   {ART LAYERS}
         clock    {TITLE}
         keyboard {KEYS HELD ONCE}
+        loop     {TITLE}
         pad      {TITLE}
         records  {TITLE FOLDER FIELDS}
         screen   {TITLE}
@@ -28,6 +31,7 @@ namespace eval ::vmdgames::arcade {
         stage    {NIGHT PALETTE GLOW SURFACE}
         track    {WORTH}
         view     {}
+        window   {TITLE W KEYS}
     }
     variable Bodies [dict create]
 }

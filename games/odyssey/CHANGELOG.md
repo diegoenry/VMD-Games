@@ -2,6 +2,11 @@
 
 Newest first.
 
+## Unreleased
+
+- **Fixed**: a letter let go with Shift held is let go; its next press acts.
+- **Docs**: the controller's buttons, the lab's keys, and what Enter, D and P do where.
+
 ## 0.1.0 — not released
 
 The rules, legs, times and scores are those of the game's first version, made before it came

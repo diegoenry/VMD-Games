@@ -38,4 +38,9 @@ testkit same "keys_provisional: let go when nothing more is heard of it" [${K}::
 set k [${K}::press $k Up 500]
 testkit same "keys_provisional: a repeat makes it a key like any other" [${K}::held $k 5000] throttle
 testkit same "keys_provisional: until its release" [${K}::held [${K}::release $k Up 5000] 5031] {}
-testkit done -min 20
+set k [${K}::press [${K}::press [${K}::new] Up 0 700] Up 300 1000]
+testkit same "keys_provisional: pressed again in the 3D window, held longer" [${K}::held $k 800] throttle
+testkit same "keys_provisional: and let go after the later time" [${K}::held $k 1001] {}
+set k [${K}::press [${K}::press [${K}::new] Up 0] Up 300 1000]
+testkit same "keys_provisional: a key held in the panel is not made provisional" [${K}::held $k 5000] throttle
+testkit done -min 23

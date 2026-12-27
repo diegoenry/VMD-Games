@@ -4,6 +4,10 @@ Newest first.
 
 ## Unreleased
 
+- **Fixed**: a letter let go with Shift held is let go; its next press acts. With Kinesin
+  Run or Odyssey open too, the 3D window's keys come back to VMD whichever closes first.
+- **Docs**: which keys bring the view back; the window's line no longer says Space works
+  in the 3D window.
 - **In the VMD games' repository**: put that folder on `auto_path`; this one alone no longer
   loads. The code that takes the 3D window's keys is shared with RaceTrack (`shared/hotkeys.tcl`). Nothing else changes in the game.
 

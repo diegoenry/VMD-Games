@@ -98,6 +98,8 @@ key down space; key down space
 key up space; key down space
 steps 20
 testkit same "window_keys: a held space bar docks once" [st pieces] 1
+key down p; key up P; settle 40; set s1 [st state]; key down p; key up p; settle 40
+testkit same "window_keys: let go with Shift held, and pressed again" [list $s1 [st state]] {paused playing}
 uplevel #0 $blur
 virusassembler hint
 set n [st pieces]
@@ -155,4 +157,4 @@ settle 100
 testkit same window_closed_mid_game [list [st state] [theirs]] [list {} $before]
 testkit same "window_closed_mid_game: no background error" $::bgerrors {}
 mol delete $mine
-testkit done -min 34
+testkit done -min 35

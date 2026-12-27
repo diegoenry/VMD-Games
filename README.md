@@ -13,6 +13,7 @@ Games played on real molecular structures, inside VMD. Here's what we have so fa
 | [Kinesin Run](games/kinesinrun/README.md) | Run a motor protein and its cargo along a microtubule, jumping what is in the way (drawn by the game, not read from a structure) | MIT |
 | [Odyssey](games/odyssey/README.md) | Follow a lost ship down a blood vessel, shrink into a red cell, and tow it home through a crowd of hemoglobins | MIT |
 | [Drug Invaders](games/druginvaders/README.md) | Fire the right drug at each protein coming down, and find another when a boss mutates; with a controller or the keyboard | MIT |
+| [Kinesin Quest](games/kinesinquest/README.md) | Run, jump and shoot a motor protein's way to the synapse, small alone and big with its cargo; four levels, with a controller or the keyboard (drawn by the game) | MIT |
 
 ![On ubiquitin's helix, with the loop ahead](games/racetrack/docs/gallery/ubiquitin-loop.png)
 
@@ -28,6 +29,7 @@ package require foldpark
 package require kinesinrun
 package require odyssey
 package require druginvaders
+package require kinesinquest
 ```
 
 Each game is then in **Extensions → Visualization**. The games need this whole folder:
@@ -43,7 +45,7 @@ shared/           the code more than one game uses
   hotkeys.tcl     the 3D window's keys, taken and given back (RaceTrack, Virus Assembler,
                   Kinesin Run, Odyssey)
   arcade/         clock, screen, sound, sparks, records and more (Kinesin Run, Odyssey,
-                  Drug Invaders)
+                  Drug Invaders, Kinesin Quest)
 vendor/vmdkit/    what the games use of VMDKit 1.9.0, each file as released
 tools/            what keeps that part (kit.tcl, kit_needs.txt)
 tests/            the runner, what every suite starts with, the shared structures
