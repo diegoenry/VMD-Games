@@ -7,6 +7,12 @@ structure. Helices and strands are the straights, the loops between them are
 the corners, and a long helix carries a real loop you drive round upside down.
 You have a car, three rivals to beat, and a medal for each.
 
+The carts in this plugin were ported to VMD from [FoldPark](https://contessotolab.org/foldpark/),
+the Contessoto Lab's web app (source:
+[github.com/contessoto/Foldpark](https://github.com/contessoto/Foldpark),
+MIT License, Copyright (c) 2026 Foldpark contributors; see
+[Credits and licences](#credits-and-licences)).
+
 ![On ubiquitin's helix, with the loop ahead](docs/gallery/ubiquitin-loop.png)
 
 ## The game
