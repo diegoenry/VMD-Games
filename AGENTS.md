@@ -19,8 +19,10 @@ game's own `AGENTS.md`. `README.md` says what is where.
 ## Rules that are never broken
 
 1. **Commit and push only when the owner says so.**
-2. **`vendor/` is never edited.** A fault in the kit is fixed in VMDKit, released, and
-   copied again; `tests/t0/rules.tcl` fails when the copy was edited.
+2. **No file of `vendor/` is edited**, and it holds only what the games use of the kit
+   (`tools/kit_needs.txt`, `docs/decisions/0003`). A fault in the kit is fixed in VMDKit,
+   released, and copied again; `tests/t0/rules.tcl` fails when a file of the copy was
+   edited, and when one is there that nothing uses.
 3. **Tests never touch the user's files**: `VMDKIT_HOME` is inside `tests/out`
    (`tests/setup.tcl`).
 4. **A window never calls `update`** (VMDKit trap T-TK4), and leaves VMD's look as it
@@ -43,9 +45,13 @@ game's own `AGENTS.md`. `README.md` says what is where.
   `tests/setup.tcl` as the other games have it.
 - **Lint:** `tclsh8.6 vendor/vmdkit/tools/lint.tcl .` (the rules suite runs it too).
 - **Move to a newer release of the kit:** in VMDKit's repository,
-  `tclsh8.6 tools/vendor.tcl copy <this folder> -tag vX.Y.Z`; then the range in each
-  game's `vmdkit need` and the requires, after reading the kit's `CHANGELOG.md`; then
-  the tests of all the games.
+  `tclsh8.6 tools/vendor.tcl copy <this folder> -tag vX.Y.Z`; here,
+  `tclsh8.6 tools/kit.tcl trim`, which takes out what the games do not use; then the
+  range in each game's `vmdkit need` and the requires, after reading the kit's
+  `CHANGELOG.md` (in its repository: the copy has none); then the tests of all the games.
+- **Use a package of the kit that is not in the copy:** its name in
+  `tools/kit_needs.txt`, with who uses it; then the release copied again and trimmed, as
+  above, with the tag the copy has.
 
 ## Definition of done
 

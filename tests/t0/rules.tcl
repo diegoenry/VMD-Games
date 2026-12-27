@@ -1,15 +1,18 @@
-# T0 · the repository's rules: its copy of VMDKit is the release VENDOR.json names,
-# unchanged and declared, and the copy is what loads; VMDKit's lint finds nothing in
+# T0 · the repository's rules: its copy of VMDKit is of the release VENDOR.json names,
+# each file unchanged, and declared; it holds what the games use of the kit and no more
+# (tools/kit_needs.txt), and the copy is what loads; VMDKit's lint finds nothing in
 # any file (lint.allow says what was looked at); the six games load from the one
 # index, on one copy of the shared code.
 
 source [file join [file dirname [file dirname [file normalize [info script]]]] setup.tcl]
 package require vmdkit::vendor
 package require vmdkit::lint
+source [file join $::plugintest::repo tools kit.tcl]
 testkit begin rules
 set repo $::plugintest::repo
 
-testkit same "its copy of VMDKit is the release VENDOR.json names, unchanged and declared" [vmdkit vendor check $repo] {}
+testkit same "its copy of VMDKit is of the release VENDOR.json names, each file unchanged, and declared" [vmdkit vendor check $repo] {}
+testkit same "the copy holds what the games use of the kit, and no more (tclsh8.6 tools/kit.tcl check lists it)" [::vmdgames::kit::check $repo] {}
 testkit same "the VMDKit loaded is its copy" [file normalize [vmdkit root]] [file normalize [file join $repo vendor vmdkit]]
 set found {}
 foreach f [vmdkit lint project $repo] {
@@ -36,4 +39,4 @@ foreach name $declared {
     if {![file isfile $file] || [string first "\npackage provide $name $version\n" [vmdkit files read_text $file]] < 0} { lappend wrong "$name $version: $file" }
 }
 testkit same "every package declared is in the file its index names, at that version" $wrong {}
-testkit done -min 10
+testkit done -min 11
