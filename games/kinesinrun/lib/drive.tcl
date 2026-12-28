@@ -10,8 +10,6 @@
 # {sound} when there is sound, or none any more.
 
 package require Tcl 8.6-
-package require vmdkit
-vmdkit need KinesinRun 1.9
 package require vmdgames::hotkeys 0.1
 package require vmdgames::arcade 0.1
 foreach p {course rules track stage camera scene effects hud sound records} { package require kinesinrun::$p 0.1 }
@@ -26,12 +24,16 @@ namespace eval ::kinesinrun::drive {
     # the 3D window's keys taken while the game is open, and the command they run
     variable KEYS {Left Right Up Down a A d D w W j J m M s S f F p P v V n N c C Escape}
     variable KeyCommand ::kinesinrun::from_display
-    variable Kept ""
     variable Last 0            ;# the circuit played last
     variable S
     array set S {state closed}
 }
-::vmdgames::arcade::use clock ::kinesinrun::drive {TITLE "Kinesin Run"}
+::vmdgames::arcade::use clock ::kinesinrun::drive {
+    TITLE "Kinesin Run"
+    BACK {::kinesinrun::sound::stop ::kinesinrun::scene::clear ::kinesinrun::stage::putback {unset -nocomplain ::kinesinrun::drive::S(circuit)}}
+    OFF {}
+}
+proc ::kinesinrun::drive::Calm {} { variable S; ::kinesinrun::effects::calm $S(calm) }
 
 # An event of the rules: seen, written, heard, told. They only listen: none stops the run.
 proc ::kinesinrun::drive::Happens {events {heard 1}} {
@@ -39,7 +41,7 @@ proc ::kinesinrun::drive::Happens {events {heard 1}} {
     variable FREEZE
     foreach e $events {
         foreach cmd [list [list ::kinesinrun::effects::heard $e $S(st) $S(path)] [list ::kinesinrun::hud::heard $e] [list ::kinesinrun::sound::heard $e $S(st)]] {
-            if {[catch $cmd err]} { vmdkit log warning "Kinesin Run: [lindex $cmd 0] failed: $err" }
+            if {[catch $cmd err]} { ::vmdgames::arcade::say warning "Kinesin Run: [lindex $cmd 0] failed: $err" }
         }
         switch [lindex $e 0] {
             hit { if {!$S(calm)} { set S(freeze) $FREEZE } }
@@ -51,13 +53,6 @@ proc ::kinesinrun::drive::Happens {events {heard 1}} {
 }
 
 # --- the states -----------------------------------------------------------------------------------
-
-proc ::kinesinrun::drive::To {state} {
-    variable S
-    set S(state) $state
-    set S(since) 0.0
-    Tell state $state
-}
 
 # The game opened at a circuit's title (0 to 5).
 proc ::kinesinrun::drive::start {{n 0}} {
@@ -73,7 +68,7 @@ proc ::kinesinrun::drive::start {{n 0}} {
     if {[catch {
         ::kinesinrun::stage::on [file join $HERE art cytoplasm.jpg]
         ::kinesinrun::effects::reset
-        ::kinesinrun::effects::calm $S(calm)
+        Calm
         ::kinesinrun::effects::mols
         ::kinesinrun::hud::show
         if {[::vmdgames::hotkeys::able]} { set Kept [::vmdgames::hotkeys::take $KEYS $KeyCommand] }
@@ -131,7 +126,7 @@ proc ::kinesinrun::drive::Ended {} {
     if {[dict get $st over] eq "won"} {
         set S(new_best) [::kinesinrun::records::add [dict get $S(circuit) n] [list score [dict get $st score] count [dict get $st count] medal $S(medal) life [dict get $st life]]]
         set S(end) $st
-        lassign [::kinesinrun::track::moment $S(track)] S(at) S(to)
+        foreach {S(at) S(to)} [::kinesinrun::track::moment $S(track)] break
         set S(from) $S(at)
         # (the last moments first: the fireworks of the delivery)
         set S(rest) 1.1
@@ -155,29 +150,6 @@ proc ::kinesinrun::drive::Result {} {
     set S(rest) 0.0
     ::kinesinrun::sound::quiet
     To result
-}
-
-# The game closed, VMD as it was found. (Also after the user deleted its molecules.)
-proc ::kinesinrun::drive::stop {} {
-    variable S
-    if {$S(state) eq "closed"} return
-    GiveBack
-    Tell state closed
-    return ""
-}
-# All that was taken given back, whatever of it was: also after a start that failed.
-proc ::kinesinrun::drive::GiveBack {} {
-    variable S
-    variable After
-    variable Kept
-    set S(state) closed
-    if {$After ne ""} { after cancel $After; set After "" }
-    set keys $Kept
-    set Kept ""
-    foreach cmd [list [list ::vmdgames::hotkeys::put_back $keys] ::kinesinrun::sound::stop ::kinesinrun::scene::clear ::kinesinrun::stage::putback] {
-        if {[catch $cmd err]} { vmdkit log error "Kinesin Run: $cmd: $err" }
-    }
-    unset -nocomplain S(circuit)
 }
 
 # --- keys -----------------------------------------------------------------------------------------
@@ -207,7 +179,7 @@ proc ::kinesinrun::drive::press {key} {
                 ::kinesinrun::sound::quiet
                 To paused
             } elseif {$key in {left right jump mega land boost}} {
-                lassign [::kinesinrun::rules::press $S(st) $S(circuit) $key] S(st) events
+                foreach {S(st) events} [::kinesinrun::rules::press $S(st) $S(circuit) $key] break
                 ::kinesinrun::track::key S(track) $key $events
                 Happens $events
             }
@@ -227,29 +199,13 @@ proc ::kinesinrun::drive::press {key} {
     }
     return ""
 }
-# Sound, calm: on (1) or off (0), kept for the next time; without a value, which it is.
-proc ::kinesinrun::drive::sound {{on ""}} {
-    variable S
-    if {$on ne ""} { ::kinesinrun::sound::mute [expr {!$on}]; Tell state $S(state) }
-    expr {![::kinesinrun::sound::muted]}
-}
-proc ::kinesinrun::drive::calm {{on ""}} {
-    variable S
-    if {$on ne ""} {
-        ::kinesinrun::records::choose calm [expr {!!$on}]
-        set S(calm) [expr {!!$on}]
-        ::kinesinrun::effects::calm $S(calm)
-        Tell state $S(state)
-    }
-    ::kinesinrun::records::choice calm 0
-}
 proc ::kinesinrun::drive::Choose {key} {
     variable S
     Title [::kinesinrun::course::circuit [expr {([dict get $S(circuit) n] + ($key eq "left" ? 5 : 1)) % 6}]] 2.0
 }
 proc ::kinesinrun::drive::Tour {} {
     variable S
-    lassign [display get size] w h
+    foreach {w h} [display get size] break
     set S(box) [::kinesinrun::camera::bounds $S(path) [dict get $S(circuit) length] [expr {double(max(1, $w)) / max(1, $h)}]]
     set S(flown) 0.0
     set S(metre) 0.0
@@ -292,14 +248,14 @@ proc ::kinesinrun::drive::Tick {dt} {
         set S(acc) [expr {$S(acc) - $STEP}]
         set S(was) $S(st)
         if {$S(state) eq "running"} {
-            lassign [::kinesinrun::rules::step $S(st) $S(circuit) $STEP] S(st) events
+            foreach {S(st) events} [::kinesinrun::rules::step $S(st) $S(circuit) $STEP] break
             ::kinesinrun::track::stepped S(track) $S(st) $events
             if {[llength $events]} { Happens $events }
             if {[dict get $S(st) over] ne ""} { Ended; break }
             if {$S(freeze) > 0} { set S(acc) 0.0; break }
         } else {
             if {$S(at) >= $S(to)} { Result; break }
-            lassign [::kinesinrun::track::next $S(track) $S(circuit) $S(st) $S(at)] S(st) events
+            foreach {S(st) events} [::kinesinrun::track::next $S(track) $S(circuit) $S(st) $S(at)] break
             incr S(at)
             if {[llength $events]} { Happens $events 0 }
         }
@@ -372,7 +328,7 @@ proc ::kinesinrun::drive::status {} {
     variable S
     if {$S(state) eq "closed"} { return {state closed} }
     set n [dict get $S(circuit) n]
-    lassign [::kinesinrun::course::fact $n] fact source
+    foreach {fact source} [::kinesinrun::course::fact $n] break
     set sound off
     if {[::kinesinrun::sound::state] in {off failed}} { set sound none } elseif {![::kinesinrun::sound::muted]} { set sound on }
     dict merge $S(st) [dict create state $S(state) circuit $S(circuit) fact "$fact ($source)" next_up [::kinesinrun::rules::next_up $S(st) $S(circuit)] \

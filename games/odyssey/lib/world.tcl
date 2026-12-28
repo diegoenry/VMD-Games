@@ -37,7 +37,8 @@ proc ::odyssey::world::work {ms} {
     variable Todo
     set end [expr {[clock microseconds] + 1000 * $ms}]
     while {[llength $Todo]} {
-        set Todo [lassign $Todo step]
+        set step [lindex $Todo 0]
+        set Todo [lrange $Todo 1 end]
         {*}$step
         if {[clock microseconds] >= $end} break
     }
@@ -116,7 +117,7 @@ proc ::odyssey::world::took {st i} {
     lappend Taken $i
     switch [lindex [dict get $st events] $i 0] {
         kite {
-            lassign [::odyssey::rules::thing $st $i] - d x y
+            foreach {- d x y} [::odyssey::rules::thing $st $i] break
             ::odyssey::craft::lay [list $x $y [expr {-[dict get $st s] - $d}]]
         }
         air { if {[part $st] >= 0.5} { ::odyssey::cell::taken $st $i } }
@@ -134,7 +135,7 @@ proc ::odyssey::world::show {st pose t {back 8.0} {part ""}} {
     variable Taken
     if {$part eq ""} { set part [part $st] }
     variable Veil
-    lassign [Sizes $part] vessel cell open
+    foreach {vessel cell open} [Sizes $part] break
     set open [expr {$open * $Veil}]
     ::odyssey::stage::look $pose
     if {![info exists ::odyssey::world::Open] || $::odyssey::world::Open != $open} { set ::odyssey::world::Open $open; ::odyssey::stage::haze $open }
@@ -145,7 +146,7 @@ proc ::odyssey::world::show {st pose t {back 8.0} {part ""}} {
     set inside [expr {$part >= 0.5}]
     set used [::odyssey::cell::pass 0]
     ::odyssey::craft::leaving
-    lassign [dict get $pose eye] ex ey ez
+    foreach {ex ey ez} [dict get $pose eye] break
     set reds 0
     set kite [dict get $st towing]
     ::odyssey::stage::seen membrane 0
@@ -153,7 +154,7 @@ proc ::odyssey::world::show {st pose t {back 8.0} {part ""}} {
         set n [llength [dict get $st events]]
         for {set i 0} {$i < $n} {incr i} {
             if {$i in $Taken} continue
-            lassign [::odyssey::rules::thing $st $i] kind d x y r
+            foreach {kind d x y r} [::odyssey::rules::thing $st $i] break
             if {$d > $SIGHT} break
             # (what was passed goes by the camera; nothing is drawn round the eye)
             set z [expr {-[dict get $st s] - $d}]

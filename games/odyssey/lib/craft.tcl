@@ -33,12 +33,12 @@ proc ::odyssey::craft::Ship {key} {
     set m [::odyssey::stage::made $key "Odyssey [string totitle $key]"]
     mol off $m
     ::odyssey::stage::empty $m $::odyssey::stage::SURFACE
-    lassign [dict get {finch {pale hull cyan} kite {gold pale violet}} $key] body trim glass
+    foreach {body trim glass} [dict get {finch {pale hull cyan} kite {gold pale violet}} $key] break
     # the hull, turned: {z radius} from nose to stern
     set was ""
     foreach {z r} {-1.02 0.02 -0.94 0.10 -0.78 0.19 -0.52 0.28 -0.20 0.335 0.14 0.33 0.40 0.27 0.52 0.20} {
         if {$was ne ""} {
-            lassign $was z0 r0
+            foreach {z0 r0} $was break
             Tint $m [lindex [list $body $trim] [expr {$z0 < -0.6 || $z0 >= 0.14}]]
             graphics $m cone [list 0 0 $z] [list 0 0 $z0] radius $r radius2 $r0 resolution 22
         }
@@ -107,7 +107,7 @@ proc ::odyssey::craft::clean {} {
 proc ::odyssey::craft::thing {st i inside} {
     set m [::odyssey::stage::id solid]
     set g [::odyssey::stage::id glow]
-    lassign [::odyssey::rules::thing $st $i] kind d x y r err
+    foreach {kind d x y r err} [::odyssey::rules::thing $st $i] break
     set z [expr {-[dict get $st s] - $d}]
     set t [dict get $st seconds]
     set blink [expr {fmod($t, 0.8) < 0.4}]
@@ -181,14 +181,14 @@ proc ::odyssey::craft::Opening {m g kind x y z r inside} {
     set was ""
     set j 0
     foreach q $Circle {
-        lassign $q c s
+        foreach {c s} $q break
         set in [list [expr {$x + $r * $c}] [expr {$y + $r * $s}] $z]
         # (the middle of a blade, bulging towards Finch, and its foot in the wall)
         set far [expr {0.5 * ($r + 6.6)}]
         set mid [list [expr {0.5 * $x + $far * $c}] [expr {0.5 * $y + $far * $s}] [expr {$z + 0.55}]]
         set out [list [expr {6.8 * $c}] [expr {6.8 * $s}] [expr {$z - 0.5}]]
         if {$was ne ""} {
-            lassign $was in0 mid0 out0
+            foreach {in0 mid0 out0} $was break
             Tint $m [lindex {{fold wall} {crowdA crowdB}} $inside [expr {$j % 2}]]
             graphics $m triangle $in0 $mid0 $mid
             graphics $m triangle $in0 $mid $in
@@ -207,7 +207,7 @@ namespace eval ::odyssey::craft { variable Leaving {} }
 proc ::odyssey::craft::forget {} { variable Leaving {}; variable Pulled 1.0 }
 proc ::odyssey::craft::leave {st i} {
     variable Leaving
-    lassign [::odyssey::rules::thing $st $i] - d x y
+    foreach {- d x y} [::odyssey::rules::thing $st $i] break
     set n [expr {max(0.3, hypot($x, $y))}]
     lappend Leaving [list [list $x $y [expr {-[dict get $st s] - $d}]] [list [expr {$x / $n}] [expr {$y / $n + 0.2}]] 0.0]
 }
@@ -220,8 +220,8 @@ proc ::odyssey::craft::pass {dt} {
 proc ::odyssey::craft::leaving {} {
     variable Leaving
     foreach l $Leaving {
-        lassign $l place way secs
-        lassign $place x y z
+        foreach {place way secs} $l break
+        foreach {x y z} $place break
         set by [expr {5.5 * $secs * $secs}]
         Drone [expr {$x + $by * [lindex $way 0]}] [expr {$y + $by * [lindex $way 1]}] [expr {$z - 7 * $secs}] [expr {3 * $secs}] 1
         # the decoy it follows
@@ -301,7 +301,7 @@ proc ::odyssey::craft::kite {st i t} {
         }
         set turn [::odyssey::stage::times [::odyssey::stage::turn z [expr {-3.5 * [dict get $st vx] + 4 * sin(1.3 * $t)}]] [::odyssey::stage::turn y [expr {-5 * [dict get $st vx]}]]]
     } else {
-        lassign [::odyssey::rules::thing $st $i] - d x y r
+        foreach {- d x y r} [::odyssey::rules::thing $st $i] break
         set at [list $x $y [expr {$z - $d}]]
         set turn [::odyssey::stage::times [::odyssey::stage::turn z [expr {24 * sin(0.7 * $t)}]] [::odyssey::stage::turn y [expr {30 * $t}]]]
         # its beacon

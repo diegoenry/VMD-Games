@@ -4,6 +4,22 @@ Newest first.
 
 ## Unreleased
 
+- **Changed** (2026-12-27): what RaceTrack has too is in `shared/foldpark`, once: the kit's
+  errors as FoldPark's, the molecule found by its name, the build as a job, the listeners,
+  the timer's step (`foldpark::kit`), a car as graphics items (`foldpark::carts::items`). The plain
+  arithmetic of vectors is `shared/vec.tcl`'s, under the same names in `foldpark::vec`.
+  Nothing rides otherwise.
+- **Faster** (2026-12-27), with the same tracks, rails, cars and views to the last digit.
+  A tick of the ride takes 0.2 ms of Tcl, not 1.0 (VMD 2.1, 1UBQ): the track is sampled
+  twice, not five or six times (the physics, the camera, the lead car, the status and the
+  windows share the sample at the cart's place); the scene finds its own molecules
+  without asking the kit, and sets and reads views with VMD's own `molinfo`; the views
+  the paused watch compares are kept when the ride pauses, not at every tick; the timer
+  no longer makes a status it does not read. In VMD a track is built in half the time
+  (1UBQ 340 → 180 ms, the seat's frames 138 → 60 ms, the rails 65 → 21 ms, the pillars'
+  places 10 → 3 ms): VMD makes `lassign` a script procedure, and the vectors, the
+  curves, the cars, the chain, the track, the ride and the loops of the scenery and of a
+  chromosome no longer use it.
 - **Fixed**: at the last stop of a tour the two buttons that end it no longer have the same
   name: **Finish and ride on ▶** rides on, **Finish tour** leaves the ride as it is.
   The README describes every button of the window, and what Space and Esc do.

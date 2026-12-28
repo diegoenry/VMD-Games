@@ -53,7 +53,7 @@ proc key {sym} {
 }
 proc up {sym} { uplevel #0 [string map [list %K $sym] $::Bound(KeyRelease)]; settle 45 }
 testkit same "with no game, Enter and Space are the button's" [list [key Return] [up Return] [key space] [up space]] {0 {} 0 {}}
-testkit same "every part hears the keys" [lsearch -all -inline -not [lmap x [::odyssey::gui::Below $w] { expr {[lindex [bindtags $x] 0] eq "OdysseyKeys"} }] 1] {}
+testkit same "every part hears the keys" [lsearch -all -inline -not [lmap x [::vmdgames::hotkeys::below $w] { expr {[lindex [bindtags $x] 0] eq "OdysseyKeys"} }] 1] {}
 
 rename ::odyssey::drive::press ::odyssey::drive::press_
 proc ::odyssey::drive::press {k} { lappend ::pressed $k }

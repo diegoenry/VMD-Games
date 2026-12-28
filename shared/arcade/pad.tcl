@@ -87,7 +87,7 @@ proc Fail {why} {
     variable TITLE
     Close
     set Why $why
-    vmdkit log warning "$TITLE: no controller ($why)"
+    ::vmdgames::arcade::say warning "$TITLE: no controller ($why)"
     Now failed
 }
 

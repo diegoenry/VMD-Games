@@ -275,9 +275,41 @@ ${P}::camera cockpit
 testkit same player_cruise_off [${P}::cruise 0] 0
 testkit same player_cruise_off_status [dict get [${P}::status] cruise] 0
 testkit err player_cruise_refused {${P}::cruise maybe} *maybe* {FOLDPARK VALUE*}
+# a tick asks for little: the track's sample twice (the lead car's place, shared by the
+# physics, the camera, the car and the status; the second car's), the kit for no
+# molecule, no lassign (VMD's is a script procedure), and it keeps no views for the watch
+proc counted {cmds script} {
+    foreach c $cmds { set ::counted($c) 0; trace add execution $c enter [list apply {{c args} { incr ::counted($c) }} $c] }
+    uplevel 1 $script
+    foreach c $cmds { trace remove execution $c enter [list apply {{c args} { incr ::counted($c) }} $c] }
+    lmap c $cmds { set ::counted($c) }
+}
+${P}::board
+for {set k 0} {$k < 40} {incr k} { ${P}::tick 0.05 }
+set tok [${P}::on {apply {{event status} {}}}]
+set ticked ""
+testkit same player_tick_asks_for_little [counted {::foldpark::track::sample ::vmdkit::vmd::owned ::foldpark::scene::SeenNow ::lassign} {
+    set ticked [${P}::tick 0.05]
+}] {2 0 0 0}
+${P}::off $tok
+testkit same player_tick_returns_status $ticked [${P}::status]
+# paused, the watch has the views though no tick kept them, and sees them reset
+${P}::pause_ride
+testkit same player_pause_has_the_views [::foldpark::scene::moved] 0
+display resetview
+testkit same player_pause_sees_a_reset [::foldpark::scene::moved] 1
+${P}::Watch
+testkit same player_pause_seated_again [::foldpark::scene::moved] 0
+${P}::overview
+# the sample kept is the loaded track's: another track loaded, it is that one's
+set kept [${P}::sample_at 0.37]
+testkit same player_sample_kept [list [expr {$kept eq [::foldpark::track::sample $track 0.37]}] [expr {[${P}::sample_at 0.37] eq $kept}]] {1 1}
+${P}::load_track $open $m
+testkit same player_sample_of_the_track_loaded [${P}::sample_at 0.37] [::foldpark::track::sample $open 0.37]
+${P}::load_track $track $m
 ${P}::unload_track
 ::foldpark::scene::clear
 testkit same player_cruise_views_back [dict get [views_all] $m] $viewBeforeCruise
 testkit same player_cruise_display_back [display_state] $disp0
 mol delete $m
-testkit done -min 60
+testkit done -min 67

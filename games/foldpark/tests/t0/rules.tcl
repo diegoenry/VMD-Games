@@ -54,4 +54,11 @@ testkit same "the README's three.js credit names every file that ports three.js"
 foreach l {LICENSE LICENSE-FoldPark LICENSE-three.js} {
     testkit same "$l travels with the shared files" [vmdkit files read_text [file join $shared $l]] [vmdkit files read_text [file join $root $l]]
 }
-testkit done -min 11
+# VMD's lassign is a script procedure, some ten times slower than Tcl's: none where the
+# code runs for every sample, atom or tick
+set slow {}
+foreach f [concat [lsort [glob -directory $shared *.tcl]] [lmap n {track ride player contacts} { file join $root lib $n.tcl }]] {
+    if {[regexp -line {^[^#\n]*\mlassign\M} [vmdkit files read_text $f]]} { lappend slow [file tail $f] }
+}
+testkit same "no lassign in the vectors, the curves, the cars, the chain, the track, the ride and the player" $slow {}
+testkit done -min 12

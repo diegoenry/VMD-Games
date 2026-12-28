@@ -286,7 +286,7 @@ proc ::virusassembler::shell::outline {lattice centres} {
                     set theta [expr {acos(min(1.0, [::virusassembler::vec::dot $n [lindex $normals $k]]))}]
                     set up [expr {$up + [::virusassembler::vec::dist $m [lindex $centres $k]] * tan($theta / 2) / 3}]
                 }
-                dict set corner $key [::virusassembler::vec::along $m $n $up]
+                dict set corner $key [::virusassembler::vec::addscaled $m $n $up]
             }
             lappend mine [dict get $corner $key]
         }
@@ -398,7 +398,7 @@ proc ::virusassembler::shell::fit {A B} {
     set p [::virusassembler::vec::mean $A]; set q [::virusassembler::vec::mean $B]
     foreach k {xx xy xz yx yy yz zx zy zz} { set s($k) 0.0 }
     foreach a $A b $B {
-        lassign $a x y z; lassign $b u v w
+        foreach {x y z} $a break; foreach {u v w} $b break
         set x [expr {$x - [lindex $p 0]}]; set y [expr {$y - [lindex $p 1]}]; set z [expr {$z - [lindex $p 2]}]
         set s(xx) [expr {$s(xx) + $x * $u}]; set s(xy) [expr {$s(xy) + $x * $v}]; set s(xz) [expr {$s(xz) + $x * $w}]
         set s(yx) [expr {$s(yx) + $y * $u}]; set s(yy) [expr {$s(yy) + $y * $v}]; set s(yz) [expr {$s(yz) + $y * $w}]
@@ -552,9 +552,18 @@ proc ::virusassembler::shell::tween {A B steps} {
     for {set k 0} {$k < $steps} {incr k} {
         set u [expr {$k / double($steps - 1)}]
         set m [::virusassembler::vec::turning $axis [expr {$u * $angle}]]
-        set c [::virusassembler::vec::along $p [::virusassembler::vec::sub $q $p] $u]
+        set c [::virusassembler::vec::addscaled $p [::virusassembler::vec::sub $q $p] $u]
         foreach i {3 7 11} v $c { set m [lreplace $m $i $i $v] }
-        lappend out [lmap a $from r $rest { ::virusassembler::vec::moved $m [::virusassembler::vec::along $a $r $u] }]
+        # (vec::moved of vec::addscaled, written out: this is done for every point at every
+        # step, while a game is played)
+        foreach {m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12} $m break
+        set now {}
+        foreach a $from r $rest {
+            foreach {ax ay az} $a break; foreach {rx ry rz} $r break
+            set x [expr {$ax + $u * $rx}]; set y [expr {$ay + $u * $ry}]; set z [expr {$az + $u * $rz}]
+            lappend now [list [expr {$m1 * $x + $m2 * $y + $m3 * $z + $m4}] [expr {$m5 * $x + $m6 * $y + $m7 * $z + $m8}] [expr {$m9 * $x + $m10 * $y + $m11 * $z + $m12}]]
+        }
+        lappend out $now
     }
     return $out
 }

@@ -26,7 +26,7 @@ set ::kinesinrun::hud::S(route) {}
 
 # The places of a status: name {x0 y0 x1 y1} …
 proc ::kinesinrun::hud::boxes {st w h} {
-    lassign [Scale $w $h] k a
+    foreach {k a} [Scale $w $h] break
     set l [expr {-$a + 0.04 * $k}]
     set r [expr {$a - 0.04 * $k}]
     set top [expr {1 - 0.04 * $k}]
@@ -80,7 +80,7 @@ proc ::kinesinrun::hud::Powers {st} {
 # All that is written for a status: {place x y size hue text} each.
 proc ::kinesinrun::hud::words {st w h} {
     variable CAUSES
-    lassign [Scale $w $h] k a
+    foreach {k a} [Scale $w $h] break
     set b [boxes $st $w $h]
     set c [dict get $st circuit]
     set out {}
@@ -224,7 +224,7 @@ proc ::kinesinrun::hud::route {c p} {
     set n [expr {max(1e-6, hypot($dx, $dz))}]
     set line {}
     for {set i 0} {$i <= 120} {incr i} {
-        lassign [lindex [::kinesinrun::course::at $p [expr {[dict get $c length] * $i / 120.0}]] 0] x y z
+        foreach {x y z} [lindex [::kinesinrun::course::at $p [expr {[dict get $c length] * $i / 120.0}]] 0] break
         lappend line [list [expr {($x * $dx + $z * $dz) / $n}] $y]
     }
     set xs [lmap q $line { lindex $q 0 }]
@@ -236,11 +236,11 @@ proc ::kinesinrun::hud::route {c p} {
 }
 proc ::kinesinrun::hud::OnRoute {box k part} {
     variable S
-    lassign $box x0 y0 x1 y1
+    foreach {x0 y0 x1 y1} $box break
     set f [expr {120 * max(0.0, min(1.0, $part))}]
     set i [expr {min(119, int($f))}]
-    lassign [lindex $S(route) $i] a b
-    lassign [lindex $S(route) [expr {$i + 1}]] c d
+    foreach {a b} [lindex $S(route) $i] break
+    foreach {c d} [lindex $S(route) [expr {$i + 1}]] break
     set t [expr {$f - $i}]
     list [expr {$x0 + 0.05 * $k + ($x1 - $x0 - 0.10 * $k) * ($a + $t * ($c - $a))}] [expr {$y0 + 0.05 * $k + ($y1 - $y0 - 0.15 * $k) * ($b + $t * ($d - $b))}]
 }
@@ -263,8 +263,8 @@ proc ::kinesinrun::hud::paint {st dt {flash 0} {hue hazard}} {
     set S(pulse) [expr {$S(pulse) * exp(-$dt / 0.15)}]
     dict set st banner ""
     if {$S(t) < $S(until)} { dict set st banner $S(banner) }
-    lassign [display get size] w h
-    lassign [Scale $w $h] k a
+    foreach {w h} [display get size] break
+    foreach {k a} [Scale $w $h] break
     set boxes [boxes $st $w $h]
     set key [list $w $h $boxes]
     if {$key ne $S(key)} { set S(key) $key; Back $boxes $k }
@@ -273,12 +273,12 @@ proc ::kinesinrun::hud::paint {st dt {flash 0} {hue hazard}} {
     graphics $m materials off
     # boxes, discs, lines, words, in this order: VMD lights what comes after a line
     foreach {name box} $boxes {
-        lassign $box x0 y0 x1 y1
+        foreach {x0 y0 x1 y1} $box break
         switch $name {
             powers {
                 set y [expr {$y1 - 0.055 * $k}]
                 foreach p [Powers $st] {
-                    lassign $p - ph part
+                    foreach {- ph part} $p break
                     Hue $m $ph
                     set from [expr {$x0 + 0.30 * $k}]
                     Box $m $from $y [expr {$from + 0.27 * $k * max(0.02, $part)}] [expr {$y + 0.028 * $k}] 1
@@ -305,7 +305,7 @@ proc ::kinesinrun::hud::paint {st dt {flash 0} {hue hazard}} {
     }
     if {$flash > 0} { Edges $m $a [expr {0.045 * $flash}] $hue }
     foreach {name box} $boxes {
-        lassign $box x0 y0 x1 y1
+        foreach {x0 y0 x1 y1} $box break
         switch $name {
             counter {
                 for {set i 0} {$i < 3} {incr i} {
@@ -319,7 +319,7 @@ proc ::kinesinrun::hud::paint {st dt {flash 0} {hue hazard}} {
             ring { Ring $m $box $k $st }
             route {
                 Hue $m gold
-                lassign [OnRoute $box $k [expr {[dict get $st s] / [dict get $st circuit length]}]] x y
+                foreach {x y} [OnRoute $box $k [expr {[dict get $st s] / [dict get $st circuit length]}]] break
                 Disc $m $x $y [expr {0.024 * $k}] 3
             }
             card {
@@ -340,7 +340,7 @@ proc ::kinesinrun::hud::paint {st dt {flash 0} {hue hazard}} {
         }
     }
     foreach t [words $st $w $h] {
-        lassign $t - x y size thue text
+        foreach {- x y size thue text} $t break
         Hue $m $thue
         graphics $m text [At $x $y 5] $text size [format %.3f $size] thickness [format %.1f [expr {max(1.0, $size * $h / 560.0)}]]
     }
@@ -350,10 +350,13 @@ proc ::kinesinrun::hud::paint {st dt {flash 0} {hue hazard}} {
 # of the next object are lit.
 proc ::kinesinrun::hud::Ring {m box k st} {
     variable HUES
-    lassign $box x0 y0 x1 y1
+    foreach {x0 y0 x1 y1} $box break
     set x [expr {($x0 + $x1) / 2}]
     set y [expr {($y0 + $y1) / 2 - 0.012 * $k}]
-    lassign [lindex [dict get $st circuit events] [dict get $st next]] - kind lane
+    # ("" after the last object)
+    set ahead [lindex [dict get $st circuit events] [dict get $st next]]
+    set kind [lindex $ahead 1]
+    set lane [lindex $ahead 2]
     for {set i 0} {$i < 13} {incr i} {
         set a [expr {2 * acos(-1) * ($i - [dict get $st x]) / 13}]
         set hue bead2
@@ -382,7 +385,7 @@ proc ::kinesinrun::hud::Back {boxes k} {
     }
     foreach {name box} $boxes {
         if {$name in {name banner}} continue
-        lassign $box x0 y0 x1 y1
+        foreach {x0 y0 x1 y1} $box break
         Hue $m bead2
         foreach {a b c d} [list $x0 $y0 $x1 $y0 $x1 $y0 $x1 $y1 $x1 $y1 $x0 $y1 $x0 $y1 $x0 $y0] {
             graphics $m line [At $a $b 1] [At $c $d 1] width 1

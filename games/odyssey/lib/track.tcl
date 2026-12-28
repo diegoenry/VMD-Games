@@ -15,7 +15,7 @@ proc ::odyssey::track::Step {run c} { variable STEP; ::odyssey::rescue::step $ru
 proc ::odyssey::track::told {events} {
     set out {}
     foreach e $events {
-        lassign $e what kind - room
+        foreach {what kind - room} $e break
         switch $what {
             took { lappend out [dict get {kite kite air oxygen log item kit item} $kind] }
             through { lappend out [dict get {exit exit valve gate} $kind] }
@@ -32,7 +32,7 @@ proc ::odyssey::track::best {tracks} {
     set most -1
     set i 0
     foreach t $tracks {
-        lassign [moment $t] from to
+        foreach {from to} [moment $t] break
         set sum 0
         foreach e [dict get $t events] { if {[lindex $e 0] >= $from && [lindex $e 0] <= $to} { incr sum [dict get $WORTH [lindex $e 1]] } }
         if {$sum >= $most} { set most $sum; set best [list $i $from $to] }

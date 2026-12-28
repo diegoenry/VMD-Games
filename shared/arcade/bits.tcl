@@ -34,7 +34,7 @@ proc Bit {place speed life radius hue {glow 0} {fall 0} {home 0}} {
 
 # n bits from a place, thrown away from the track at up to v m/s, and along at f m/s.
 proc Burst {n place stand v along life radius hue {glow 0} {fall 9}} {
-    lassign $stand - out side fwd
+    foreach {- out side fwd} $stand break
     for {set i 0} {$i < $n} {incr i} {
         set speed [@GAME@::camera::Move {0 0 0} $side [expr {$v * [Any]}] $out [expr {$v * (0.55 + 0.45 * [Any])}] $fwd [expr {$along + 0.6 * $v * [Any]}]]
         Bit $place $speed [expr {$life * (0.8 + 0.2 * [Any])}] [expr {$radius * (0.75 + 0.25 * [Any])}] $hue $glow $fall
@@ -57,18 +57,19 @@ proc flash {} { variable S; return $S(flash) }
 
 proc flash_hue {} { variable S; return $S(flashhue) }
 
-# What is to be drawn, for a pose of the camera: {radius hue place glow} each.
+# What is to be drawn, for a pose of the camera: {radius hue place glow} each. (It runs for
+# every bit of every picture: no lassign, which in VMD is a slow procedure.)
 proc shapes {pose} {
     variable S
-    lassign $S(out) ox oy oz
+    foreach {ox oy oz} $S(out) break
     set goal [@GAME@::camera::Move [dict get $pose eye] [dict get $pose back] -7.0 [dict get $pose right] -5.4 [dict get $pose up] 3.2]
     set shapes {}
     foreach b $S(bits) {
-        lassign $b born life place speed fall radius hue glow home
+        foreach {born life place speed fall radius hue glow home} $b break
         set t [expr {$S(t) - $born}]
         if {$t >= $life} continue
-        lassign $place x y z
-        lassign $speed u v w
+        foreach {x y z} $place break
+        foreach {u v w} $speed break
         set g [expr {0.5 * $fall * $t * $t}]
         set at [list [expr {$x + $u * $t - $ox * $g}] [expr {$y + $v * $t - $oy * $g}] [expr {$z + $w * $t - $oz * $g}]]
         set k [expr {double($t) / $life}]
@@ -87,17 +88,20 @@ proc mols {} {
     list [@GAME@::stage::made bits "$TITLE dust"] [@GAME@::stage::made sparks "$TITLE sparks"]
 }
 
+# (A colour is said when it is another than the last one said in that molecule, not for
+# each bit.)
 proc paint {pose} {
-    lassign [mols] m g
-    foreach {x material} [list $m [set @GAME@::stage::SURFACE] $g [set @GAME@::stage::GLOW]] {
+    set both [mols]
+    foreach x $both material [list [set @GAME@::stage::SURFACE] [set @GAME@::stage::GLOW]] {
         graphics $x delete all
         graphics $x materials on
         graphics $x material $material
+        set said($x) ""
     }
     foreach shape [shapes $pose] {
-        lassign $shape r hue at glow
-        set x [lindex [list $m $g] $glow]
-        graphics $x color $hue
+        foreach {r hue at glow} $shape break
+        set x [lindex $both $glow]
+        if {$hue ne $said($x)} { graphics $x color $hue; set said($x) $hue }
         graphics $x sphere $at radius $r resolution 7
     }
 }

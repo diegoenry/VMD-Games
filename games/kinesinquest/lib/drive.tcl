@@ -8,7 +8,6 @@
 # States: closed title play paused ending clear over. ending: the last moments of a level.
 
 package require Tcl 8.6-
-package require vmdkit
 package require vmdgames::arcade 0.1
 package require kinesinquest::rules 0.1
 package require kinesinquest::records 0.1
@@ -20,7 +19,6 @@ package require kinesinquest::pad 0.1
 namespace eval ::kinesinquest::drive {
     namespace export on off start stop press release stick status state run sound calm gamepad keyed lost_focus
     variable NAMES {left right jump duck boost shoot put go back pause sound calm}
-    variable State closed
     variable St {}             ;# the run
     variable Level 0           ;# the one chosen
     variable Down {}           ;# keys held
@@ -29,19 +27,8 @@ namespace eval ::kinesinquest::drive {
     variable Now {}            ;# keys just pressed, not yet seen by the rules
     variable Owed 0.0          ;# time not stepped yet
     variable Still 0.0         ;# seconds the rules stand still (a hit)
-    variable Since 0.0         ;# seconds in this state
     variable Record 0          ;# this run is the best of its level
-    variable PadWas 0
-    variable Used keys         ;# what was used last: keys or pad
     variable GUARD 0.35        ;# seconds in which a card takes no key: it came up under a busy thumb
-}
-
-proc ::kinesinquest::drive::Go {state} {
-    variable State
-    variable Since
-    if {$state ne $State} { set Since 0.0 }
-    set State $state
-    Tell state $state
 }
 
 # --- open and closed -----------------------------------------------------------------------------
@@ -54,30 +41,10 @@ proc ::kinesinquest::drive::start {} {
     variable St {}
     # (one can be played by its number before it is open)
     variable Level [expr {min($Level, [levels] - 1)}]
-    if {$opened} {
-        ::kinesinquest::sound::start
-        set ::kinesinquest::sound::Changed {::kinesinquest::drive::Tell sound}
-        set ::kinesinquest::pad::Changed ::kinesinquest::drive::PadIs
-        set ::kinesinquest::pad::Event ::kinesinquest::drive::PadSays
-        ::kinesinquest::pad::start
-        PadIs [::kinesinquest::pad::state]
-    }
+    if {$opened} Opened
     ::kinesinquest::sound::music_for ""
     Go title
     Again
-}
-
-proc ::kinesinquest::drive::stop {} {
-    variable State
-    Rest
-    # (the controller may have been asked for with no game open)
-    ::kinesinquest::pad::stop
-    Alone 0
-    if {$State eq "closed"} return
-    ::kinesinquest::sound::stop
-    Clean
-    variable St {}
-    Go closed
 }
 
 # Nothing is pending and no button held. A direction still held stays: a stick at its stop
@@ -174,8 +141,6 @@ proc ::kinesinquest::drive::press {name} {
         }
     }
 }
-proc ::kinesinquest::drive::release {name} { variable Down; dict unset Down $name }
-
 # The stick, each way from -1 to 1, y down. (Near the middle it is not quite still; pointed
 # more down than along it ducks, and still says which way to crawl.)
 proc ::kinesinquest::drive::stick {x y} {
@@ -224,65 +189,16 @@ proc ::kinesinquest::drive::Begin {} {
 }
 proc ::kinesinquest::drive::Halt {} { variable St; ::kinesinquest::sound::heard pause $St; Clean; Go paused }
 
-# A key of the keyboard, down or up.
-proc ::kinesinquest::drive::keyed {name down} {
-    variable Used keys
-    if {$down} { press $name } else { release $name }
-}
-
-# The keyboard is another window's: no key is held, and play waits, unless it is played with
-# the controller.
-proc ::kinesinquest::drive::lost_focus {} {
-    variable State
-    variable Used
-    if {$Used eq "pad"} return
-    variable Down {}
-    if {$State eq "play"} { Halt }
-}
-
 # --- the controller ----------------------------------------------------------------------------------------
 
-proc ::kinesinquest::drive::PadIs {state} {
-    variable State
-    variable PadWas
-    if {$PadWas && $state ne "connected" && $State eq "play"} { Halt }
-    set PadWas [expr {$state eq "connected"}]
-    if {$PadWas} { Alone 1 }
-    variable Used [lindex {keys pad} $PadWas]
-    if {!$PadWas} { variable Stick 0.0; variable Low 0; variable Down {} }
-    Tell pad
+# What a button of the controller does. (Menu begins and goes on, too.)
+proc ::kinesinquest::drive::Does {button} {
+    set does [dict get {A jump B put X shoot Y shoot LB boost RB boost LT boost RT boost MENU pause VIEW back LEFT left RIGHT right UP jump DOWN duck} $button]
+    if {$does eq "pause" && [state] ni {play paused}} { return go }
+    return $does
 }
 
-# What the controller says: stick x y | down button | up button.
-proc ::kinesinquest::drive::PadSays {what args} {
-    variable Used
-    if {$what eq "stick"} {
-        if {hypot([lindex $args 0], [lindex $args 1]) > 0.35} { set Used pad }
-        stick {*}$args
-        return
-    }
-    set Used pad
-    set does [dict get {A jump B put X shoot Y shoot LB boost RB boost LT boost RT boost MENU pause VIEW back LEFT left RIGHT right UP jump DOWN duck} [lindex $args 0]]
-    # (Menu begins and goes on, too)
-    if {$does eq "pause" && [state] ni {play paused}} { set does go }
-    if {$what eq "down"} { press $does } else { release $does }
-}
-
-# --- choices, and where the game is -----------------------------------------------------------------------------
-
-proc ::kinesinquest::drive::sound {{on ""}} {
-    if {$on ne ""} { ::kinesinquest::sound::mute [expr {!$on}]; Tell sound }
-    expr {![::kinesinquest::sound::muted]}
-}
-proc ::kinesinquest::drive::calm {{on ""}} {
-    if {$on ne ""} { ::kinesinquest::records::choose calm [expr {!!$on}]; Tell sound }
-    ::kinesinquest::records::choice calm 0
-}
-proc ::kinesinquest::drive::gamepad {{on ""}} {
-    if {$on ne ""} { if {$on} { ::kinesinquest::pad::start } else { ::kinesinquest::pad::stop } }
-    ::kinesinquest::pad::state
-}
-proc ::kinesinquest::drive::state {} { variable State; return $State }
+# --- where the game is ----------------------------------------------------------------------------
 
 proc ::kinesinquest::drive::status {} {
     variable State

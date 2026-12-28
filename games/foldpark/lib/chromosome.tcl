@@ -160,8 +160,8 @@ proc ::foldpark::chromosome::Spacings {run} {
     foreach b $run {
         set p [list [dict get $b x] [dict get $b y] [dict get $b z]]
         if {$prev ne ""} {
-            lassign $prev ax ay az
-            lassign $p bx by bz
+            foreach {ax ay az} $prev break
+            foreach {bx by bz} $p break
             set d [expr {sqrt(($ax - $bx) ** 2 + ($ay - $by) ** 2 + ($az - $bz) ** 2)}]
             if {$d > 0} { lappend out $d }
         }
@@ -190,7 +190,7 @@ proc ::foldpark::chromosome::structure {polymers} {
     set distances {}
     set chains {}
     foreach pair $runs {
-        lassign $pair id run
+        foreach {id run} $pair break
         lappend distances {*}[Spacings $run]
         set residues {}
         foreach b $run {
@@ -352,7 +352,7 @@ proc ::foldpark::chromosome::Polymers {m} {
     set polymers [dict create]
     set names [dict create]
     foreach row $rows k $known {
-        lassign $row index type resid chain segname x y z beta occupancy
+        foreach {index type resid chain segname x y z beta occupancy} $row break
         set key [list $chain $segname]
         if {![dict exists $names $key]} {
             set name $segname
@@ -364,7 +364,7 @@ proc ::foldpark::chromosome::Polymers {m} {
         }
         set name [dict get $names $key]
         if {$k ne ""} {
-            lassign $k start end breaks
+            foreach {start end breaks} $k break
             if {$breaks && [dict exists $polymers $name]} { dict lappend polymers $name {} }
         } else {
             set start [expr {round($beta)}]
@@ -382,7 +382,7 @@ proc ::foldpark::chromosome::Polymers {m} {
 # The pieces molecule m offers: {key label count isNucleic isChromosome} each.
 proc ::foldpark::chromosome::pieces {m} {
     lmap run [Runs [Polymers $m]] {
-        lassign $run id beads
+        foreach {id beads} $run break
         dict create key [list chromosome $id] label $id count [llength $beads] isNucleic 0 isChromosome 1
     }
 }

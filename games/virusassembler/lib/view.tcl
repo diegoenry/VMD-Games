@@ -26,7 +26,7 @@ proc ::virusassembler::view::frame_of {level site spin} {
 
 # The move that takes coordinates in a frame to the shell's.
 proc ::virusassembler::view::Into {frame} {
-    lassign $frame e1 e2 n c
+    foreach {e1 e2 n c} $frame break
     concat {*}[lmap a $e1 b $e2 d $n t $c {list $a $b $d $t}]
 }
 
@@ -36,7 +36,7 @@ proc ::virusassembler::view::carry {level piece site spin {out 0.0}} {
     set first [lindex [dict get $piece from] 0]
     set came [lsearch -integer [lindex [dict get $level nb] $first] [lindex [dict get $piece came] 0]]
     set to [frame_of $level $site $spin]
-    lset to 3 [::virusassembler::vec::along [lindex $to 3] [lindex $to 2] $out]
+    lset to 3 [::virusassembler::vec::addscaled [lindex $to 3] [lindex $to 2] $out]
     ::virusassembler::vec::compose [Into $to] [::virusassembler::vec::back [Into [frame_of $level $first $came]]]
 }
 
@@ -76,21 +76,21 @@ proc ::virusassembler::view::turned {R level site} {
 
 # The share u of the way from turn A to turn B.
 proc ::virusassembler::view::between {A B u} {
-    lassign [::virusassembler::vec::turn_of [::virusassembler::vec::compose $B [::virusassembler::vec::back $A]]] axis angle
+    foreach {axis angle} [::virusassembler::vec::turn_of [::virusassembler::vec::compose $B [::virusassembler::vec::back $A]]] break
     ::virusassembler::vec::compose [::virusassembler::vec::turning $axis [expr {$u * $angle}]] $A
 }
 
 # The point the view of a site turns about: under it, as deep as the level says.
 proc ::virusassembler::view::pivot {level site} {
-    ::virusassembler::vec::along [lindex [dict get $level centre] $site] [lindex [dict get $level normal] $site] [expr {-[dict get $level depth]}]
+    ::virusassembler::vec::addscaled [lindex [dict get $level centre] $site] [lindex [dict get $level normal] $site] [expr {-[dict get $level depth]}]
 }
 
 # VMD's matrices {center rotate scale global}: the turn about the point looked at, the
 # scale, and where on the screen that point is.
 proc ::virusassembler::view::matrices {R focus scale shift} {
-    lassign $focus x y z
-    lassign $R a b c - d e f - g h i -
-    lassign $shift u v w
+    foreach {x y z} $focus break
+    foreach {a b c - d e f - g h i -} $R break
+    foreach {u v w} $shift break
     list [list [list 1 0 0 [expr {-$x}]] [list 0 1 0 [expr {-$y}]] [list 0 0 1 [expr {-$z}]] {0 0 0 1}] \
         [list [list $a $b $c 0] [list $d $e $f 0] [list $g $h $i 0] {0 0 0 1}] \
         [list [list $scale 0 0 0] [list 0 $scale 0 0] [list 0 0 $scale 0] {0 0 0 1}] \
@@ -139,12 +139,12 @@ proc ::virusassembler::view::step {level sites site R key} {
 # is taken toward a higher number, to the right toward a lower, so that going there
 # and back changes nothing.)
 proc ::virusassembler::view::kept_spin {level site spin to ring} {
-    lassign [frame_of $level $site $spin] e1 - n
+    foreach {e1 - n} [frame_of $level $site $spin] break
     set m [lindex [dict get $level normal] $to]
     set there [::virusassembler::vec::moved [Bring $n $m] $e1]
     set aside [::virusassembler::vec::cross $m $there]
     if {$to < $site} { set aside [::virusassembler::vec::mul $aside -1] }
-    set there [::virusassembler::vec::along $there $aside 0.01]
+    set there [::virusassembler::vec::addscaled $there $aside 0.01]
     set best 0; set most -2
     for {set k 0} {$k < $ring} {incr k} {
         set d [::virusassembler::vec::dot $there [lindex [frame_of $level $to $k] 0]]

@@ -56,7 +56,7 @@ set pose [pose]
 set side {}
 foreach x [shapes] {
     set d [lmap a [lindex $x 2] e [dict get $pose eye] { expr {$a - $e} }]
-    lappend side [expr {[::kinesinrun::camera::Dot $d [dict get $pose right]] < 0 && [::kinesinrun::camera::Dot $d [dict get $pose up]] > 0}]
+    lappend side [expr {[::kinesinrun::camera::dot $d [dict get $pose right]] < 0 && [::kinesinrun::camera::dot $d [dict get $pose up]] > 0}]
 }
 testkit check "a pickup's sparks go to the counter" {[llength $side] > 0 && 0 ni $side}
 

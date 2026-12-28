@@ -17,10 +17,9 @@ namespace eval ::virusassembler::hotkeys {
         if {[string length $::virusassembler::hotkeys::_k] == 1} { lappend KEYS [string toupper $::virusassembler::hotkeys::_k] }
     }
     unset ::virusassembler::hotkeys::_k
-    # a window that may hand its keys over: 1, 0, or "" to look for Tk
-    variable Able ""
-    variable Kept ""
 }
+# (able, take command, put_back)
+::vmdgames::hotkeys::keeper ::virusassembler::hotkeys
 
 # What a key does: an action and its word, or "".
 proc ::virusassembler::hotkeys::action {keysym} {
@@ -29,29 +28,6 @@ proc ::virusassembler::hotkeys::action {keysym} {
     if {[string length $keysym] == 1} { set keysym [string tolower $keysym] }
     if {[dict exists $ACTIONS $keysym]} { return [dict get $ACTIONS $keysym] }
     return ""
-}
-
-proc ::virusassembler::hotkeys::able {} {
-    variable Able
-    if {$Able ne ""} { return $Able }
-    ::vmdgames::hotkeys::able
-}
-
-# Each key of the game runs command with the key's keysym.
-proc ::virusassembler::hotkeys::take {command} {
-    variable KEYS
-    variable Kept
-    if {$Kept ne ""} return
-    set Kept [::vmdgames::hotkeys::take $KEYS $command]
-    return ""
-}
-
-proc ::virusassembler::hotkeys::put_back {} {
-    variable Kept
-    if {$Kept eq ""} return
-    set was $Kept
-    set Kept ""
-    ::vmdgames::hotkeys::put_back $was
 }
 
 package provide virusassembler::hotkeys 0.1.0

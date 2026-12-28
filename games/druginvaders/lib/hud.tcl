@@ -7,7 +7,8 @@ package require druginvaders::story 0.1
 package require druginvaders::rules 0.1
 
 namespace eval ::druginvaders::hud {
-    namespace import ::druginvaders::view::Pic ::druginvaders::view::Word ::druginvaders::view::Stroke ::druginvaders::view::Panel
+    ::druginvaders::canvas::into [namespace current]
+    foreach {mine its} {Pad pad_used By by} { interp alias {} [namespace current]::$mine {} ::druginvaders::drive::$its }
     namespace import ::druginvaders::targets::of ::druginvaders::targets::drug
     namespace export screen
     variable KEYS {X "J  Z" Y "I  X" A "K  C" B "L  V"}
@@ -16,10 +17,6 @@ namespace eval ::druginvaders::hud {
     variable Gold #ffd769
 }
 
-proc ::druginvaders::hud::Pad {} { expr {$::druginvaders::drive::Used eq "pad"} }
-# Words for the controller or for the keyboard.
-proc ::druginvaders::hud::By {pad keys} { if {[Pad]} { return $pad }; return $keys }
-proc ::druginvaders::hud::Number {n} { while {[regsub {^(\d+)(\d{3})} $n {\1 \2} n]} {}; return $n }
 
 # The screen of a state, over the field when there is one.
 proc ::druginvaders::hud::screen {state st} {

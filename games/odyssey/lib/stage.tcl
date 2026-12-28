@@ -131,24 +131,24 @@ proc ::odyssey::stage::look {pose} {
 proc ::odyssey::stage::put {m place {turn {{1 0 0} {0 1 0} {0 0 1}}} {k 1.0} {middle {0 0 0}} {first ""}} {
     variable Eye
     variable Rows
-    lassign $middle a b c
+    foreach {a b c} $middle break
     if {$first ne ""} {
         # VMD keeps only the shift of a center_matrix, so its turn F goes with the others:
         # turn (F p + t - middle) = (turn F) (p + F' (t - middle)), F' being F the other way
-        lassign $first f0 f1 f2
+        foreach {f0 f1 f2} $first break
         set turn [times $turn [lmap row [list $f0 $f1 $f2] { lrange $row 0 2 }]]
         set u [expr {[lindex $f0 3] - $a}]
         set v [expr {[lindex $f1 3] - $b}]
         set w [expr {[lindex $f2 3] - $c}]
-        lassign [lmap i {0 1 2} { expr {-([lindex $f0 $i] * $u + [lindex $f1 $i] * $v + [lindex $f2 $i] * $w)} }] a b c
+        foreach {a b c} [lmap i {0 1 2} { expr {-([lindex $f0 $i] * $u + [lindex $f1 $i] * $v + [lindex $f2 $i] * $w)} }] break
     }
     set own [list [list 1 0 0 [expr {-$a}]] [list 0 1 0 [expr {-$b}]] [list 0 0 1 [expr {-$c}]] {0 0 0 1}]
-    lassign $turn tx ty tz
-    lassign $tx xx xy xz
-    lassign $ty yx yy yz
-    lassign $tz zx zy zz
-    lassign $place px py pz
-    lassign $Eye ex ey ez
+    foreach {tx ty tz} $turn break
+    foreach {xx xy xz} $tx break
+    foreach {yx yy yz} $ty break
+    foreach {zx zy zz} $tz break
+    foreach {px py pz} $place break
+    foreach {ex ey ez} $Eye break
     set dx [expr {$px - $ex}]
     set dy [expr {$py - $ey}]
     set dz [expr {$pz - $ez}]
@@ -156,7 +156,7 @@ proc ::odyssey::stage::put {m place {turn {{1 0 0} {0 1 0} {0 0 1}}} {k 1.0} {mi
     set at {}
     # (VMD's eye is at z 2)
     foreach row $Rows more {0 0 2} {
-        lassign $row u v w
+        foreach {u v w} $row break
         lappend rot [list [expr {$u * $xx + $v * $yx + $w * $zx}] [expr {$u * $xy + $v * $yy + $w * $zy}] [expr {$u * $xz + $v * $yz + $w * $zz}] 0]
         lappend at [expr {$u * $dx + $v * $dy + $w * $dz + $more}]
     }
@@ -194,9 +194,9 @@ proc ::odyssey::stage::turn {axis degrees} {
     }
 }
 proc ::odyssey::stage::times {a b} {
-    lassign $b p q r
+    foreach {p q r} $b break
     lmap row $a {
-        lassign $row u v w
+        foreach {u v w} $row break
         lmap i $p j $q k $r { expr {$u * $i + $v * $j + $w * $k} }
     }
 }

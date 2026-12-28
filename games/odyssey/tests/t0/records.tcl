@@ -7,7 +7,7 @@ testkit begin records
 package require odyssey::records
 namespace eval ::r { namespace import ::odyssey::records::* }
 set log {}
-vmdkit logto [list apply {{level text} { lappend ::log $text }}]
+::vmdgames::arcade::say_to [list apply {{level text} { lappend ::log $text }}]
 
 testkit same "none at first" [::r::best 1] ""
 testkit same "kept" [list [::r::add 1 {score 5000 medal silver route shelter retries 1}] [::r::best 1]] {1 {score 5000 medal silver route shelter retries 1}}

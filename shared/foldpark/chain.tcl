@@ -14,6 +14,7 @@
 # an R {resName resSeq iCode x y z ss bFactor index}.
 
 package require Tcl 8.6-
+package require vmdgames::vec 0.1
 package require vmdkit
 package require vmdkit::vmd
 
@@ -70,27 +71,18 @@ proc ::foldpark::chain::Dist {a b} {
 proc ::foldpark::chain::Dihedral {p0 p1 p2 p3} {
     set P {}
     foreach p [list $p0 $p1 $p2 $p3] { lappend P [list [dict get $p x] [dict get $p y] [dict get $p z]] }
-    lassign $P a b c d
+    foreach {a b c d} $P break
     set b1 [lmap u $b v $a {expr {$u - $v}}]
     set b2 [lmap u $c v $b {expr {$u - $v}}]
     set b3 [lmap u $d v $c {expr {$u - $v}}]
-    set n1 [Cross $b1 $b2]
-    set n2 [Cross $b2 $b3]
-    lassign $b2 x y z
+    set n1 [::vmdgames::vec::cross $b1 $b2]
+    set n2 [::vmdgames::vec::cross $b2 $b3]
+    foreach {x y z} $b2 break
     set l [expr {hypot(hypot($x, $y), $z)}]
     if {$l == 0} { set l 1e-9 }
-    set m1 [Cross $n1 [list [expr {$x / $l}] [expr {$y / $l}] [expr {$z / $l}]]]
-    expr {atan2([Dot $m1 $n2], [Dot $n1 $n2]) * (180 / acos(-1))}
+    set m1 [::vmdgames::vec::cross $n1 [list [expr {$x / $l}] [expr {$y / $l}] [expr {$z / $l}]]]
+    expr {atan2([::vmdgames::vec::dot $m1 $n2], [::vmdgames::vec::dot $n1 $n2]) * (180 / acos(-1))}
 }
-proc ::foldpark::chain::Cross {u v} {
-    lassign $u ux uy uz
-    lassign $v vx vy vz
-    list [expr {$uy * $vz - $uz * $vy}] [expr {$uz * $vx - $ux * $vz}] [expr {$ux * $vy - $uy * $vx}]
-}
-proc ::foldpark::chain::Dot {u v} {
-    expr {[lindex $u 0] * [lindex $v 0] + [lindex $u 1] * [lindex $v 1] + [lindex $u 2] * [lindex $v 2]}
-}
-
 # Secondary structure from the guide atoms alone, P-SEA style
 # (inferSecondaryStructureGeometric): residues are dicts with x y z.
 proc ::foldpark::chain::geometric_ss {residues isNucleic} {
@@ -159,13 +151,13 @@ proc ::foldpark::chain::Group {rows} {
     # a chain value that is blank, or shared by several segments, gives way to segments
     set segs [dict create]
     foreach residue $order {
-        lassign [dict get $pick $residue] - - - - - - chain segname
+        foreach {- - - - - - chain segname} [dict get $pick $residue] break
         dict set segs $chain $segname 1
     }
     set pieces [dict create]
     foreach residue $order {
         set row [dict get $pick $residue]
-        lassign $row index - name resname resid insertion chain segname x y z beta fragment
+        foreach {index - name resname resid insertion chain segname x y z beta fragment} $row break
         if {[string trim $chain] eq "" || [dict size [dict get $segs $chain]] > 1} {
             set key [list segname $segname]
         } else {
@@ -179,7 +171,7 @@ proc ::foldpark::chain::Group {rows} {
         if {[llength $prows] < $MIN_RESIDUES} continue
         set nucleic 0
         foreach row $prows { if {[lindex $row 2] in {C4' C4* P}} { incr nucleic } }
-        lassign $key kind id
+        foreach {kind id} $key break
         if {$kind eq "chain"} { set label "chain $id" } else { set label "segment $id" }
         lappend out [dict create key $key label $label id $id isNucleic [expr {$nucleic > [llength $prows] * 0.5}] rows $prows]
     }
@@ -212,8 +204,9 @@ proc ::foldpark::chain::Bonded {prows} {
             set row [lindex $prows $i]
             set step $STEP_NUCLEIC
             if {[dict exists $STEP [lindex $row 2]]} { set step [dict get $STEP [lindex $row 2]] }
-            lassign [lrange $row 6 8] x y z
-            lassign [lrange [lindex $prows [expr {$i - 1}]] 6 8] px py pz
+            set before [lindex $prows [expr {$i - 1}]]
+            set x [lindex $row 6]; set y [lindex $row 7]; set z [lindex $row 8]
+            set px [lindex $before 6]; set py [lindex $before 7]; set pz [lindex $before 8]
             if {hypot(hypot($x - $px, $y - $py), $z - $pz) > $step} {
                 set end $i
                 break
@@ -261,7 +254,7 @@ proc ::foldpark::chain::structure_of {m args} {
     foreach p $pieces {
         set nucleic [dict get $p isNucleic]
         set residues [lmap row [dict get $p rows] {
-            lassign $row index - - resname resid insertion x y z beta
+            foreach {index - - resname resid insertion x y z beta} $row break
             dict create resName $resname resSeq $resid iCode $insertion x $x y $y z $z ss LOOP bFactor $beta index $index
         }]
         set useStride 0

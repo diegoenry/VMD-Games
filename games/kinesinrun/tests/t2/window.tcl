@@ -39,6 +39,19 @@ testkit same "its parts" [lmap k {circuit play stop sound calm best keys} { winf
 testkit same "idle" [list [[S play] cget -text] [[S stop] instate disabled]] {Play 1}
 testkit check "it fits 1280 x 720 ([winfo reqwidth $w] x [winfo reqheight $w])" {[winfo reqwidth $w] < 1200 && [winfo reqheight $w] < 640}
 testkit same "six circuits to choose from" [llength [[S circuit] cget -values]] 6
+# the panel is the shared part: a line at its foot, tips, a least size
+testkit same "the line at the foot says what to do" [$w.all.status cget -text] "Play opens the game in VMD's window."
+set wide [winfo reqwidth $w]
+::kinesinrun::gui::PanelStatus $w [string repeat "a long line " 40]
+settle 100
+testkit same "a long line does not widen the panel" [winfo reqwidth $w] $wide
+::kinesinrun::gui::Follow
+testkit check "it is never made smaller than its parts ([wm minsize $w])" {[lindex [wm minsize $w] 0] >= 396 && [lindex [wm minsize $w] 1] >= 150}
+::kinesinrun::gui::TipShow [S stop]
+settle 50
+testkit same "a tip" [list [winfo exists $w.tip] [$w.tip.words cget -text]] {1 {Close the game: VMD as it was before it}}
+::kinesinrun::gui::TipHide [S stop]
+testkit same "and it goes" [winfo exists $w.tip] 0
 testkit same "the first" [[S circuit] current] 0
 
 # the panel's bindings run as a key would run them (see RaceTrack's window test); returns
@@ -54,7 +67,7 @@ proc key {sym} {
 }
 proc up {sym} { uplevel #0 [string map [list %K $sym] $::Bound(KeyRelease)]; settle 45 }
 testkit same "with no game, Enter and Space are the button's" [list [key Return] [up Return] [key space] [up space]] {0 {} 0 {}}
-testkit same "every part hears the keys" [lsearch -all -inline -not [lmap x [::kinesinrun::gui::Below $w] { expr {[lindex [bindtags $x] 0] eq "KinesinRunKeys"} }] 1] {}
+testkit same "every part hears the keys" [lsearch -all -inline -not [lmap x [::vmdgames::hotkeys::below $w] { expr {[lindex [bindtags $x] 0] eq "KinesinRunKeys"} }] 1] {}
 
 rename ::kinesinrun::drive::press ::kinesinrun::drive::press_
 proc ::kinesinrun::drive::press {k} { lappend ::pressed $k }
@@ -120,7 +133,7 @@ if {!$::invmd} {
     settle
     testkit same "closed" [winfo exists $w] 0
     testkit same "no error in the background" $::bgerrors {}
-    testkit done -min 38
+    testkit done -min 43
     return
 }
 
@@ -173,4 +186,4 @@ testkit same "opened again" [list [kinesinrun gui] [st state]] [list $w closed]
 settle
 destroy $w
 testkit same "no error in the background" $::bgerrors {}
-testkit done -min 55
+testkit done -min 60

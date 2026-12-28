@@ -1,9 +1,17 @@
-# arcade part clock — a game's time and who listens to it, placed in its drive. Each tick
+# arcade part clock — the drive of a game in VMD's 3D window: its time and who listens to
+# it, which state it is in, its end, and its choices. Placed in the game's drive. Each tick
 # moves the game, sets the scene and returns: VMD's own loop draws it. (A tick must not call
 # "display update": VMD serves timers in a loop that never ends when a tick lasts longer than
-# the timer, and its renderer gives up.) The game adds Tick dt, stop, and S(state), S(last).
+# the timer, and its renderer gives up.) The game adds Tick dt, Calm (the choice S(calm)
+# told to what shows the game), and S(state), S(last). It wants the game's stage, sound and
+# records.
+#
+# Settings: TITLE; BACK, the commands that give back what the game took, in their order
+# (VMD's keys are given back first, by the part); OFF, those that end what may go on with no
+# game open.
 
-::vmdgames::arcade::first {Timer 1 After "" Paced 0 Listeners {} Tokens 0}
+::vmdgames::arcade::first {Timer 1 After "" Paced 0 Listeners {} Tokens 0 Kept ""}
+# (Kept: VMD's keys as they were, for vmdgames::hotkeys)
 # (Timer 0: tick is called by hand, in tests. Paced: ticks that had to wait here, VMD not
 # drawing.)
 
@@ -22,7 +30,7 @@ proc Tell {args} {
     foreach {token cmd} $Listeners {
         if {![dict exists $Listeners $token]} continue
         if {[catch { uplevel #0 [list {*}$cmd {*}$args] } err]} {
-            vmdkit log warning "$TITLE: a listener failed and is no longer called: $err"
+            ::vmdgames::arcade::say warning "$TITLE: a listener failed and is no longer called: $err"
             dict unset Listeners $token
         }
     }
@@ -60,9 +68,63 @@ proc tick {now} {
     set dt [expr {$S(last) eq "" ? 0.0 : max(0.0, min(0.1, ($now - $S(last)) / 1000.0))}]
     set S(last) $now
     if {[catch { Tick $dt } err opts]} {
-        vmdkit log error "$TITLE stopped: $err"
+        ::vmdgames::arcade::say error "$TITLE stopped: $err"
         stop
         return
     }
     if {$S(state) ne "closed"} { Tell tick }
+}
+
+# --- the states, and the end ---------------------------------------------------------------------
+
+proc To {state} {
+    variable S
+    set S(state) $state
+    set S(since) 0.0
+    Tell state $state
+}
+
+# The game closed, VMD as it was found. (Also after the user deleted its molecules.)
+proc stop {} {
+    variable S
+    variable OFF
+    foreach cmd $OFF { {*}$cmd }
+    if {$S(state) eq "closed"} return
+    GiveBack
+    Tell state closed
+    return ""
+}
+
+# All that was taken given back, whatever of it was: also after a start that failed.
+proc GiveBack {} {
+    variable S
+    variable After
+    variable Kept
+    variable BACK
+    variable TITLE
+    set S(state) closed
+    if {$After ne ""} { after cancel $After; set After "" }
+    set keys $Kept
+    set Kept ""
+    foreach cmd [list [list ::vmdgames::hotkeys::put_back $keys] {*}$BACK] {
+        if {[catch $cmd err]} { ::vmdgames::arcade::say error "$TITLE: $cmd: $err" }
+    }
+}
+
+# --- choices: on (1) or off (0), kept for the next time; without a value, which it is ------------
+
+proc sound {{on ""}} {
+    variable S
+    if {$on ne ""} { @GAME@::sound::mute [expr {!$on}]; Tell state $S(state) }
+    expr {![@GAME@::sound::muted]}
+}
+proc calm {{on ""}} {
+    variable S
+    if {$on ne ""} {
+        @GAME@::records::choose calm [expr {!!$on}]
+        set S(calm) [expr {!!$on}]
+        Calm
+        Tell state $S(state)
+    }
+    @GAME@::records::choice calm 0
 }

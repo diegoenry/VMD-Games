@@ -62,8 +62,8 @@ proc ::virusassembler::mature::Work {level} {
     set total [expr {10 + 2 * $STEPS}]
     foreach mine [dict get $level chains] other [dict get $level then chains] {
         foreach a $mine b $other {
-            lassign $a s m
-            lassign $b t n
+            set s [lindex $a 0]; set m [lindex $a 1]
+            set t [lindex $b 0]; set n [lindex $b 1]
             set go [::virusassembler::vec::compose [::virusassembler::vec::back $m] $n]
             # (the same for every copy of a chain, but for the entries' last digits)
             set key [list $s $t [lmap x $go {format %.0f [expr {$x * 2}]}]]
@@ -88,21 +88,23 @@ proc ::virusassembler::mature::Work {level} {
     ::virusassembler::scene::Surface $m $::virusassembler::scene::COARSE $::virusassembler::scene::SIX "not resid 5"
     ::virusassembler::scene::Surface $m $::virusassembler::scene::COARSE $::virusassembler::scene::FIVE "resid 5"
     for {set f 1} {$f < $STEPS} {incr f} { animate dup frame 0 $m; if {$f % 5 == 0} { vmdkit job tick [incr done] $total } }
-    # (one selection a chain, for all the steps: making one takes longer than using it)
+    # (one selection a chain, for all the steps: making one takes longer than using it;
+    # and its way and its move as VMD takes it, found once: not at every step)
     vmdkit vmd scope {
-        set sels {}
+        set sels {}; set steps {}; set moves {}
         foreach p $plan {
             lappend sels [vmdkit vmd sel $m "index [lindex $p 2] to [lindex $p 3]"]
+            lappend steps [dict get $ways [lindex $p 0]]
+            foreach {r1 r2 r3 t1 r4 r5 r6 t2 r7 r8 r9 t3} [lindex $p 1] break
+            lappend moves [list [list $r1 $r2 $r3 $t1] [list $r4 $r5 $r6 $t2] [list $r7 $r8 $r9 $t3] {0 0 0 1}]
             if {[llength $sels] % 20 == 0} { vmdkit job tick $done $total }
         }
         for {set f 0} {$f < $STEPS} {incr f} {
             set n 0
-            foreach p $plan s $sels {
-                lassign $p key mat
-                lassign $mat r1 r2 r3 t1 r4 r5 r6 t2 r7 r8 r9 t3
+            foreach s $sels way $steps move $moves {
                 $s frame $f
-                $s set {x y z} [lindex [dict get $ways $key] $f]
-                $s move [list [list $r1 $r2 $r3 $t1] [list $r4 $r5 $r6 $t2] [list $r7 $r8 $r9 $t3] {0 0 0 1}]
+                $s set {x y z} [lindex $way $f]
+                $s move $move
                 if {[incr n] % 10 == 0} { vmdkit job tick $done $total }
             }
             vmdkit job tick [incr done] $total

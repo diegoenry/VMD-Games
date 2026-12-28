@@ -30,7 +30,9 @@ namespace eval ::odyssey::legs {
 
 proc ::odyssey::legs::leg {course} {
     variable LEGS
-    lassign [lindex $LEGS $course] title length quota wants act
+    # (asked for each picture: no lassign, which in VMD is a slow procedure; all "" for a
+    # course there is not: the {} at the end is for that)
+    foreach {title length quota wants act} [list {*}[lindex $LEGS $course] {}] break
     dict create course $course title $title length $length quota $quota wants $wants act $act
 }
 

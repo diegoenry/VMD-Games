@@ -10,6 +10,7 @@ package require vmdkit
 vmdkit need RaceTrack 1.9
 package require vmdkit::vmd
 package require vmdkit::spec
+package require foldpark::kit 0.1
 package require racetrack::circuit 0.2
 package require racetrack::car 0.2
 package require racetrack::driver 0.2
@@ -49,34 +50,10 @@ namespace eval ::racetrack {
 proc ::racetrack::cmd_version {args} { NoArgs version {*}$args; variable version; return $version }
 
 # A kit error from a check, raised as RaceTrack's: {RACETRACK KIND}, the same words.
-proc ::racetrack::Rethrow {script} {
-    try {
-        uplevel 1 $script
-    } trap {VMDKIT} {msg opts} {
-        set kind [lindex [dict get $opts -errorcode] 2]
-        if {$kind ni {USAGE VALUE STATE}} { set kind VALUE }
-        return -code error -errorcode [list RACETRACK $kind] $msg
-    }
-}
+proc ::racetrack::Rethrow {script} { uplevel 1 [list ::foldpark::kit::as RACETRACK $script] }
 
-# The molecule a spec names (top, a number, a name with spaces), checked as
-# a source. (FoldPark's Molid.)
-proc ::racetrack::Molid {spec call} {
-    set m ""
-    if {[string trim $spec] ni {"" top} && ![string is integer -strict [string trim $spec]]} {
-        foreach x [molinfo list] {
-            if {[lindex [molinfo $x get name] 0] eq $spec} { set m $x; break }
-        }
-    }
-    if {$m eq ""} {
-        try {
-            Rethrow { set m [vmdkit vmd molid $spec] }
-        } trap {RACETRACK} {msg opts} {
-            return -options $opts [string map [list "vmdkit vmd molid:" "$call:"] $msg]
-        }
-    }
-    ::racetrack::source::check $m $call
-}
+# The molecule a spec names (top, a number, a name with spaces), checked as a source.
+proc ::racetrack::Molid {spec call} { ::racetrack::source::check [::foldpark::kit::molid RACETRACK $spec $call] $call }
 
 # Build a circuit; see the spec BUILD.
 proc ::racetrack::cmd_build {args} {

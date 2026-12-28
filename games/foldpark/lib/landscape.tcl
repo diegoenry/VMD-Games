@@ -109,8 +109,8 @@ proc ::foldpark::landscape::Lerp {a b t} {
 
 # Quaternion.setFromUnitVectors(from, to).
 proc ::foldpark::landscape::FromUnitVectors {from to} {
-    lassign $from fx fy fz
-    lassign $to tx ty tz
+    foreach {fx fy fz} $from break
+    foreach {tx ty tz} $to break
     set r [expr {$fx * $tx + $fy * $ty + $fz * $tz + 1}]
     if {$r < 1e-8} {
         if {abs($fx) > abs($fz)} {
@@ -217,7 +217,7 @@ proc ::foldpark::landscape::Box {} {
             }
         }
         # a b d, b c d; a = (0,0), b = (0,1), c = (1,1), d = (1,0) as (ix, iy)
-        lassign $corners c00 c10 c01 c11
+        foreach {c00 c10 c01 c11} $corners break
         lappend out $c00 $c01 $c10  $c01 $c11 $c10
     }
     return $out
@@ -349,12 +349,12 @@ proc ::foldpark::landscape::shape_items {shape} {
     set colour [dict get $shape color]
     set p [dict get $shape position]
     set q [dict get $shape quaternion]
-    lassign [dict get $shape scale] sx sy sz
+    foreach {sx sy sz} [dict get $shape scale] break
     set out {}
     switch -- $kind {
         rock - crate {
             set placed [lmap v [corners $kind] {
-                lassign $v x y z
+                foreach {x y z} $v break
                 add [q_rotate $q [list [expr {$sx * $x}] [expr {$sy * $y}] [expr {$sz * $z}]]] $p
             }]
             foreach {a b c} $placed { lappend out [list triangle $colour $a $b $c] }
@@ -533,15 +533,15 @@ proc ::foldpark::landscape::Fit {item size cx cz} {
     set at [list $cx 0 $cz]
     switch -- [lindex $item 0] {
         triangle {
-            lassign $item kind colour a b c
+            foreach {kind colour a b c} $item break
             list $kind $colour [add [mul $a $size] $at] [add [mul $b $size] $at] [add [mul $c $size] $at]
         }
         cylinder {
-            lassign $item kind colour a b r
+            foreach {kind colour a b r} $item break
             list $kind $colour [add [mul $a $size] $at] [add [mul $b $size] $at] [expr {$r * $size}]
         }
         disc {
-            lassign $item kind colour c r segments material normal
+            foreach {kind colour c r segments material normal} $item break
             list $kind $colour [add [mul $c $size] $at] [expr {$r * $size}] $segments $material $normal
         }
     }

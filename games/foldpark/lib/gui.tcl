@@ -13,6 +13,7 @@
 
 package require Tcl 8.6-
 package require Tk
+package require vmdgames::hotkeys 0.1
 package require vmdkit
 foreach ::foldpark::_p {theme fonts tip toolbar window molpick job vmd} {
     package require vmdkit::$::foldpark::_p 1.0
@@ -100,7 +101,7 @@ proc ::foldpark::gui::Make {} {
         bind FoldParkKeys <KeyPress-$key> [list ::foldpark::gui::Key $what]\;break
     }
     set S(v,folded) 0
-    foreach widget [Descendants $w] { bindtags $widget [linsert [bindtags $widget] 0 FoldParkKeys] }
+    ::vmdgames::hotkeys::tagged $w FoldParkKeys
     bind $w <KeyPress-r> {::foldpark::gui::Key restart}
     bind $w <KeyPress-R> {::foldpark::gui::Key restart}
     bind $w <Escape> {::foldpark::gui::Key overview}
@@ -116,13 +117,6 @@ proc ::foldpark::gui::Make {} {
     DrawBar
     UpdateCard [::foldpark::guide::state]
     vmdkit window status $w "Choose a molecule and a chain, then Build."
-}
-
-# A window and every window inside it.
-proc ::foldpark::gui::Descendants {top} {
-    set out [list $top]
-    foreach child [winfo children $top] { lappend out {*}[Descendants $child] }
-    return $out
 }
 
 # Closed or destroyed: the ride left (the views as before it), the build
@@ -332,39 +326,22 @@ proc ::foldpark::gui::Build {} {
     set argv [list -mol $mol -piece $S(v,piece) -smoothing [format %.2f $S(v,smoothing)] \
         -loops [format %.2f $S(v,loops)] -closed $S(v,closed) -spine $S(v,spine) -color [Mode]]
     SetBusy 1
-    vmdkit toolbar progress $S(tb) busy -text "Building…"
     Status "Building the track…"
-    vmdkit job start [list ::foldpark::gui::BuildWork $argv] -host FoldPark -label "FoldPark build" \
-        -progress ::foldpark::gui::BuildProgress -done ::foldpark::gui::Built
+    ::foldpark::kit::build ::foldpark foldpark FoldPark $argv $S(tb) ::foldpark::gui::Built
 }
 
-proc ::foldpark::gui::BuildWork {argv} {
-    set P [::foldpark::Rethrow { vmdkit spec values $::foldpark::BUILD $argv -call "foldpark build" }]
-    ::foldpark::Build $P {vmdkit job tick}
-}
-
-proc ::foldpark::gui::BuildProgress {done total} {
-    variable S
-    if {![info exists S(tb)] || ![winfo exists $S(tb)] || $total <= 0} return
-    vmdkit toolbar progress $S(tb) [expr {double($done) / $total}] -text "Building…"
-}
-
-proc ::foldpark::gui::Built {status} {
-    variable S
+# The build is over: said is "" when the track is built, else what to say.
+proc ::foldpark::gui::Built {said} {
     variable w
     variable Busy
     set Busy 0
     if {![winfo exists $w]} return
     SetBusy 0
-    vmdkit toolbar progress $S(tb) "" -text ""
-    switch -- [dict get $status state] {
-        done {
-            set t [::foldpark::player::track]
-            Status [format "Track built: %.0f m, %d samples. Board to ride." [dict get $t totalLength] [dict get $t M]]
-        }
-        stopped { Status "Build stopped." }
-        default { Status [dict get $status error] }
+    if {$said eq ""} {
+        set t [::foldpark::player::track]
+        set said [format "Track built: %.0f m, %d samples. Board to ride." [dict get $t totalLength] [dict get $t M]]
     }
+    Status $said
     Buttons
 }
 
@@ -706,10 +683,10 @@ proc ::foldpark::gui::Where {status} {
         # the bead's place and its compartment, when it is known
         set S(v,where) [dict get $status label]
         set type [dict get [lindex [dict get $track residues] [dict get $status resIdx]] resName]
-        if {$type ne "NA" && ![dict get [::foldpark::track::sample $track [dict get $status u]] meta isLift]} { append S(v,where) " · $type" }
+        if {$type ne "NA" && ![dict get [::foldpark::player::sample_at [dict get $status u]] meta isLift]} { append S(v,where) " · $type" }
         return
     }
-    set ss [dict get [::foldpark::track::sample $track [dict get $status u]] meta ss]
+    set ss [dict get [::foldpark::player::sample_at [dict get $status u]] meta ss]
     if {$ss ni {DNA}} { set ss [string tolower $ss] }
     set S(v,where) "[dict get $status label] · $ss"
     if {$ss eq "lift"} { set S(v,where) [dict get $status label] }

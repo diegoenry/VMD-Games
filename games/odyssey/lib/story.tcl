@@ -89,8 +89,10 @@ proc ::odyssey::story::why {last course} {
 # The next thing of the way, "" for none: name, hint (what to do), hue, dx dy (where it is
 # from Finch, "" when there is nothing to steer for), d.
 proc ::odyssey::story::next_up {st inside} {
-    lassign [::odyssey::rules::thing $st [dict get $st next]] kind d x y r err
-    if {$kind eq "" || $d > 34} { return "" }
+    set thing [::odyssey::rules::thing $st [dict get $st next]]
+    if {![llength $thing]} { return "" }
+    foreach {kind d x y r err} $thing break
+    if {$d > 34} { return "" }
     set dx [expr {$x - [dict get $st x]}]
     set dy [expr {$y - [dict get $st y]}]
     set on [expr {$err < $r}]

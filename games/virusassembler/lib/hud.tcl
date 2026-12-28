@@ -10,6 +10,10 @@
 #
 # (VMD lights what is drawn after a line or a text, materials off or not: so each
 # drawing begins with materials off, and has its boxes before its lines and words.)
+#
+# (What is done at every step, or for the words ten times a second, has no lassign:
+# VMD's is a script procedure, and slow. foreach … break does the same where the
+# list is never empty.)
 
 package require Tcl 8.6-
 package require vmdkit
@@ -86,7 +90,7 @@ proc ::virusassembler::hud::score_words {mode score} {
     return "$score pieces"
 }
 proc ::virusassembler::hud::marks_words {level mode} {
-    lassign [::virusassembler::game::marks $level $mode] gold silver
+    foreach {gold silver} [::virusassembler::game::marks $level $mode] break
     if {$mode eq "clock"} {
         set gold [format "%d:%02d" [expr {int($gold) / 60}] [expr {int($gold) % 60}]]
         set silver [format "%d:%02d" [expr {int($silver) / 60}] [expr {int($silver) % 60}]]
@@ -185,7 +189,7 @@ proc ::virusassembler::hud::Panel {x0 y0 x1 y1} { Box $x0 $y0 $x1 $y1 0 }
 proc ::virusassembler::hud::Words {text x y size {side left} {widest ""}} {
     variable L
     variable LETTER
-    lassign $L hw hh k
+    set hh [lindex $L 1]; set k [lindex $L 2]
     set letter [expr {$LETTER * $k}]
     if {$widest ne ""} { set size [expr {min($size, $widest / (1.08 * $letter * max(1, [string length $text])))}] }
     if {$side eq "middle"} { set x [expr {$x - $size * $letter * [string length $text] / 2}] }
@@ -208,9 +212,10 @@ proc ::virusassembler::hud::Frames {mode over early} {
     variable Seen
     set size $Window
     if {$size eq ""} { set size [display get size] }
-    lassign $size w h
+    set w [lindex $size 0]; set h [lindex $size 1]
     if {$w < 1 || $h < 1} { set w 600; set h 500 }
-    lassign [dict values [layout $w $h [display get height] [display get distance]]] hw hh
+    set at [layout $w $h [display get height] [display get distance]]
+    set hw [dict get $at hw]; set hh [dict get $at hh]
     set k [expr {min($hw, $hh)}]
     if {$L eq [list $hw $hh $k $mode $over $early]} { return }
     set L [list $hw $hh $k $mode $over $early]
@@ -236,7 +241,7 @@ proc ::virusassembler::hud::Frames {mode over early} {
 # Where the panels are: the score, the net, the next piece, the place; "" when not there.
 proc ::virusassembler::hud::Places {} {
     variable L
-    lassign $L hw hh k mode over early
+    foreach {hw hh k mode over early} $L break
     set m [expr {0.02 * $k}]
     set left [expr {-$hw + $m}]; set right [expr {$hw - $m}]; set top [expr {$hh - $m}]; set low [expr {-$hh + $m}]
     set tall [lindex {0.26 0.33} [expr {$mode eq "clock"}]]
@@ -244,7 +249,7 @@ proc ::virusassembler::hud::Places {} {
     set net [list [expr {$right - 0.42 * $k}] [expr {$top - 0.28 * $k}] $right $top]
     set next [list [expr {$right - 0.42 * $k}] [expr {$top - 0.44 * $k}] $right [expr {$top - 0.295 * $k}]]
     # (the keys are said under it for the first pieces)
-    lassign [lindex {{0.64 0.075} {0.78 0.125}} $early] wide high
+    foreach {wide high} [lindex {{0.64 0.075} {0.78 0.125}} $early] break
     set place [list $left $low [expr {$left + $wide * $k}] [expr {$low + $high * $k}]]
     if {$over} { set next ""; set place "" }
     list $score $net $next $place
@@ -278,7 +283,7 @@ proc ::virusassembler::hud::refresh {g site spin now args} {
     variable Still
     if {$due && [vmdkit vmd views [mols]] ne $Still} { still; set drew 1 }
     if {$due || $L eq ""} { Frames [dict get $g mode] $over [expr {[dict get $g n] < $EARLY}] }
-    lassign $L hw hh k
+    set k [lindex $L 2]
 
     # the net
     set shell [dict get $g shell]
@@ -354,12 +359,12 @@ proc ::virusassembler::hud::Said {g site spin o} {
     variable Now
     variable Message
     variable LETTER
-    lassign $L hw hh k - - early
+    foreach {hw hh k - - early} $L break
     set mode [dict get $g mode]
     set state [dict get $o -state]
     set boxes {}; set words {}
-    lassign [Places] score - - place
-    lassign $score x0 y0 x1 y1
+    foreach {score - - place} [Places] break
+    foreach {x0 y0 x1 y1} $score break
     set x [expr {$x0 + 0.025 * $k}]
     set all [llength [dict get $Level open]]
     lappend words {color silver} [Words [string toupper [dict get $Level name]] $x [expr {$y1 - 0.055 * $k}] 0.6 left [expr {0.45 * $k}]]
@@ -378,8 +383,8 @@ proc ::virusassembler::hud::Said {g site spin o} {
         lappend words [list color $shade] [Words "[expr {int($n)}] loose" [expr {$b + 0.02 * $k}] [expr {$y + 0.005 * $k}] 0.55]
     }
     if {$state in {playing paused}} {
-        lassign $place x0 y0 x1 y1
-        lassign [place_words $g $site $spin] text shade
+        set x0 [lindex $place 0]; set y0 [lindex $place 1]; set x1 [lindex $place 2]; set y1 [lindex $place 3]
+        foreach {text shade} [place_words $g $site $spin] break
         if {$state eq "paused"} { set text "paused"; set shade white }
         lappend words [list color $shade] [Words $text [expr {$x0 + 0.025 * $k}] [expr {$y1 - 0.052 * $k}] 0.75 left [expr {$x1 - $x0 - 0.05 * $k}]]
         if {$early} {

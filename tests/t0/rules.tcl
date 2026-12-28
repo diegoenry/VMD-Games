@@ -36,4 +36,43 @@ foreach name $declared {
     if {![file isfile $file] || [string first "\npackage provide $name $version\n" [vmdkit files read_text $file]] < 0} { lappend wrong "$name $version: $file" }
 }
 testkit same "every package declared is in the file its index names, at that version" $wrong {}
-testkit done -min 10
+# These games and the shared arcade parts use nothing of VMDKit: no package of it, no command.
+# (Their tests do: the harness is the repository's. A comment may name it, and the folder
+# of the records is still ~/.vmdkit.)
+set uses {}
+set files [glob -nocomplain -directory [file join $repo shared] *.tcl arcade/*.tcl]
+foreach g {druginvaders kinesinquest kinesinrun odyssey} {
+    lappend files {*}[glob -nocomplain -directory [file join $repo games $g] *.tcl lib/*.tcl]
+}
+foreach f $files {
+    # (shared/foldpark is FoldPark's and RaceTrack's, which are built on the kit)
+    set n 0
+    foreach line [split [vmdkit files read_text $f] \n] {
+        incr n
+        if {[regexp {^\s*#} $line]} continue
+        if {[regexp {(^|[\s\[;\{"])(::)?vmdkit(::|\s)} $line]} { lappend uses "[file tail [file dirname $f]]/[file tail $f]:$n" }
+    }
+}
+testkit check "there are such files ([llength $files])" {[llength $files] > 60}
+testkit same "Drug Invaders, Kinesin Quest, Kinesin Run, Odyssey and shared/arcade use nothing of VMDKit" $uses {}
+# and they load, and say their version, where there is no VMDKit to load: in an interpreter
+# of its own, in which every package of the kit fails when asked for
+set alone [interp create]
+set loaded {}
+foreach g {druginvaders kinesinquest kinesinrun odyssey} {
+    lappend loaded [$alone eval [list apply {{repo g} {
+        if {![info exists ::barred]} {
+            set ::auto_path [list $repo {*}$::auto_path]
+            catch { package require no-such-package-of-anybody }
+            foreach p [package names] {
+                if {[string match vmdkit* $p]} { foreach v [package versions $p] { package ifneeded $p $v [list error "$p was asked for"] } }
+            }
+            set ::barred 1
+        }
+        list [catch { package require $g; $g version } said] [regexp {^\d+\.\d+\.\d+$} $said] [namespace exists ::vmdkit]
+    }} $repo $g]]
+}
+testkit same "each loads and says its version with no VMDKit to load" $loaded {{0 1 0} {0 1 0} {0 1 0} {0 1 0}}
+testkit same "there, a game of the kit's does ask for it (the check sees)" [$alone eval { catch { package require racetrack } }] 1
+interp delete $alone
+testkit done -min 14

@@ -3,7 +3,8 @@
 Read the repository's `AGENTS.md` first (two folders up): the rules, the tests and how
 to do things are the same for every game. Shared code it uses: `shared/hotkeys.tcl`, and
 the parts of `shared/arcade` (each placed in this game's own namespace, where its state is;
-with Odyssey): stage, records, sound, bits, screen, clock, keyboard, track, view.
+with Odyssey): command, stage, records, sound, bits, screen, clock, keyboard, panel, track,
+view. It uses nothing of VMDKit (`docs/decisions/0003`).
 
 ```
 kinesinrun.tcl       the package and its commands (namespace ::kinesinrun)

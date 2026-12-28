@@ -161,6 +161,26 @@ foreach p $A { lappend B [${V}::moved $move [${V}::add $p [list [expr {1.5 * sin
 set t [${S}::tween $A $B 5]
 proc far {P Q} { tcl::mathfunc::max {*}[lmap p $P q $Q {::virusassembler::vec::dist $p $q}] }
 testkit same "shell_tween: from the one state to the other" [list [llength $t] [expr {[far [lindex $t 0] $A] < 0.01}] [expr {[far [lindex $t end] $B] < 0.01}]] {5 1 1}
+# (its inner loop is written out, for speed: the same numbers as said with vec's own
+# procedures, to the last digit)
+proc tween_said {A B steps} {
+    set V ::virusassembler::vec
+    set move [lindex [::virusassembler::shell::fit $A $B] 0]
+    lassign [${V}::turn_of $move] axis angle
+    set p [${V}::mean $A]; set q [${V}::mean $B]
+    set inv [${V}::back [lreplace [lreplace [lreplace $move 3 3 0.0] 7 7 0.0] 11 11 0.0]]
+    set from [lmap a $A { ${V}::sub $a $p }]
+    set rest [lmap a $from b $B { ${V}::sub [${V}::moved $inv [${V}::sub $b $q]] $a }]
+    set out {}
+    for {set k 0} {$k < $steps} {incr k} {
+        set u [expr {$k / double($steps - 1)}]
+        set m [${V}::turning $axis [expr {$u * $angle}]]
+        foreach i {3 7 11} v [${V}::addscaled $p [${V}::sub $q $p] $u] { lset m $i $v }
+        lappend out [lmap a $from r $rest { ${V}::moved $m [${V}::addscaled $a $r $u] }]
+    }
+    return $out
+}
+testkit same "shell_tween: turned by its share, bent by its share, exactly" [expr {$t eq [tween_said $A $B 5]}] 1
 set worst 0.0
 foreach P $t { for {set i 1} {$i < 60} {incr i} {
     set d [${V}::dist [lindex $P $i] [lindex $P [expr {$i - 1}]]]
@@ -168,4 +188,4 @@ foreach P $t { for {set i 1} {$i < 60} {incr i} {
     set worst [expr {max($worst, $d / max($d0, $d1) - 1, 1 - $d / min($d0, $d1))}]
 } }
 testkit check "shell_tween: its bonds kept on the way (within [format %.1f [expr {100 * $worst}]]%)" {$worst < 0.08}
-testkit done -min 26
+testkit done -min 27

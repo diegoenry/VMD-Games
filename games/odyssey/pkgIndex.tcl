@@ -1,5 +1,5 @@
-# Odyssey's packages. The repository's pkgIndex.tcl reads this file, with the copy of VMDKit
-# and the shared code the games need: put the repository on auto_path.
+# Odyssey's packages. The repository's pkgIndex.tcl reads this file, with the shared code
+# the game needs: put the repository on auto_path.
 
 if {![package vsatisfies [package provide Tcl] 8.6-]} { return }
 

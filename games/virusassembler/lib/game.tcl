@@ -197,7 +197,7 @@ proc ::virusassembler::game::marks {level mode} {
     list [expr {(11 * $par + 9) / 10}] [expr {(14 * $par + 9) / 10}]
 }
 proc ::virusassembler::game::medal {level mode score} {
-    lassign [marks $level $mode] gold silver
+    foreach {gold silver} [marks $level $mode] break
     if {$score <= $gold} { return gold }
     if {$score <= $silver} { return silver }
     return bronze

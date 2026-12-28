@@ -19,7 +19,7 @@ namespace eval ::kinesinrun::scene {
     variable GATE 7.0          ;# m over the surface: the rings between legs
     variable S
     array set S {todo {} pieces 0 circuit {} path {} gates {} from -1 to -1}
-    variable Kept              ;# an object's shapes that do not move: index → list
+    variable Kept              ;# an object's shapes that do not move: index → {lit light}, two lists
     array set Kept {}
 }
 
@@ -62,7 +62,7 @@ proc ::kinesinrun::scene::begin {c p} {
     # where the track is open: from, to
     set S(open) {}
     foreach e [dict get $c events] {
-        lassign $e d kind
+        foreach {d kind} $e break
         if {$kind eq "gap"} { lappend S(open) [expr {$d - 1.0}] [expr {$d + 1.0}] }
         if {$kind eq "breach"} { set h [expr {0.48 * [dict get $c speed]}]; lappend S(open) [expr {$d - $h}] [expr {$d + $h}] }
     }
@@ -79,7 +79,8 @@ proc ::kinesinrun::scene::work {ms} {
     variable S
     set end [expr {[clock microseconds] + 1000 * $ms}]
     while {[llength $S(todo)]} {
-        set S(todo) [lassign $S(todo) i]
+        set i [lindex $S(todo) 0]
+        set S(todo) [lrange $S(todo) 1 end]
         Piece $i
         # (which are shown is looked at again, this one too)
         set S(from) ""
@@ -121,7 +122,7 @@ proc ::kinesinrun::scene::Piece {i} {
     # specks of the cell, for the speed to be seen, and two strands of a membrane beside
     for {set j [expr {int($from * 2)}]} {$j < $to * 2} {incr j} {
         set d [expr {0.5 * $j}]
-        lassign [::kinesinrun::course::at $S(path) $d] mid r u
+        foreach {mid r u} [::kinesinrun::course::at $S(path) $d] break
         set x [expr {($j % 2 ? -1 : 1) * (9 + 8 * abs(sin(3.1 * $j)))}]
         set y [expr {3 + 9 * cos(1.7 * $j)}]
         Tint $m [lindex {bead leg1 bead2 leg2} [expr {$j % 4}]]
@@ -144,7 +145,7 @@ proc ::kinesinrun::scene::Piece {i} {
 proc ::kinesinrun::scene::Organelle {m i d} {
     variable S
     set n [dict get $S(circuit) n]
-    lassign [Stand $d [expr {(137 * $i + 50 * $n) * 13 / 360.0}]] feet out side fwd
+    foreach {feet out side fwd} [Stand $d [expr {(137 * $i + 50 * $n) * 13 / 360.0}]] break
     set at [Add $feet $out 14.5]
     switch [expr {($i + $n) % 3}] {
         0 {
@@ -219,7 +220,7 @@ proc ::kinesinrun::scene::clear {} {
 # The camera's pose given to all that is shown, and to the panorama.
 proc ::kinesinrun::scene::look {pose {more {}}} {
     set I {{1 0 0 0} {0 1 0 0} {0 0 1 0} {0 0 0 1}}
-    lassign [dict get $pose eye] x y z
+    foreach {x y z} [dict get $pose eye] break
     set center [list [list 1 0 0 [expr {-$x}]] [list 0 1 0 [expr {-$y}]] [list 0 0 1 [expr {-$z}]] {0 0 0 1}]
     set turn [::kinesinrun::camera::rotation $pose]
     # (VMD's eye is at z 2)
@@ -247,13 +248,13 @@ proc ::kinesinrun::scene::runner {st c t {squash 0.0}} {
     set g [::kinesinrun::stage::id glow]
     Empty $m SURFACE
     set y [dict get $st y]
-    lassign [Stand [dict get $st s] [dict get $st x]] feet out side fwd
+    foreach {feet out side fwd} [Stand [dict get $st s] [dict get $st x]] break
     set lean [expr {0.32 * max(-1, min(1, [dict get $st lane] - [dict get $st x]))}]
     set tall [expr {1.0 - 0.42 * $squash}]
     set hip [Add $feet $out [expr {$y + 1.02 * $tall}] $side [expr {0.4 * $lean}]]
     set sway [expr {0.13 * sin([dict get $st s] * 3.927) + $lean}]
     foreach foot {0 1} {
-        if {$y > 0} { set ahead [expr {0.45 - 0.9 * $foot}]; set lift 0.18 } else { lassign [Foot [dict get $st s] $foot] ahead lift }
+        if {$y > 0} { set ahead [expr {0.45 - 0.9 * $foot}]; set lift 0.18 } else { foreach {ahead lift} [Foot [dict get $st s] $foot] break }
         set q [Add $feet $out [expr {$y + 0.32 + $lift}] $fwd $ahead $side [expr {($foot - 0.5) * 0.36}]]
         Tint $m [lindex {headA headB} $foot]
         Rod $m $q $hip 0.12
@@ -268,7 +269,7 @@ proc ::kinesinrun::scene::runner {st c t {squash 0.0}} {
         for {set j 1} {$j <= 12} {incr j} {
             set a [expr {0.9 * $j + acos(-1) * $foot}]
             set next [Add $hip $out [expr {0.104 * $j * $tall}] $side [expr {$j * $sway / 12 + 0.09 * cos($a)}] $fwd [expr {0.09 * sin($a)}]]
-            Tint $m [lindex {headA headB} $foot]
+            # (in the head's colour, said above)
             Rod $m $prev $next 0.075
             set prev $next
         }
@@ -376,9 +377,20 @@ proc ::kinesinrun::scene::Gate {g d k t} {
 proc ::kinesinrun::scene::Object {m g i e t s} {
     variable S
     variable Kept
-    lassign $e d kind lane high
-    if {![info exists Kept($i)]} { set Kept($i) [Still $d $kind $lane $high] }
-    foreach cmd $Kept($i) { if {[lindex $cmd 0] eq "g"} { graphics $g {*}[lrange $cmd 1 end] } else { graphics $m {*}[lrange $cmd 1 end] } }
+    foreach {d kind lane high} $e break
+    if {![info exists Kept($i)]} {
+        # (sorted by molecule once, not for each picture; and the places written as VMD
+        # is to read them, to a hundredth of a millimetre: it reads 17 digits slowly)
+        set lit {}
+        set light {}
+        foreach cmd [Still $d $kind $lane $high] {
+            set shape [lmap w [lrange $cmd 1 end] { if {[llength $w] == 3} { format "%.5f %.5f %.5f" {*}$w } else { set w } }]
+            if {[lindex $cmd 0] eq "g"} { lappend light $shape } else { lappend lit $shape }
+        }
+        set Kept($i) [list $lit $light]
+    }
+    foreach cmd [lindex $Kept($i) 0] { graphics $m {*}$cmd }
+    foreach cmd [lindex $Kept($i) 1] { graphics $g {*}$cmd }
     switch $kind {
         sweep {
             # it swings as the runner comes, by the metres left and not by the clock: so it
@@ -394,7 +406,7 @@ proc ::kinesinrun::scene::Object {m g i e t s} {
             }
         }
         mine {
-            lassign [Stand $d $lane] feet out side fwd
+            foreach {feet out side fwd} [Stand $d $lane] break
             set q [Add $feet $out [expr {2.3 + 0.28 * sin(4 * $t + $d)}]]
             Tint $m hazard
             Ball $m $q 0.68 12
@@ -409,7 +421,7 @@ proc ::kinesinrun::scene::Object {m g i e t s} {
         block - wall - gap - breach - arch {}
         default {
             # a pickup turns and floats
-            lassign [Stand $d $lane] feet out side fwd
+            foreach {feet out side fwd} [Stand $d $lane] break
             set q [Add $feet $out [expr {1.05 + 1.65 * $high + 0.12 * sin(3 * $t + $d)}]]
             Tint $g [dict get {gold gold atp atp shield shield magnet magnet spring spring boots pale} $kind]
             Pickup $g $m $kind $q $out $side $fwd $t

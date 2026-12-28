@@ -17,7 +17,7 @@ proc ::kinesinrun::effects::heard {event st p} {
     set s [dict get $st s]
     set y [dict get $st y]
     set stand [::kinesinrun::camera::Stand $p $s [dict get $st x]]
-    lassign $stand feet out side fwd
+    foreach {feet out side fwd} $stand break
     set S(out) $out
     set body [::kinesinrun::camera::Move $feet $out [expr {$y + 1.6}]]
     switch [lindex $event 0] {
@@ -37,9 +37,9 @@ proc ::kinesinrun::effects::heard {event st p} {
             if {[dict get $st boost] <= 0} { ::kinesinrun::camera::pull 0 }
         }
         pickup {
-            lassign $event - kind lane high
+            foreach {- kind lane high} $event break
             set hue [dict get {gold gold atp atp shield shield magnet magnet spring spring boots pale} $kind]
-            lassign [::kinesinrun::camera::Stand $p $s $lane] place o
+            foreach {place o} [::kinesinrun::camera::Stand $p $s $lane] break
             set place [::kinesinrun::camera::Move $place $o [expr {1.05 + 1.65 * $high}]]
             for {set i 0} {$i < 9} {incr i} {
                 Bit $place [::kinesinrun::camera::Move {0 0 0} $side [expr {1.2 * [Any]}] $out [expr {1.2 * [Any]}] $fwd [Any]] [expr {0.42 + 0.03 * $i}] 0.15 $hue 1 0 1
@@ -93,7 +93,7 @@ proc ::kinesinrun::effects::step {dt st p} {
         set S(trail) [expr {$S(trail) + $dt}]
         while {$S(trail) > 0.014} {
             set S(trail) [expr {$S(trail) - 0.014}]
-            lassign [::kinesinrun::camera::Stand $p [dict get $st s] [dict get $st x]] feet out side fwd
+            foreach {feet out side fwd} [::kinesinrun::camera::Stand $p [dict get $st s] [dict get $st x]] break
             set S(out) $out
             Bit [::kinesinrun::camera::Move $feet $out [expr {[dict get $st y] + 0.4 + 0.5 * [Any]}] $side [expr {0.75 * [Any]}] $fwd -0.4] {0 0 0} 0.42 0.10 atp 1
         }

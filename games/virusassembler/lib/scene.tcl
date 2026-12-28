@@ -53,11 +53,23 @@ namespace eval ::virusassembler::scene {
     variable Top -1
     variable Listening ""
     variable Disturbed 0       ;# 1: a molecule of the user's came, and VMD turned everything
+    variable Mol [dict create] ;# what → its molecule ("": none), as the kit last said
 }
 
+# The game's molecule for a part (shell, weak, …, hud, hudlive), "" when it is not
+# there. (Asked a dozen times a step. The kit's answer is kept: a molecule is given
+# again as long as VMD still has it, since a number is never given to another one;
+# none, until Molecule makes one.)
 proc ::virusassembler::scene::mol_of {what} {
     variable HOST
-    vmdkit vmd owned virusassembler/$what -host $HOST
+    variable Mol
+    if {[dict exists $Mol $what]} {
+        set m [dict get $Mol $what]
+        if {$m eq "" || $m in [molinfo list]} { return $m }
+    }
+    set m [vmdkit vmd owned virusassembler/$what -host $HOST]
+    dict set Mol $what $m
+    return $m
 }
 proc ::virusassembler::scene::mols {} {
     lmap what {shell weak piece frame loose} { set m [mol_of $what]; if {$m eq ""} { continue }; set m }
@@ -79,6 +91,8 @@ proc ::virusassembler::scene::Molecule {what title {atoms 0}} {
     if {$top >= 0} { mol top $top }
     vmdkit vmd set_views $kept
     vmdkit vmd own virusassembler/$what $m -host $HOST
+    variable Mol
+    dict set Mol $what $m
     mol rename $m $title
     if {$atoms} {
         vmdkit vmd scope {
@@ -204,10 +218,12 @@ proc ::virusassembler::scene::shut {} {
     variable Views
     variable Top
     variable Listening
+    variable Mol
     if {$Listening ne ""} { vmdkit vmd unlisten $Listening; set Listening "" }
     foreach m [mols] { graphics $m delete all }
     vmdkit vmd erase -host $HOST
     vmdkit vmd remove_owned -host $HOST
+    set Mol [dict create]
     set loaded [molinfo list]
     dict for {m drawn} $Theirs { if {$m in $loaded} { molinfo $m set drawn $drawn } }
     # (one loaded meanwhile, as the user's others are seen)
@@ -400,7 +416,7 @@ proc ::virusassembler::scene::loose {n} {
         lappend items [list color [lindex [list $SIX $FIVE] [expr {$beads == 5}]]]
         for {set k 0} {$k < $beads} {incr k} {
             set t [expr {2 * acos(-1) * $k / $beads}]
-            set p [::virusassembler::vec::along [::virusassembler::vec::along $at $e1 [expr {$size * cos($t)}]] $e2 [expr {$size * sin($t)}]]
+            set p [::virusassembler::vec::addscaled [::virusassembler::vec::addscaled $at $e1 [expr {$size * cos($t)}]] $e2 [expr {$size * sin($t)}]]
             lappend items [list sphere $p radius [expr {0.62 * $size}] resolution 12]
         }
     }
@@ -431,14 +447,14 @@ proc ::virusassembler::scene::look_from {R pivot {scale ""} {shift ""}} {
 # How the shell is seen now, whoever turned it last: {turn pivot scale shift}.
 proc ::virusassembler::scene::seen {} {
     set m [mol_of shell]
-    lassign [dict get [vmdkit vmd views [list $m]] $m] c r s g
+    foreach {c r s g} [dict get [vmdkit vmd views [list $m]] $m] break
     list [concat [lrange [lindex $r 0] 0 2] 0.0 [lrange [lindex $r 1] 0 2] 0.0 [lrange [lindex $r 2] 0 2] 0.0] \
         [lmap row [lrange $c 0 2] {expr {-[lindex $row 3]}}] [lindex $s 0 0] [lmap row [lrange $g 0 2] {lindex $row 3}]
 }
 
 # The shell turned about the screen's upright, by so many radians.
 proc ::virusassembler::scene::spin {angle} {
-    lassign [seen] R pivot scale shift
+    foreach {R pivot scale shift} [seen] break
     look_from [::virusassembler::vec::compose [::virusassembler::vec::turning {0.0 1.0 0.0} $angle] $R] $pivot $scale $shift
 }
 
@@ -462,10 +478,11 @@ proc ::virusassembler::scene::follow {args} {
     variable Slots
     variable Axis
     set o [dict merge {-out 0.0 -shake 0.0 -fly 0.0 -drift 0.0} $args]
-    lassign [seen] R pivot scale shift
+    foreach {R pivot scale shift} [seen] break
     set same [::virusassembler::view::matrices $R $pivot $scale $shift]
     set views [dict create [mol_of frame] $same]
-    if {[mol_of mature] ne ""} { dict set views [mol_of mature] $same }
+    set mature [mol_of mature]
+    if {$mature ne ""} { dict set views $mature $same }
     set T [::virusassembler::vec::compose $R [::virusassembler::vec::turning {0.0 0.6 0.8} [dict get $o -shake]]]
     dict set views [mol_of weak] [::virusassembler::view::matrices $T $pivot [expr {$scale * (1 + [dict get $o -fly])}] $shift]
     dict set views [mol_of loose] [::virusassembler::view::matrices [::virusassembler::vec::turning {0.0 0.0 1.0} [dict get $o -drift]] {0.0 0.0 0.0} $scale $shift]

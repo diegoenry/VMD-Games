@@ -141,15 +141,15 @@ proc ::racetrack::circuit::burial {residues} {
     set cells [dict create]
     set keys {}
     foreach p $xyzs {
-        lassign $p x y z
+        foreach {x y z} $p break
         set key [list [expr {int(floor($x / 10.0))}] [expr {int(floor($y / 10.0))}] [expr {int(floor($z / 10.0))}]]
         lappend keys $key
         dict lappend cells $key $p
     }
     set out {}
     foreach p $xyzs key $keys {
-        lassign $p x y z
-        lassign $key i j k
+        foreach {x y z} $p break
+        foreach {i j k} $key break
         set c -1
         foreach di {-1 0 1} {
             foreach dj {-1 0 1} {
@@ -157,7 +157,7 @@ proc ::racetrack::circuit::burial {residues} {
                     set nk [list [expr {$i + $di}] [expr {$j + $dj}] [expr {$k + $dk}]]
                     if {![dict exists $cells $nk]} continue
                     foreach q [dict get $cells $nk] {
-                        lassign $q u v w
+                        foreach {u v w} $q break
                         if {($x - $u) ** 2 + ($y - $v) ** 2 + ($z - $w) ** 2 <= 100.0} { incr c }
                     }
                 }
@@ -182,7 +182,7 @@ proc ::racetrack::circuit::elements {residues} {
         }
     }
     foreach run [Runs $ss] {
-        lassign $run t a b
+        foreach {t a b} $run break
         if {$t ne "L" && [llength $runs] && [lindex $runs end 0] ne "L"} { lappend runs [list L $a [expr {$a - 1}]] }
         lappend runs $run
     }
@@ -268,7 +268,7 @@ proc ::racetrack::circuit::segments {residues} {
     # elements cut at the gaps
     set E {}
     foreach el [elements $residues] {
-        lassign $el t a b
+        foreach {t a b} $el break
         if {$a > $b} { lappend E $el; continue }
         set s $a
         for {set i $a} {$i <= $b} {incr i} {
@@ -283,7 +283,7 @@ proc ::racetrack::circuit::segments {residues} {
     set k 0
     foreach el $E {
         incr k
-        lassign $el t a b
+        foreach {t a b} $el break
         if {$t eq "G"} {
             set brk [expr {min($BREAK_MAX, $BREAK0 + [lindex $el 3])}]
             lappend segs [list G [expr {$RUNUP + $RAMP + $brk + $LANDING}] 0.0 $a $b $brk]
@@ -315,7 +315,7 @@ proc ::racetrack::circuit::segments {residues} {
         set at 0
         foreach piece $pieces {
             incr at
-            lassign $piece pa pb
+            foreach {pa pb} $piece break
             if {$at < [llength $pieces]} {
                 if {$pb > $pa} { set d [Axis $residues $pa $pb] } else { set d $here }
             } elseif {$after ne ""} {
@@ -371,10 +371,10 @@ proc ::racetrack::circuit::search {segs} {
         incr j
         set straight 0.0
         foreach s [lrange $segs [expr {$i + 1}] [expr {[lindex $idx $j+1] - 1}]] { set straight [expr {$straight + [lindex $s 1]}] }
-        lassign [lindex $segs $i] - length want
+        foreach {- length want} [lindex $segs $i] break
         set new {}
         foreach state $states {
-            lassign $state cost x y de path turns
+            foreach {cost x y de path turns} $state break
             set s0 [lindex $path end]
             # the two senses (one, when they come to the same)
             set opts [dict create]
@@ -476,7 +476,7 @@ proc ::racetrack::circuit::Shares {segs a b eps} {
 proc ::racetrack::circuit::EndOf {segs a b eps} {
     set x 0.0; set y 0.0; set th 0.0
     foreach share [Shares $segs $a $b $eps] {
-        lassign $share turn l n
+        foreach {turn l n} $share break
         if {$turn == 0} {
             set x [expr {$x + $n * cos($th)}]
             set y [expr {$y + $n * sin($th)}]
@@ -502,7 +502,7 @@ proc ::racetrack::circuit::lay {segs a b eps} {
     set x 0.0; set y 0.0; set th 0.0
     set P {}; set K {}; set kind {}; set B {}
     foreach share [Shares $segs $a $b $eps] s $segs {
-        lassign $share turn l n
+        foreach {turn l n} $share break
         set k0 [expr {$turn / $l / 0.75}]
         lappend B [llength $K]
         for {set i 0} {$i < $n} {incr i} {
@@ -528,15 +528,15 @@ proc ::racetrack::circuit::close_ring {segs eps} {
     set e 1e-3
     set gaps {}
     for {set round 0} {$round < 40} {incr round} {
-        lassign [EndOf $segs $a $b $eps] gx gy
+        foreach {gx gy} [EndOf $segs $a $b $eps] break
         set gap [expr {hypot($gx, $gy)}]
         if {$gap < 0.5} { break }
         # (it fails by going round and round: the same gap as two rounds before, twice)
         if {$round > 3 && abs($gap - [lindex $gaps end-1]) < 0.01 * $gap
             && abs([lindex $gaps end] - [lindex $gaps end-2]) < 0.01 * $gap} { return "" }
         lappend gaps $gap
-        lassign [EndOf $segs [expr {$a + $e}] $b $eps] ax ay
-        lassign [EndOf $segs $a [expr {$b + $e}] $eps] bx by
+        foreach {ax ay} [EndOf $segs [expr {$a + $e}] $b $eps] break
+        foreach {bx by} [EndOf $segs $a [expr {$b + $e}] $eps] break
         set j00 [expr {($ax - $gx) / $e}]; set j10 [expr {($ay - $gy) / $e}]
         set j01 [expr {($bx - $gx) / $e}]; set j11 [expr {($by - $gy) / $e}]
         set det [expr {$j00 * $j11 - $j01 * $j10}]
@@ -596,7 +596,7 @@ proc ::racetrack::circuit::drawn {c} {
     set n [llength $P]
     set half [expr {$LOOP_SHIFT / 2}]
     foreach o [obstacles $c] {
-        lassign $o what at - a b
+        foreach {what at - a b} $o break
         if {$what ne "loop"} { continue }
         for {set i $a} {$i < $b} {incr i} {
             if {$i < $at} {
@@ -605,10 +605,10 @@ proc ::racetrack::circuit::drawn {c} {
                 set off [expr {$half * (1 - [Smooth [expr {($i - $at - 5) / double(max(1, $b - $at - 5))}]])}]
             }
             # (P's own neighbours: a loop stands on a straight)
-            lassign [lindex [dict get $c P] [expr {($i + 1) % $n}]] x1 y1
-            lassign [lindex [dict get $c P] [expr {($i - 1 + $n) % $n}]] x0 y0
+            foreach {x1 y1} [lindex [dict get $c P] [expr {($i + 1) % $n}]] break
+            foreach {x0 y0} [lindex [dict get $c P] [expr {($i - 1 + $n) % $n}]] break
             set len [expr {max(1e-9, hypot($x1 - $x0, $y1 - $y0))}]
-            lassign [lindex [dict get $c P] $i] x y
+            foreach {x y} [lindex [dict get $c P] $i] break
             lset P $i [list [expr {$x - ($y1 - $y0) / $len * $off}] [expr {$y + ($x1 - $x0) / $len * $off}]]
         }
     }
@@ -625,7 +625,7 @@ proc ::racetrack::circuit::too_close {c} {
     set cells [dict create]
     set pairs {}
     for {set i 0} {$i < $n} {incr i 4} {
-        lassign [lindex $P $i] x y
+        foreach {x y} [lindex $P $i] break
         set cx [expr {int(floor($x / $CLEAR))}]; set cy [expr {int(floor($y / $CLEAR))}]
         foreach dx {-1 0 1} {
             foreach dy {-1 0 1} {
@@ -731,7 +731,7 @@ proc ::racetrack::circuit::ResidueAt {c} {
     foreach s [dict get $c segs] {
         set m [expr {[lindex $B $j+1] - [lindex $B $j]}]
         incr j
-        lassign $s t - - a b
+        foreach {t - - a b} $s break
         if {$a < 0} { lappend out {*}[lrepeat $m -1]; continue }
         set count [expr {max(1, $b - $a + 1)}]
         for {set i 0} {$i < $m} {incr i} { lappend out [expr {$a + int($count * ($i + 0.5) / $m)}] }
@@ -808,7 +808,7 @@ proc ::racetrack::circuit::Hills {cVar residues f} {
     set j 0
     foreach s [dict get $c segs] {
         set m0 [lindex $B $j]; set m1 [lindex $B [incr j]]
-        lassign $s t - - a b
+        foreach {t - - a b} $s break
         if {$t ni {H E L} || $a < 0} { continue }
         for {set i $a} {$i <= $b} {incr i} {
             lappend at [expr {$m0 + ($m1 - $m0) * ($i - $a + 0.5) / ($b - $a + 1)}]
@@ -845,7 +845,7 @@ proc ::racetrack::circuit::Hills {cVar residues f} {
     set climb [expr {tan($RAMP_ANGLE)}]
     set rise [expr {$RAMP * $climb}]
     foreach o [dict get $c stands] {
-        lassign $o what lip size a b
+        foreach {what lip size a b} $o break
         if {$what ne "jump"} { continue }
         set lip [expr {int($lip)}]
         set land [expr {int($lip + $size)}]
@@ -882,7 +882,7 @@ proc ::racetrack::circuit::PickupsOf {c residues} {
     set j 0
     foreach s [dict get $c segs] {
         set m0 [lindex $B $j]; set m1 [lindex $B [incr j]]
-        lassign $s t - - a b
+        foreach {t - - a b} $s break
         if {$t ni {H E L} || $a < 0} { continue }
         set ref ""
         for {set i [expr {max(1, $a)}]} {$i <= min($count - 2, $b)} {incr i} {
@@ -909,7 +909,7 @@ proc ::racetrack::circuit::PickupsOf {c residues} {
 # How far the road has drifted to the left, for a loop, at s.
 proc ::racetrack::circuit::Drift {loop s} {
     variable LOOP_SHIFT
-    lassign $loop - at - a b
+    foreach {- at - a b} $loop break
     if {$s < $at} { return [expr {-$LOOP_SHIFT / 2 * [Smooth [expr {($s - $a) / double(max(1, $at - $a - 5))}]]}] }
     expr {$LOOP_SHIFT / 2 * (1 - [Smooth [expr {($s - $at - 5) / double(max(1, $b - $at - 5))}]])}
 }
@@ -929,16 +929,16 @@ proc ::racetrack::circuit::Frames {cVar} {
     set feet [dict create]
     set k 0
     foreach o [dict get $c stands] {
-        lassign $o what at - a b
+        foreach {what at - a b} $o break
         if {$what eq "loop"} {
             dict set feet [expr {int(ceil($at)) - 1}] $k
             for {set i $a} {$i < $b} {incr i} {
                 set off [Drift $o $i]
                 if {$off == 0} { continue }
-                lassign [lindex $P [expr {$i - 1}]] x0 y0
-                lassign [lindex $P [expr {($i + 1) % $n}]] x1 y1
+                foreach {x0 y0} [lindex $P [expr {$i - 1}]] break
+                foreach {x1 y1} [lindex $P [expr {($i + 1) % $n}]] break
                 set len [expr {max(1e-9, hypot($x1 - $x0, $y1 - $y0))}]
-                lassign [lindex $spots $i] x y z
+                foreach {x y z} [lindex $spots $i] break
                 lset spots $i [list [expr {$x - ($y1 - $y0) / $len * $off}] [expr {$y + ($x1 - $x0) / $len * $off}] $z]
             }
         }
@@ -956,11 +956,11 @@ proc ::racetrack::circuit::Frames {cVar} {
     dict set c feet $feet
     set rounds [dict create]
     dict for {metre k} $feet {
-        lassign [lindex [dict get $c stands] $k] - at r
+        foreach {- at r} [lindex [dict get $c stands] $k] break
         # the straight's own line at the foot, level
         set u [expr {$at - $metre}]
-        lassign [lindex $P $metre] x0 y0
-        lassign [lindex $P [expr {$metre + 1}]] x1 y1
+        foreach {x0 y0} [lindex $P $metre] break
+        foreach {x1 y1} [lindex $P [expr {$metre + 1}]] break
         set base [list [expr {$x0 + $u * ($x1 - $x0)}] [expr {$y0 + $u * ($y1 - $y0)}] 0.0]
         set t [::foldpark::vec::norm [list [expr {$x1 - $x0}] [expr {$y1 - $y0}] 0.0]]
         set l [list [expr {-[lindex $t 1]}] [lindex $t 0] 0.0]
@@ -994,8 +994,8 @@ proc ::racetrack::circuit::FrameOf {pos v} {
 
 # Between two frames, u of the way: its axes unit and square again.
 proc ::racetrack::circuit::Between {f g u} {
-    lassign $f p0 w0 u0
-    lassign $g p1 w1 u1
+    foreach {p0 w0 u0} $f break
+    foreach {p1 w1 u1} $g break
     set fw [::foldpark::vec::norm [::foldpark::vec::lerp $w0 $w1 $u]]
     set up [::foldpark::vec::lerp $u0 $u1 $u]
     set up [::foldpark::vec::norm [::foldpark::vec::addscaled $up $fw [expr {-[::foldpark::vec::dot $up $fw]}]]]
@@ -1032,7 +1032,7 @@ proc ::racetrack::circuit::frame_at {c s {phi ""}} {
 
 # The point d m to the left of the middle of the road, on it.
 proc ::racetrack::circuit::on {c s d {phi ""}} {
-    lassign [frame_at $c $s $phi] pos - - left
+    foreach {pos - - left} [frame_at $c $s $phi] break
     ::foldpark::vec::addscaled $pos $left $d
 }
 
@@ -1066,13 +1066,13 @@ proc ::racetrack::circuit::ahead {c s phi m} {
         # the next foot that way, not the one it stands on
         set best ""
         foreach o $loops {
-            lassign $o at r
+            foreach {at r} $o break
             set gap [expr {$way * ($at - $s)}]
             set gap [expr {$gap - $n * floor($gap / double($n))}]
             if {$gap < 1e-9 && ($passed || $phi ne "")} { set gap [expr {$gap + $n}] }
             if {$best eq "" || $gap < [lindex $best 0]} { set best [list $gap $r] }
         }
-        lassign $best gap r
+        foreach {gap r} $best break
         if {$m < $gap} { return [list [expr {$s + $way * $m}] ""] }
         set s [expr {$s + $way * $gap}]
         set m [expr {$m - $gap}]
@@ -1101,9 +1101,44 @@ proc ::racetrack::circuit::Clear {pts x y} {
     list $inside [expr {sqrt($best)}]
 }
 
+# Where the closed line pts crosses the height y: the x of each crossing.
+proc ::racetrack::circuit::Crossings {pts y} {
+    set out {}
+    set x0 [lindex $pts end-1]; set y0 [lindex $pts end]
+    foreach {x1 y1} $pts {
+        if {($y0 > $y) != ($y1 > $y)} { lappend out [expr {($x1 - $x0) * ($y - $y0) / ($y1 - $y0) + $x0}] }
+        set x0 $x1; set y0 $y1
+    }
+    return $out
+}
+
+# Whether x is inside the line, among the crossings of its height.
+proc ::racetrack::circuit::Among {crossings x} {
+    set inside 0
+    foreach xc $crossings { if {$x < $xc} { set inside [expr {!$inside}] } }
+    return $inside
+}
+
+# The square of how far {x y} is from the nearest point of pts; -1 as soon as a
+# point is within limit (a square): no farther than that, then.
+proc ::racetrack::circuit::Nearest2 {pts x y {limit -1.0}} {
+    set best 1e300
+    foreach {x1 y1} $pts {
+        set d [expr {($x - $x1) * ($x - $x1) + ($y - $y1) * ($y - $y1)}]
+        if {$d < $best} {
+            if {$d <= $limit} { return -1 }
+            set best $d
+        }
+    }
+    return $best
+}
+
 # Where the circuit lies under its chain: {origin ex ey ez}, Å. Its plane is
 # BELOW Å under the lowest α carbon, and the middle of the infield's widest
 # free circle under the chain's centre.
+# (The spots are those Clear would find, asked less: a row's crossings are worked
+# out once for its 24 spots, how far only for a spot inside, and a spot looked at
+# closer is left at the first point nearer than the best so far.)
 proc ::racetrack::circuit::placement {c residues} {
     variable BELOW
     variable SCALE
@@ -1114,12 +1149,17 @@ proc ::racetrack::circuit::placement {c residues} {
     set xs [lsort -real [lmap {x y} $pts {set x}]]; set ys [lsort -real [lmap {x y} $pts {set y}]]
     set x0 [lindex $xs 0]; set y0 [lindex $ys 0]
     set w [expr {[lindex $xs end] - $x0}]; set h [expr {[lindex $ys end] - $y0}]
+    # spots: {free x y free²}
+    set rows {}
+    for {set j 0} {$j < 24} {incr j} { lappend rows [Crossings $pts [expr {$y0 + $h * ($j + 0.5) / 24}]] }
     set spots {}
     for {set i 0} {$i < 24} {incr i} {
+        set x [expr {$x0 + $w * ($i + 0.5) / 24}]
         for {set j 0} {$j < 24} {incr j} {
-            set x [expr {$x0 + $w * ($i + 0.5) / 24}]; set y [expr {$y0 + $h * ($j + 0.5) / 24}]
-            lassign [Clear $pts $x $y] inside free
-            if {$inside} { lappend spots [list $free $x $y] }
+            if {![Among [lindex $rows $j] $x]} { continue }
+            set y [expr {$y0 + $h * ($j + 0.5) / 24}]
+            set d2 [Nearest2 $pts $x $y]
+            lappend spots [list [expr {sqrt($d2)}] $x $y $d2]
         }
     }
     # the best few looked at closer
@@ -1127,12 +1167,16 @@ proc ::racetrack::circuit::placement {c residues} {
     foreach best [lrange [lsort -real -decreasing -index 0 $spots] 0 5] {
         set step [expr {max($w, $h) / 24}]
         for {set round 0} {$round < 5} {incr round} {
-            lassign $best - bx by
+            set bx [lindex $best 1]; set by [lindex $best 2]
             foreach dx {-1 -0.5 0 0.5 1} {
                 foreach dy {-1 -0.5 0 0.5 1} {
+                    # (the spot itself is no farther than itself)
+                    if {$dx == 0 && $dy == 0} { continue }
                     set x [expr {$bx + $dx * $step}]; set y [expr {$by + $dy * $step}]
-                    lassign [Clear $pts $x $y] inside free
-                    if {$inside && $free > [lindex $best 0]} { set best [list $free $x $y] }
+                    set d2 [Nearest2 $pts $x $y [lindex $best 3]]
+                    if {$d2 < 0} { continue }
+                    set free [expr {sqrt($d2)}]
+                    if {$free > [lindex $best 0] && [Among [Crossings $pts $y] $x]} { set best [list $free $x $y $d2] }
                 }
             }
             set step [expr {$step / 2}]
@@ -1154,9 +1198,8 @@ proc ::racetrack::circuit::placement {c residues} {
 # A point of the circuit's space (m) in VMD's (Å).
 proc ::racetrack::circuit::to_world {placement p} {
     variable SCALE
-    lassign $placement o ex ey ez
-    lassign $p x y z
-    foreach {ox oy oz} $o {ax ay az} $ex {bx by bz} $ey {cx cy cz} $ez {}
+    foreach {ox oy oz} [lindex $placement 0] {ax ay az} [lindex $placement 1] {bx by bz} [lindex $placement 2] \
+        {cx cy cz} [lindex $placement 3] {x y z} $p break
     list [expr {$ox + ($ax * $x + $bx * $y + $cx * $z) / $SCALE}] \
         [expr {$oy + ($ay * $x + $by * $y + $cy * $z) / $SCALE}] \
         [expr {$oz + ($az * $x + $bz * $y + $cz * $z) / $SCALE}]
@@ -1164,9 +1207,7 @@ proc ::racetrack::circuit::to_world {placement p} {
 
 # A direction of the circuit's space, in VMD's.
 proc ::racetrack::circuit::direction {placement v} {
-    lassign $placement - ex ey ez
-    lassign $v x y z
-    foreach {ax ay az} $ex {bx by bz} $ey {cx cy cz} $ez {}
+    foreach {ax ay az} [lindex $placement 1] {bx by bz} [lindex $placement 2] {cx cy cz} [lindex $placement 3] {x y z} $v break
     list [expr {$ax * $x + $bx * $y + $cx * $z}] [expr {$ay * $x + $by * $y + $cy * $z}] [expr {$az * $x + $bz * $y + $cz * $z}]
 }
 

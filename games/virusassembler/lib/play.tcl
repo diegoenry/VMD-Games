@@ -536,12 +536,13 @@ proc ::virusassembler::play::step {dt} {
     set moves [expr {$Eye ne "" || [llength $Moves] || [dict size [dict get $G weak]] || $::virusassembler::scene::Beads > 0 || $dt == 0}]
     # the eye
     if {$Eye ne ""} {
-        lassign $Eye t long A B p q s0 s1 h0 h1
+        # (no lassign in what every step does: VMD's is a script procedure, and slow)
+        foreach {t long A B p q s0 s1 h0 h1} $Eye break
         set t [expr {$t + $dt}]
         set u [Ease [expr {$t / $long}]]
-        if {$B eq ""} { lassign [::virusassembler::scene::seen] R } else { set R [::virusassembler::view::between $A $B $u] }
-        ::virusassembler::scene::look_from $R [::virusassembler::vec::along $p [::virusassembler::vec::sub $q $p] $u] \
-            [expr {$s0 + $u * ($s1 - $s0)}] [::virusassembler::vec::along $h0 [::virusassembler::vec::sub $h1 $h0] $u]
+        if {$B eq ""} { set R [lindex [::virusassembler::scene::seen] 0] } else { set R [::virusassembler::view::between $A $B $u] }
+        ::virusassembler::scene::look_from $R [::virusassembler::vec::addscaled $p [::virusassembler::vec::sub $q $p] $u] \
+            [expr {$s0 + $u * ($s1 - $s0)}] [::virusassembler::vec::addscaled $h0 [::virusassembler::vec::sub $h1 $h0] $u]
         if {$u >= 1} { set Eye "" } else { lset Eye 0 $t }
     }
     # the queue
@@ -550,7 +551,7 @@ proc ::virusassembler::play::step {dt} {
     set spacing [dict get $G level spacing]
     set out $spacing; set fly 0.0
     if {[llength $Moves]} {
-        lassign [lindex $Moves 0] what t long
+        foreach {what t long} [lindex $Moves 0] break
         set t0 $t
         # (it grows when that is worked out)
         if {$what ne "grow" || [::virusassembler::mature::is_ready]} { set t [expr {$t + $dt}] }
@@ -562,7 +563,7 @@ proc ::virusassembler::play::step {dt} {
             close { ::virusassembler::scene::spin [expr {2 * acos(-1) * (min($t, $long) - $t0) / $long}] }
         }
         if {$t >= $long} {
-            set Moves [lassign $Moves move]
+            set move [lindex $Moves 0]; set Moves [lrange $Moves 1 end]
             Over $move
             if {$what eq "slide"} { set out $spacing }
             set fly 0.0

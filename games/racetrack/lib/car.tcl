@@ -173,7 +173,7 @@ proc ::racetrack::car::tick {car input c} {
 
     if {$loop ne ""} {
         # round the loop: it must keep pressing on the road
-        lassign $loop phi foot r
+        foreach {phi foot r} $loop break
         set phi [expr {$phi + $v * $TICK / $r}]
         if {abs($d) > $RAIL} {
             set d [expr {$RAIL * (($d > 0) - ($d < 0))}]
@@ -217,7 +217,7 @@ proc ::racetrack::car::Passed {car c s0 s} {
         foreach {what k} [dict get $c spots [expr {$m % $n}]] {
             set over [expr {$n * ($m >= $n)}]
             if {$what eq "pickups"} {
-                lassign [lindex [dict get $c pickups] $k] at side
+                foreach {at side} [lindex [dict get $c pickups] $k] break
                 set at [expr {$at + $over}]
                 if {$a <= $at && $at < $b && $k ni [dict get $car taken] && abs([dict get $car d] - $side) <= $REACH} {
                     dict lappend car taken $k
@@ -226,7 +226,7 @@ proc ::racetrack::car::Passed {car c s0 s} {
                 }
                 continue
             }
-            lassign [lindex [dict get $c stands] $k] kind at size
+            foreach {kind at size} [lindex [dict get $c stands] $k] break
             set at [expr {$at + $over}]
             if {$s0 < 0 || $at <= $a || $at > $b || [dict get $car finished]} { continue }
             set here [expr {$s0 + $at - $a}]
@@ -318,7 +318,7 @@ proc ::racetrack::car::spot {car c} {
     variable G
     set s [dict get $car s]; set d [dict get $car d]
     set phi ""
-    if {[dict get $car loop] ne ""} { lassign [dict get $car loop] phi s }
+    if {[dict get $car loop] ne ""} { foreach {phi s} [dict get $car loop] break }
     set z 0.0
     set air [dict get $car air]
     if {$air ne ""} {

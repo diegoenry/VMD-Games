@@ -12,6 +12,7 @@
 
 package require Tcl 8.6-
 package require Tk
+package require vmdgames::hotkeys 0.1
 package require vmdkit
 foreach ::racetrack::_p {theme fonts tip toolbar window molpick job vmd} {
     package require vmdkit::$::racetrack::_p 1.0
@@ -88,10 +89,7 @@ proc ::racetrack::gui::Make {} {
     # (typing there is not driving)
     bind RaceTrackKeys <KeyPress> {::racetrack::gui::KeyDown %K}
     bind RaceTrackKeys <KeyRelease> {::racetrack::gui::KeyUp %K}
-    foreach widget [Descendants $w] {
-        if {$widget eq $S(mutations)} continue
-        bindtags $widget [linsert [bindtags $widget] 0 RaceTrackKeys]
-    }
+    ::vmdgames::hotkeys::tagged $w RaceTrackKeys [list $S(mutations)]
     bind $w <FocusOut> {::racetrack::gui::FocusOut %W %d}
     set Token [::racetrack::drive::on ::racetrack::gui::Heard]
     trace add variable ::racetrack::drive::Camera write ::racetrack::gui::CameraShown
@@ -108,12 +106,6 @@ proc ::racetrack::gui::Make {} {
     } else {
         vmdkit window status $w "A circuit is built. Race!"
     }
-}
-
-proc ::racetrack::gui::Descendants {top} {
-    set out [list $top]
-    foreach child [winfo children $top] { lappend out {*}[Descendants $child] }
-    return $out
 }
 
 # Closed: the drive stopped (the views as before it), the keys let go, the
@@ -217,40 +209,23 @@ proc ::racetrack::gui::Build {} {
     set argv [list -mol $mol -piece $S(v,piece) -mutations $S(v,mutations) \
         -flex [Key2 $FLEX $S(v,flex)] -color [Key2 $COLORS $S(v,color)] -laps [string tolower $S(v,laps)]]
     SetBusy 1
-    vmdkit toolbar progress $S(tb) busy -text "Building…"
     Status "Building the circuit…"
-    vmdkit job start [list ::racetrack::gui::BuildWork $argv] -host RaceTrack -label "RaceTrack build" \
-        -progress ::racetrack::gui::BuildProgress -done ::racetrack::gui::Built
+    ::foldpark::kit::build ::racetrack racetrack RaceTrack $argv $S(tb) ::racetrack::gui::Built
 }
 
-proc ::racetrack::gui::BuildWork {argv} {
-    set P [::racetrack::Rethrow { vmdkit spec values $::racetrack::BUILD $argv -call "racetrack build" }]
-    ::racetrack::Build $P {vmdkit job tick}
-}
-
-proc ::racetrack::gui::BuildProgress {done total} {
-    variable S
-    if {![info exists S(tb)] || ![winfo exists $S(tb)] || $total <= 0} return
-    vmdkit toolbar progress $S(tb) [expr {double($done) / $total}] -text "Building…"
-}
-
-proc ::racetrack::gui::Built {status} {
-    variable S
+# The build is over: said is "" when the circuit is built, else what to say.
+proc ::racetrack::gui::Built {said} {
     variable w
     variable Busy
     set Busy 0
     if {![winfo exists $w]} return
     SetBusy 0
-    vmdkit toolbar progress $S(tb) "" -text ""
-    switch -- [dict get $status state] {
-        done {
-            set st [racetrack status]
-            Status [format "Circuit built: %d m, loops: %d, jumps: %d, laps: %d. Race!" \
-                [dict get $st length] [dict get $st loops] [dict get $st jumps] [dict get $st laps]]
-        }
-        stopped { Status "Build stopped." }
-        default { Status [dict get $status error] }
+    if {$said eq ""} {
+        set st [racetrack status]
+        set said [format "Circuit built: %d m, loops: %d, jumps: %d, laps: %d. Race!" \
+            [dict get $st length] [dict get $st loops] [dict get $st jumps] [dict get $st laps]]
     }
+    Status $said
     Board [racetrack status]
     Buttons
 }

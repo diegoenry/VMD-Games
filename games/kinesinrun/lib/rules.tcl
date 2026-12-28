@@ -65,7 +65,7 @@ proc ::kinesinrun::rules::step {st c dt} {
     while {$dt > 1e-9 && [dict get $st over] eq ""} {
         set h [expr {min($STEP, $dt)}]
         set dt [expr {$dt - $h}]
-        lassign [One $st $c $h] st said
+        foreach {st said} [One $st $c $h] break
         lappend events {*}$said
     }
     list $st $events
@@ -74,7 +74,9 @@ proc ::kinesinrun::rules::step {st c dt} {
 proc ::kinesinrun::rules::One {st c h} {
     variable STRIDE
     set events {}
-    lassign [lindex [dict get $c events] [dict get $st next]] at kind where high
+    # (what is ahead, all "" after the last one)
+    set obj [lindex [dict get $c events] [dict get $st next]]
+    set at [lindex $obj 0]; set kind [lindex $obj 1]; set where [lindex $obj 2]; set high [lindex $obj 3]
     set speed [dict get $c speed]
     # the boots jump a wide break by themselves
     if {$kind eq "breach" && [dict get $st boots] && ![dict get $st y] && ![dict get $st vy]} {
@@ -117,7 +119,7 @@ proc ::kinesinrun::rules::One {st c h} {
     }
     if {$kind ne "" && ($kind eq "breach" || $s >= $at)} {
         dict incr st next
-        lassign [Meet $st $kind $where $high] st said
+        foreach {st said} [Meet $st $kind $where $high] break
         lappend events {*}$said
         if {[dict get $st over] ne ""} { return [list $st $events] }
     }
@@ -212,8 +214,10 @@ proc ::kinesinrun::rules::Aside {lane where reach} {
 # to what is to be taken, or aside from what is not; eta the seconds left; "" when nothing
 # is ahead.
 proc ::kinesinrun::rules::next_up {st c} {
-    lassign [lindex [dict get $c events] [dict get $st next]] at kind where high
+    set obj [lindex [dict get $c events] [dict get $st next]]
+    set kind [lindex $obj 1]
     if {$kind eq ""} { return "" }
+    foreach {at kind where high} $obj break
     dict with st {}
     set far [expr {max(0.0, ($at - $s) / [dict get $c speed])}]
     set eta [expr {max(0.0, $far - 0.6 * min($boost, $far / 1.6))}]

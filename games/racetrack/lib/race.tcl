@@ -41,12 +41,14 @@ proc ::racetrack::race::at {trace t} {
     set x [expr {max(0.0, $t * 10)}]
     set i [expr {int($x)}]
     if {$i >= $last} {
-        lassign [lindex $trace end] s phi d z
-        return [dict create s $s phi $phi d $d z $z]
+        set a [lindex $trace end]
+        return [dict create s [lindex $a 0] phi [lindex $a 1] d [lindex $a 2] z [lindex $a 3]]
     }
     set u [expr {$x - $i}]
-    lassign [lindex $trace $i] s0 p0 d0 z0
-    lassign [lindex $trace $i+1] s1 p1 d1 z1
+    # (lindex, not VMD's lassign, which is a script: this is asked every tick)
+    set a [lindex $trace $i]; set b [lindex $trace $i+1]
+    set s0 [lindex $a 0]; set p0 [lindex $a 1]; set d0 [lindex $a 2]; set z0 [lindex $a 3]
+    set s1 [lindex $b 0]; set p1 [lindex $b 1]; set d1 [lindex $b 2]; set z1 [lindex $b 3]
     set s [expr {$s0 + $u * ($s1 - $s0)}]
     set phi ""
     if {$p0 ne "" && $p1 ne "" && $s0 == $s1} {
@@ -189,7 +191,7 @@ proc ::racetrack::race::Points {numbers} {
 proc ::racetrack::race::Numbers {trace} {
     set out {}
     foreach p $trace {
-        lassign $p s phi d z
+        foreach {s phi d z} $p break
         if {$phi eq ""} { set phi -1 }
         lappend out [format "%.2f %.3f %.2f %.2f" $s $phi $d $z]
     }

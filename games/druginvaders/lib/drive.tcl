@@ -1,5 +1,6 @@
-# druginvaders::drive — a game from its title to its result: the clock, the keys and the
-# controller, and which screen is on (no Tk here). What shows it listens (on): events are
+# druginvaders::drive — a game from its title to its result: the keys and the controller, and
+# which screen is on (no Tk here); its clock is the arcade part loop. What shows it listens
+# (on): events are
 #   state <state>          another screen, or the same one changed
 #   frame <seconds> <events>  a picture is due; what the rules said happened since the last
 #   sound | pad            these changed
@@ -8,16 +9,17 @@
 # a stage, before its card.
 
 package require Tcl 8.6-
-package require vmdkit
+package require vmdgames::arcade 0.1
 package require druginvaders::rules 0.1
 package require druginvaders::records 0.1
 package require druginvaders::sound 0.1
 package require druginvaders::pad 0.1
 
+::vmdgames::arcade::use loop ::druginvaders::drive {TITLE "Drug Invaders"}
+
 namespace eval ::druginvaders::drive {
     namespace export on off start stop press release stick status state run sound calm keyed lost_focus
     variable NAMES {left right up down X Y A B dodge blast go start back pause sound calm}
-    variable State closed
     variable Level 0           ;# the one played last
     variable St {}             ;# the run
     variable Down {}           ;# keys held
@@ -26,34 +28,11 @@ namespace eval ::druginvaders::drive {
     variable Dodge 0
     variable Blast 0
     variable Cursor 0          ;# the drug pointed at, before a stage
-    variable Timer ""
-    variable Last 0
     variable Owed 0.0          ;# time not stepped yet
     variable Still 0.0         ;# seconds the rules stand still (a hit)
-    variable Since 0.0         ;# seconds in this state
     variable Next ""           ;# the state after ending
     variable Record 0          ;# this run is the best of its level
-    variable Tokens {}
-    variable Ids 0
-    variable Auto 1            ;# (tests move the clock themselves)
-    variable PadWas 0
-    variable Taken 0           ;# VMD's own use of the controller is off while we play
-    variable Used keys         ;# what was used last: keys or pad
     variable GUARD 0.35        ;# seconds in which a card takes no key: it came up under a busy thumb
-}
-
-# --- who listens ------------------------------------------------------------------------------
-
-proc ::druginvaders::drive::on {command} { variable Tokens; variable Ids; dict set Tokens [incr Ids] $command; return $Ids }
-proc ::druginvaders::drive::off {token} { variable Tokens; dict unset Tokens $token }
-proc ::druginvaders::drive::Tell {args} { variable Tokens; foreach {t c} $Tokens { if {[dict exists $Tokens $t]} { uplevel #0 [list {*}$c {*}$args] } } }
-
-proc ::druginvaders::drive::Go {state} {
-    variable State
-    variable Since
-    if {$state ne $State} { set Since 0.0 }
-    set State $state
-    Tell state $state
 }
 
 # --- open and closed -----------------------------------------------------------------------------
@@ -66,32 +45,10 @@ proc ::druginvaders::drive::start {{level ""}} {
     set opened [expr {$State eq "closed"}]
     Clean
     set St {}
-    if {$opened} {
-        ::druginvaders::sound::start
-        set ::druginvaders::sound::Changed {::druginvaders::drive::Tell sound}
-        set ::druginvaders::pad::Changed ::druginvaders::drive::PadIs
-        set ::druginvaders::pad::Event ::druginvaders::drive::PadSays
-        ::druginvaders::pad::start
-        PadIs [::druginvaders::pad::state]
-    }
+    if {$opened} Opened
     ::druginvaders::sound::leg 1
     Go title
     Again
-}
-
-proc ::druginvaders::drive::stop {} {
-    variable State
-    variable Timer
-    variable St
-    if {$Timer ne ""} { after cancel $Timer; set Timer "" }
-    # (the controller may have been asked for with no game open)
-    ::druginvaders::pad::stop
-    Alone 0
-    if {$State eq "closed"} return
-    ::druginvaders::sound::stop
-    Clean
-    set St {}
-    Go closed
 }
 
 # Nothing is pending and no button held. A direction still held stays: a stick at its stop
@@ -105,33 +62,7 @@ proc ::druginvaders::drive::Clean {} {
     variable Still 0.0
 }
 
-# --- the clock ---------------------------------------------------------------------------------------
-
-proc ::druginvaders::drive::Again {} {
-    variable Timer
-    variable Auto
-    variable Last
-    if {!$Auto || $Timer ne ""} return
-    set Last [clock microseconds]
-    set Timer [after 16 ::druginvaders::drive::Tick]
-}
-
-# A picture every 16 ms. After each, what is idle is done first: Tk draws then (never
-# update, T-TK4).
-proc ::druginvaders::drive::Tick {} {
-    variable Timer
-    variable Last
-    variable State
-    set Timer ""
-    if {$State eq "closed"} return
-    set now [clock microseconds]
-    set dt [expr {max(0.0, min(0.1, ($now - $Last) / 1e6))}]
-    set Last $now
-    if {[catch { run $dt } err opts]} { stop; return -options $opts $err }
-    if {$State eq "closed" || $Timer ne ""} return
-    set left [expr {max(1, 15 - ([clock microseconds] - $now) / 1000)}]
-    set Timer [after $left { set ::druginvaders::drive::Timer [after idle { set ::druginvaders::drive::Timer [after 0 ::druginvaders::drive::Tick] }] }]
-}
+# --- the game moved on ------------------------------------------------------------------------------
 
 # The game moved on by dt seconds.
 proc ::druginvaders::drive::run {dt} {
@@ -186,7 +117,7 @@ proc ::druginvaders::drive::Input {} {
     variable Stick
     variable Dodge
     variable Blast
-    lassign $Stick mx my
+    foreach {mx my} $Stick break
     foreach {k x y} {left -1 0 right 1 0 up 0 -1 down 0 1} { if {[dict exists $Down $k]} { set mx [expr {$mx + $x}]; set my [expr {$my + $y}] } }
     set fire {}
     foreach k [dict keys $Down] { if {$k in {X Y A B}} { lappend fire $k } }
@@ -272,8 +203,6 @@ proc ::druginvaders::drive::press {name} {
     }
 }
 
-proc ::druginvaders::drive::release {name} { variable Down; dict unset Down $name }
-
 # The stick, each way from -1 to 1 (y down).
 proc ::druginvaders::drive::stick {x y} {
     variable Stick
@@ -312,73 +241,14 @@ proc ::druginvaders::drive::Begin {} {
 }
 proc ::druginvaders::drive::Halt {} { ::druginvaders::sound::heard pause {}; Clean; Go paused }
 
-# A key of the keyboard, down or up.
-proc ::druginvaders::drive::keyed {name down} {
-    variable Used keys
-    if {$down} { press $name } else { release $name }
-}
-
-# The keyboard is another window's: no key is held, and play waits, unless it is played with
-# the controller.
-proc ::druginvaders::drive::lost_focus {} {
-    variable State
-    variable Used
-    if {$Used eq "pad"} return
-    variable Down {}
-    if {$State eq "play"} { Halt }
-}
-
 # --- the controller ----------------------------------------------------------------------------------------
 
-# The controller for the game alone (1), or given back. VMD 2.1 turns and hides the user's
-# molecules with the same one, from when it starts. (It does not say whether it was off: it
-# is on again afterwards, as VMD starts.)
-proc ::druginvaders::drive::Alone {on} {
-    variable Taken
-    if {$on == $Taken} return
-    if {$on && ([catch { ::gamepad status } is] || ![string match "*built 1*" $is])} return
-    if {![catch { ::gamepad [lindex {on off} $on] } err]} { set Taken $on } else { vmdkit log warning "Drug Invaders: VMD's own use of the controller: $err" }
+# What a button of the controller does.
+proc ::druginvaders::drive::Does {button} {
+    dict get {X X Y Y A A B B LB dodge RB dodge LT blast RT blast MENU start VIEW back LEFT left RIGHT right UP up DOWN down} $button
 }
 
-proc ::druginvaders::drive::PadIs {state} {
-    variable State
-    variable PadWas
-    if {$PadWas && $state ne "connected" && $State eq "play"} { Halt }
-    set PadWas [expr {$state eq "connected"}]
-    if {$PadWas} { Alone 1 }
-    variable Used [lindex {keys pad} $PadWas]
-    if {!$PadWas} { variable Stick {0.0 0.0}; variable Down {} }
-    Tell pad
-}
-
-# What the controller says: stick x y | down button | up button.
-proc ::druginvaders::drive::PadSays {what args} {
-    variable Used
-    if {$what eq "stick"} {
-        if {hypot([lindex $args 0], [lindex $args 1]) > 0.35} { set Used pad }
-        stick {*}$args
-        return
-    }
-    set Used pad
-    set does [dict get {X X Y Y A A B B LB dodge RB dodge LT blast RT blast MENU start VIEW back LEFT left RIGHT right UP up DOWN down} [lindex $args 0]]
-    if {$what eq "down"} { press $does } else { release $does }
-}
-
-# --- choices, and where the game is -----------------------------------------------------------------------------
-
-proc ::druginvaders::drive::sound {{on ""}} {
-    if {$on ne ""} { ::druginvaders::sound::mute [expr {!$on}]; Tell sound }
-    expr {![::druginvaders::sound::muted]}
-}
-proc ::druginvaders::drive::calm {{on ""}} {
-    if {$on ne ""} { ::druginvaders::records::choose calm [expr {!!$on}]; Tell sound }
-    ::druginvaders::records::choice calm 0
-}
-proc ::druginvaders::drive::gamepad {{on ""}} {
-    if {$on ne ""} { if {$on} { ::druginvaders::pad::start } else { ::druginvaders::pad::stop } }
-    ::druginvaders::pad::state
-}
-proc ::druginvaders::drive::state {} { variable State; return $State }
+# --- where the game is ----------------------------------------------------------------------------
 
 proc ::druginvaders::drive::status {} {
     variable State

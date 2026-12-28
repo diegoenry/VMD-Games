@@ -6,7 +6,7 @@ set ::env(VMDKIT_HOME) [file join $::plugintest::out "home-records-[pid]-[clock 
 testkit begin records
 package require kinesinrun::records
 namespace eval ::r { namespace import ::kinesinrun::records::* }
-vmdkit logto [list apply {{level text} { lappend ::log $text }}]
+::vmdgames::arcade::say_to [list apply {{level text} { lappend ::log $text }}]
 set log {}
 
 testkit same "none at first" [::r::best 0] ""

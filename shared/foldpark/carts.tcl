@@ -14,7 +14,8 @@
 #   {finish sph c radius}                a sphere (a rail's joints)
 #
 # finish is paint, graphite, rubber, metal, accent, headlamp or taillamp;
-# colors gives each its VMD colour. Pure: no VMD.
+# colors gives each its VMD colour, items the whole car as what VMD's graphics take. Pure:
+# no VMD.
 
 package require foldpark::vec
 package require foldpark::curve
@@ -27,6 +28,9 @@ namespace eval ::foldpark::carts {
     variable GAUGE 0.48
     variable SECOND 0.865
     variable PI [expr {acos(-1)}]
+    # VMD's materials for the website's finishes
+    variable MATERIALS {paint Glossy accent Glossy metal Steel graphite HardPlastic rubber Diffuse
+        headlamp Opaque taillamp Opaque}
     # the website's finishes, by its car ids
     variable PAINT {comet #ff382b pulse #00dff5 nova #ffb31a jet #1756eb capsule #9539ee}
     # VMD's default colours the cars may use: ids 0–16 and 27 (17–26 and
@@ -59,7 +63,7 @@ proc ::foldpark::carts::nearest {hex} {
     set best ""
     set bestD Inf
     dict for {name rgb} $VMD_RGB {
-        lassign $rgb R G B
+        foreach {R G B} $rgb break
         set d [expr {($r / 255.0 - $R) ** 2 + ($g / 255.0 - $G) ** 2 + ($b / 255.0 - $B) ** 2}]
         if {$d < $bestD} { set bestD $d; set best $name }
     }
@@ -153,7 +157,7 @@ proc ::foldpark::carts::shell {sections} {
     set pos {}
     set faces {}
     foreach s $sections {
-        lassign $s z width bottom top
+        foreach {z width bottom top} $s break
         set start [llength $pos]
         for {set i 0} {$i < $ring} {incr i} {
             set angle [expr {2 * $PI * $i / $ring}]
@@ -179,7 +183,7 @@ proc ::foldpark::carts::shell {sections} {
 proc ::foldpark::carts::Indexed {pos faces} {
     set acc [lrepeat [llength $pos] {0 0 0}]
     foreach f $faces {
-        lassign $f a b c
+        foreach {a b c} $f break
         set n [cross [sub [lindex $pos $c] [lindex $pos $b]] [sub [lindex $pos $a] [lindex $pos $b]]]
         foreach i $f { lset acc $i [add [lindex $acc $i] $n] }
     }
@@ -272,10 +276,10 @@ proc ::foldpark::carts::foil {outline depth} {
     }
     set turn [expr {$area >= 0 ? 1 : -1}]
     # split along the diagonal both of whose triangles turn as the outline does
-    lassign $outline p0 p1 p2 p3
+    foreach {p0 p1 p2 p3} $outline break
     set split {{0 1 2} {0 2 3}}
     foreach t {{0 1 2} {0 2 3}} {
-        lassign [lmap i $t { lindex $outline $i }] a b c
+        foreach {a b c} [lmap i $t { lindex $outline $i }] break
         set z [expr {([lindex $b 0] - [lindex $a 0]) * ([lindex $c 1] - [lindex $a 1]) - ([lindex $b 1] - [lindex $a 1]) * ([lindex $c 0] - [lindex $a 0])}]
         if {$z * $turn < 0} { set split {{0 1 3} {1 2 3}} }
     }
@@ -303,7 +307,7 @@ proc ::foldpark::carts::foil {outline depth} {
 
 # rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z), on a point or a normal.
 proc ::foldpark::carts::Turn {v rx ry rz} {
-    lassign $v x y z
+    foreach {x y z} $v break
     set y1 [expr {$y * cos($rx) - $z * sin($rx)}]
     set z1 [expr {$y * sin($rx) + $z * cos($rx)}]
     set x2 [expr {$x * cos($ry) + $z1 * sin($ry)}]
@@ -315,7 +319,7 @@ proc ::foldpark::carts::Add {finish tris {x 0} {y 0} {z 0} {rx 0} {ry 0} {rz 0}}
     variable Out
     set at [list $x $y $z]
     foreach t $tris {
-        lassign $t vs ns
+        foreach {vs ns} $t break
         lappend Out [list $finish tri [lmap v $vs { add [Turn $v $rx $ry $rz] $at }] \
             [lmap n $ns { Turn $n $rx $ry $rz }]]
     }
@@ -371,11 +375,11 @@ proc ::foldpark::carts::parts {name lead} {
                         [lmap n [lindex $p 3] { Unit [lset n 2 [expr {[lindex $n 2] / $k}]] }]
                 }
                 cyl {
-                    lassign $p f - a b r
+                    foreach {f - a b r} $p break
                     list $f cyl [lset a 2 [expr {[lindex $a 2] * $k}]] [lset b 2 [expr {[lindex $b 2] * $k}]] $r
                 }
                 sph {
-                    lassign $p f - c r
+                    foreach {f - c r} $p break
                     list $f sph [lset c 2 [expr {[lindex $c 2] * $k}]] $r
                 }
             }
@@ -437,7 +441,7 @@ proc ::foldpark::carts::Jet {} {
         {-0.75 0.5 0.244 0.626} {-0.465 0.568 0.256 0.624} {-0.37 0.566 0.301 0.495}}
     Add accent [shell $fuselage]
     Add paint [shell [lmap s $fuselage {
-        lassign $s z w - top
+        foreach {z w - top} $s break
         list $z [expr {$w * 0.29}] [expr {$top - 0.03}] [expr {$top + 0.012}]
     }]]
     Add paint [shell {{0.59 0.54 0.31 0.76} {0.78 0.56 0.33 0.89} {1.13 0.44 0.42 0.76}}]
@@ -534,7 +538,7 @@ proc ::foldpark::carts::Comet {} {
         {-0.35 0.55 0.27 0.51}}
     Add paint [shell $hood]
     Add accent [shell [lmap s $hood {
-        lassign $s z w - top
+        foreach {z w - top} $s break
         list $z [expr {$w * 0.225}] [expr {$top - 0.029}] [expr {$top + 0.009}]
     }]]
     B graphite {1.36 0.078 0.27} {0 0.231 -1.29} 0.034
@@ -556,5 +560,30 @@ proc ::foldpark::carts::Comet {} {
 # Mirrored outlines and points: x times side.
 proc ::foldpark::carts::Xs {s pts} { lmap p $pts { lset p 0 [expr {$s * [lindex $p 0]}] } }
 proc ::foldpark::carts::Xs3 {s pts} { Xs $s $pts }
+
+# A car as graphics items, by finish: its colour, its material, its parts. have is the
+# materials this VMD has: a finish whose material it lacks is Opaque. (Numbers have four
+# decimals: VMD reads short ones faster.)
+proc ::foldpark::carts::items {name lead have} {
+    variable MATERIALS
+    set colors [colors $name]
+    set items {}
+    set by [dict create]
+    foreach p [parts $name $lead] { dict lappend by [lindex $p 0] $p }
+    dict for {finish some} $by {
+        set mat [dict get $MATERIALS $finish]
+        if {$mat ni $have} { set mat Opaque }
+        lappend items [list color [dict get $colors $finish]] [list material $mat]
+        foreach p $some {
+            switch -- [lindex $p 1] {
+                tri { lappend items [list trinorm {*}[lmap v [lindex $p 2] { F4 $v }] {*}[lmap n [lindex $p 3] { F4 $n }]] }
+                cyl { lappend items [list cylinder [F4 [lindex $p 2]] [F4 [lindex $p 3]] radius [lindex $p 4] resolution 20 filled yes] }
+                sph { lappend items [list sphere [F4 [lindex $p 2]] radius [lindex $p 3] resolution 10] }
+            }
+        }
+    }
+    return $items
+}
+proc ::foldpark::carts::F4 {v} { lmap x $v { format %.4f $x } }
 
 package provide foldpark::carts 0.1.0

@@ -209,7 +209,7 @@ proc ::foldpark::contactview::Position {status} {
     variable S
     set track [::foldpark::player::track]
     if {$track eq "" || $S(model) eq ""} return
-    set meta [dict get [::foldpark::track::sample $track [dict get $status u]] meta]
+    set meta [dict get [::foldpark::player::sample_at [dict get $status u]] meta]
     set index [dict get $meta resIdx]
     if {[dict get $meta isLift]} { set index -1 }
     if {$index == $S(index)} return

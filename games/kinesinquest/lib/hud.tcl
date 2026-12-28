@@ -4,15 +4,13 @@ package require Tcl 8.6-
 package require kinesinquest::view 0.1
 
 namespace eval ::kinesinquest::hud {
-    foreach c {Pic Word Stroke Panel} { interp alias {} [namespace current]::$c {} ::kinesinquest::canvas::$c }
+    ::kinesinquest::canvas::into [namespace current]
+    foreach {mine its} {Pad pad_used By by} { interp alias {} [namespace current]::$mine {} ::kinesinquest::drive::$its }
     variable White #ffffff
     variable Soft #b9c8ee
     variable Gold #ffd769
 }
 
-proc ::kinesinquest::hud::Pad {} { expr {$::kinesinquest::drive::Used eq "pad"} }
-proc ::kinesinquest::hud::By {pad keys} { if {[Pad]} { return $pad }; return $keys }
-proc ::kinesinquest::hud::Number {n} { while {[regsub {^(\d+)(\d{3})} $n {\1 \2} n]} {}; return $n }
 proc ::kinesinquest::hud::Clock {s} { format %d:%02d [expr {$s / 60}] [expr {$s % 60}] }
 
 # The screen of a state, over the level when there is one.
@@ -59,7 +57,7 @@ proc ::kinesinquest::hud::Note {what} {
     variable White
     variable Soft
     if {$what eq ""} return
-    lassign [::kinesinquest::story::note $what] picture name text tip
+    foreach {picture name text tip} [list {*}[::kinesinquest::story::note $what] {}] break
     Panel note hud 16 62 470 104
     Pic note:$picture hud 68 112 $picture
     Word note0 hud 124 82 $name 19 [lindex [list $White #ff9ab0] [expr {$tip ne ""}]] w

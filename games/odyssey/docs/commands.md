@@ -68,7 +68,7 @@ Starts or ends the helper that listens to a game controller, and returns its sta
 
 The best rescue at each difficulty, a dict: difficulty → `score`, `medal`, `route` and
 `retries`. A better medal is better, then more points. `clear` forgets them. They are in
-`Odyssey/records.json` in VMDKit's folder.
+`Odyssey/records.json` in `~/.vmdkit` (or in the folder `VMDKIT_HOME` names).
 
 ## `odyssey gui`
 

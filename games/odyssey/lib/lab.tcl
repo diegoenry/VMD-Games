@@ -81,7 +81,9 @@ proc ::odyssey::lab::status {} {
     variable TITLES
     variable TEXTS
     set title [lindex $TITLES $S(which)]
-    lassign [lindex $TEXTS $S(which)] a b
+    set text [lindex $TEXTS $S(which)]
+    set a [lindex $text 0]
+    set b [lindex $text 1]
     if {$S(which) == 1 && $S(part) > 0} {
         set title [lindex {"OXYGEN LEAVING" "OXYGEN COMING" "HEMOGLOBIN WITHOUT OXYGEN"} [expr {$S(part) == 1 ? 2 : !$S(goal)}]]
         set a "One half against the other: [format %.1f [::odyssey::cell::turned_part $S(part)]] degrees"

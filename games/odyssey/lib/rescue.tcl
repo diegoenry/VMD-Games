@@ -54,7 +54,7 @@ proc ::odyssey::rescue::press {run key} {
                 return [list $run focus]
             }
             if {$key eq "go"} { set key act }
-            lassign [::odyssey::rules::press [dict get $run st] $key] st said
+            foreach {st said} [::odyssey::rules::press [dict get $run st] $key] break
             dict set run st $st
             return [list $run $said]
         }
@@ -69,7 +69,7 @@ proc ::odyssey::rescue::step {run dt} {
     if {[dict get $run at] ne "flight"} { return [list $run {}] }
     set slow [expr {min($dt, [dict get $run focus])}]
     dict set run focus [expr {max(0, [dict get $run focus] - $dt)}]
-    lassign [::odyssey::rules::step [dict get $run st] [expr {$dt - 0.6 * $slow}]] st said
+    foreach {st said} [::odyssey::rules::step [dict get $run st] [expr {$dt - 0.6 * $slow}]] break
     dict set run st $st
     set earned [expr {[dict get $st made] / 2}]
     if {$earned > [dict get $run earned]} {

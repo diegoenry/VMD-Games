@@ -88,10 +88,43 @@ ${W}::sway_road [::racetrack::features::sway [dict get $M opts f] 0.9 {} [dict g
 testkit check "road_flex_only: and moves" {[shapes $live] ne $was}
 testkit same "road_flex_only: its ends stay on the road" \
     [list [lindex [dict get $::racetrack::road::Laid samples 0] 0 3] [lindex [dict get $::racetrack::road::Laid samples 0] end 3]] {0.0 0.0}
+# near, by hand: asked twice a tick, its answer is kept, but only for the runs it was of
+proc near_by_hand {s} {
+    set n [dict get $::racetrack::road::Laid n]
+    set s [expr {$s - $n * floor($s / double($n))}]
+    set out {}
+    set k -1
+    foreach run [dict get $::racetrack::road::Laid runs] {
+        incr k
+        foreach lap [list [expr {-$n}] 0 $n] {
+            if {[lindex $run 1] + $lap >= $s - 40 && [lindex $run 0] + $lap <= $s + 400} { lappend out $k; break }
+        }
+    }
+    return $out
+}
+set ok 1
+for {set s -50} {$s < 2 * [dict get $c n]} {incr s 37} {
+    if {[${W}::near $s] ne [near_by_hand $s] || [${W}::near $s] ne [near_by_hand $s]} { set ok 0 }
+}
+testkit check "road_near: the runs from 40 m behind to 400 m ahead, on any lap, asked once or twice" {$ok}
 testkit check "road_join: a stretch past the line is near from before it" {[llength $runs] > 1 && 0 in [${W}::near [expr {[dict get $c n] + $a - 20}]]}
 testkit check "road_join: from 100 m before the line, the first metres of the next lap" \
     {[set ::racetrack::road::Laid [dict replace $::racetrack::road::Laid runs [concat [list {20 40}] [lrange $runs 1 end]]]] ne "" && 0 in [${W}::near [expr {[dict get $c n] - 100}]]}
+testkit check "road_near: other runs, another answer for the same place" \
+    {[${W}::near [expr {[dict get $c n] - 100}]] eq [near_by_hand [expr {[dict get $c n] - 100}]]}
 dict set ::racetrack::road::Laid runs $runs
+testkit same "road_near: and the first runs' again" [${W}::near [expr {[dict get $c n] - 100}]] [near_by_hand [expr {[dict get $c n] - 100}]]
+
+# a strip's corners are the stations' points, its normals their ups (down, lit from below)
+set a [${W}::Station $pl [${C}::frame_at $c 100]]; set b [${W}::Station $pl [${C}::frame_at $c 101]]
+set S $::racetrack::circuit::SCALE
+proc lit {st side} { format "%.4f %.4f %.4f" {*}[lmap u [lrange $st 6 8] { expr {$side * $::racetrack::circuit::SCALE * $u} }] }
+testkit same "road_strip: lit from above" [${W}::Strip $a $b -2.5 3.3 0.06] \
+    [list [list trinorm [${W}::Pt $a -2.5 0.06] [${W}::Pt $b -2.5 0.06] [${W}::Pt $b 3.3 0.06] [lit $a 1] [lit $b 1] [lit $b 1]] \
+        [list trinorm [${W}::Pt $a -2.5 0.06] [${W}::Pt $b 3.3 0.06] [${W}::Pt $a 3.3 0.06] [lit $a 1] [lit $b 1] [lit $a 1]]]
+testkit same "road_strip: lit from below" [${W}::Strip $a $b -3.7 3.7 -0.35 -1] \
+    [list [list trinorm [${W}::Pt $a -3.7 -0.35] [${W}::Pt $a 3.7 -0.35] [${W}::Pt $b 3.7 -0.35] [lit $a -1] [lit $a -1] [lit $b -1]] \
+        [list trinorm [${W}::Pt $a -3.7 -0.35] [${W}::Pt $b 3.7 -0.35] [${W}::Pt $b -3.7 -0.35] [lit $a -1] [lit $b -1] [lit $b -1]]]
 
 # the pickups
 set p [${W}::pickups_shown $c {}]
@@ -114,6 +147,12 @@ proc framed {pl f} {
 ${W}::seat_at car [framed $pl $pose] [expr {1 / 1.65}]
 ${W}::seat_at ghost [framed $pl [${C}::frame_at $c 110]] [expr {1 / 1.65}]
 testkit same "road_ghost: both shown" [lmap k {car ghost} {molinfo [dict get [owned] racetrack/$k] get drawn}] {1 1}
+# (the road's view given, as the race gives the one it has just set, or read)
+set seated [lmap k {car ghost} {molinfo [dict get [owned] racetrack/$k] get {center_matrix rotate_matrix scale_matrix global_matrix}}]
+${W}::seat_at car [framed $pl $pose] [expr {1 / 1.65}] [${W}::road_view]
+${W}::seat_at ghost [framed $pl [${C}::frame_at $c 110]] [expr {1 / 1.65}] [dict get [vmdkit vmd views [list $road]] $road]
+testkit same "road_ghost: seated by the road's view given as by the one read" \
+    [lmap k {car ghost} {molinfo [dict get [owned] racetrack/$k] get {center_matrix rotate_matrix scale_matrix global_matrix}}] $seated
 testkit check "road_ghost: see-through" {[lsearch [material list] Transparent] in [lmap s [shapes [dict get [owned] racetrack/ghost]] { if {[lindex $s 0] ne "material"} continue; lindex $s 1 }]}
 
 # the ball on the residue, in whatever frame VMD shows
@@ -129,7 +168,14 @@ foreach frame {0 1} {
     testkit near "road_marker: on the α carbon, frame $frame" [::foldpark::vec::dist [lindex $ball 1] $at] 0 1e-2
 }
 set id [graphics [dict get [owned] racetrack/marker] list]
+# its molecules are found once, and again when one is no longer there
+set g [${W}::mol_of ghost]
+mol delete $g
+testkit same "road_mol_of: a molecule deleted by hand is no longer its" [list [${W}::mol_of ghost] [${W}::mol_of car]] [list "" [dict get [owned] racetrack/car]]
+${W}::ghost comet
+testkit check "road_mol_of: and the one made after it is" {[${W}::mol_of ghost] ni [list "" $g] && [${W}::mol_of ghost] eq [dict get [owned] racetrack/ghost]}
 ${W}::drive_only
+testkit same "road_mol_of: none of a race's after it" [lmap k {car ghost pickups marker} { ${W}::mol_of $k }] {{} {} {} {}}
 testkit same "road_drive_only: the road's molecules stay" [lsort [dict keys [owned]]] {racetrack/flex racetrack/road racetrack/sway}
 testkit same "road_drive_only: the top and the views kept" [list [molinfo top] [vmdkit vmd views [list $mbn $ema]]] [list $mbn $views]
 
@@ -143,7 +189,9 @@ testkit check "road_parts: 1EMA, jumps and no loop" {"jumps" in [parts $road] &&
 testkit note "road_time: 1EMA ([dict get $E c n] m) drawn in $ms ms, [llength [graphics $road list]] objects"
 testkit check "road_time: 2 s or less" {$ms <= 2000}
 testkit same "road_lit: 1EMA's, with its jumps" [black $road] {0 1}
+testkit same "road_near: the second road's runs" [${W}::near 100] [near_by_hand 100]
 ${W}::clear
 testkit same "road_clear: nothing left" [list [owned] [lsort [molinfo list]]] [list {} [lsort [list $mbn $ema]]]
+testkit same "road_clear: no molecule its, no soft road near" [list [${W}::mol_of road] [${W}::mol_of sway] [${W}::near 100]] {{} {} {}}
 mol delete $mbn; mol delete $ema
-testkit done -min 29
+testkit done -min 40

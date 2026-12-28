@@ -51,7 +51,7 @@ proc ::foldpark::contacts::partners {xyz index {cutoff 8}} {
     set out {}
     if {$index < 0 || $index >= $n} { return $out }
     set limit [expr {$cutoff * $cutoff}]
-    lassign [lrange $xyz [expr {3 * $index}] [expr {3 * $index + 2}]] x y z
+    foreach {x y z} [lrange $xyz [expr {3 * $index}] [expr {3 * $index + 2}]] break
     set j 0
     foreach {a b c} $xyz {
         if {abs($index - $j) >= $MIN_SEQUENCE_GAP} {

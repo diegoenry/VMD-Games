@@ -78,12 +78,12 @@ testkit check "and goes on" {[st s] > $s0}
 
 # a listener that fails is logged and the run goes on
 set log {}
-vmdkit logto [list apply {{level text} { lappend ::log $text }}]
+::vmdgames::arcade::say_to [list apply {{level text} { lappend ::log $text }}]
 set bad [::d::on [list error "no good"]]
 go 0.5
 testkit check "a listener that fails stops nothing" {[st state] eq "running" && [llength $log] >= 1 && [string match "*no good*" [lindex $log 0]]}
 ::d::off $bad
-vmdkit logto ""
+::vmdgames::arcade::say_to ""
 
 # the user deletes things
 mol delete [::kinesinrun::stage::id solid]
@@ -99,4 +99,24 @@ go 0.2
 ::d::stop
 ::d::stop
 testkit same "stopped, twice" [list [st state] [molinfo list]] {closed {}}
-testkit done -min 20
+# --- a second of play: nothing in it that is slow in VMD (its lassign is a script procedure)
+set ::slow {}
+proc slow {call op} {
+    # (only the game's own: its parts are in its namespace)
+    if {[string match ::kinesinrun* [uplevel 1 {namespace current}]]} { lappend ::slow [lindex [info level -1] 0] }
+}
+::d::start 0
+begin_run
+go 0.3
+trace add execution ::lassign enter slow
+set s0 [st s]
+go 1.0
+trace remove execution ::lassign enter slow
+testkit same "a second of play makes no lassign call of the game's" [list [expr {[st s] > $s0}] [lsort -unique $::slow]] {1 {}}
+# (and the trace does see one)
+trace add execution ::lassign enter slow
+namespace eval ::kinesinrun::drive { lassign {1 2} ::seen_a ::seen_b }
+trace remove execution ::lassign enter slow
+testkit same "one would be seen" [llength $::slow] 1
+::d::stop
+testkit done -min 22

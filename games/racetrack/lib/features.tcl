@@ -185,6 +185,14 @@ proc ::racetrack::features::sway_runs {c stretches} {
     dict create runs $runs samples $samples
 }
 
+# What the sway at time t (s) is of: a trajectory's frame then, else t itself.
+# Two times with the same answer have the same sway.
+proc ::racetrack::features::sway_phase {t disp} {
+    variable FPS
+    if {[llength $disp]} { return [expr {int(floor($t * $FPS)) % [llength $disp]}] }
+    return $t
+}
+
 # The sway at time t (s): a dict metre → height offset (m), at samples (a
 # run's of sway_runs), of road whose residues' flexibility is f. Without a
 # trajectory, a travelling wave; with one (disp: each frame's displacements),
@@ -193,14 +201,13 @@ proc ::racetrack::features::sway {f t disp samples} {
     variable SWAY
     variable SWAY_PERIOD
     variable SWAY_PHASE
-    variable FPS
     set PI [expr {acos(-1)}]
     set out [dict create]
     if {[llength $disp]} {
-        set fr [lindex $disp [expr {int(floor($t * $FPS)) % [llength $disp]}]]
+        set fr [lindex $disp [sway_phase $t $disp]]
         set last [expr {[llength $fr] - 1}]
         foreach q $samples {
-            lassign $q i r x w
+            foreach {i r x w} $q break
             if {$w eq ""} { set w 1.0 }
             set x [expr {max(0.0, min(double($last), $x))}]
             set a [expr {int(floor($x))}]; set b [expr {min($last, $a + 1)}]
@@ -209,7 +216,7 @@ proc ::racetrack::features::sway {f t disp samples} {
         return $out
     }
     foreach q $samples {
-        lassign $q i r x w
+        foreach {i r x w} $q break
         if {$w eq ""} { set w 1.0 }
         dict set out $i [expr {$w * $SWAY * [lindex $f $r] * sin(2 * $PI * $t / $SWAY_PERIOD - $SWAY_PHASE * $x)}]
     }

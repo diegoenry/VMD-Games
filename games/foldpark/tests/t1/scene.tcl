@@ -184,6 +184,8 @@ testkit same scene_cars_names [lmap c $made { lindex [molinfo $c get name] 0 }] 
 set g0 [graphics $cart list]
 testkit check scene_cars_drawn {[llength $g0] > 1000 && [llength [graphics $cart2 list]] > 1000}
 testkit same scene_cars_same_car_kept [${S}::cars comet] $made
+# (its own molecules found again without the kit, while they are there)
+testkit same scene_cars_owned_kept [lmap k {foldpark/cart foldpark/cart2} { ${S}::Owned $k }] $made
 testkit same scene_cars_same_car_not_redrawn [graphics $cart list] $g0
 set colours {}
 foreach id $g0 {
@@ -226,6 +228,18 @@ foreach x {0.3 0.5 -1.0} axis [list [dict get $fr right] [dict get $fr up] [::fo
 }
 set car [lindex [dict values [vmdkit vmd views [list $cart]]] 0]
 testkit near scene_cars_follow_the_track [::foldpark::vec::dist [xform $car {0.3 0.5 -1.0}] [xform [lindex [dict values [vmdkit vmd views [list $t]]] 0] $world]] 0 1e-4
+# seated for a ride going on (seen 0), the views are not kept for the watch; seated again, they are
+set seen [set ${S}::Seen]
+set fr [::foldpark::ride::cart_frame $track 0.45]
+${S}::seat_car lead $fr 0.6 0
+testkit same scene_cars_seated_unseen [list [expr {[set ${S}::Seen] eq $seen}] [${S}::moved]] {1 1}
+${S}::seat_car lead $fr 0.6
+testkit same scene_cars_seated_seen [${S}::moved] 0
+# one view for every molecule (the rider's, at a tick), as set_views sets it for each
+set all [${S}::views]
+${S}::set_view $tv
+testkit same scene_set_view_everyone [lsort -unique [dict values [${S}::views]]] [list [dict get [${S}::views] $t]]
+${S}::set_views $all
 ${S}::set_views [dict create $t $tv]
 testkit same scene_cars_placing_not_redrawn [graphics $cart list] $g0
 testkit same scene_cars_placed_shown [molinfo $cart get drawn] 1
@@ -253,6 +267,7 @@ testkit same scene_cars_nowhere_hidden [list [molinfo $cart get drawn] [expr {[v
 set ${S}::Track $kept
 mol delete $cart
 mol delete $cart2
+testkit same scene_cars_owned_gone [lmap k {foldpark/cart foldpark/cart2} { ${S}::Owned $k }] {{} {}}
 sandbox check scene_clear_leaves_vmd_as_found {
     ${S}::draw_track $track -color hydro
     ${S}::cars nova
@@ -263,4 +278,4 @@ sandbox check scene_clear_leaves_vmd_as_found {
 testkit same scene_set_views_back [${S}::set_views $views] ""
 mol delete $other
 mol delete $m
-testkit done -min 66
+testkit done -min 71

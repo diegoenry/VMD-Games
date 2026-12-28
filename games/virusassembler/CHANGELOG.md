@@ -4,6 +4,20 @@ Newest first.
 
 ## Unreleased
 
+- **Changed** (2026-12-27): the plain arithmetic of vectors (add, sub, mul, dot, cross, len,
+  dist) is the repository's `shared/vec.tcl`; `lib/vec.tcl` keeps the rigid moves. `along`
+  is `addscaled` there. The keeper of the 3D window's keys is `shared/hotkeys.tcl`'s.
+- **Faster** (2026-12-27), with the same numbers to the last digit and the same pictures:
+  - a level opens in half the time or less in VMD (the HIV-1 cone: 1.9 s to 0.9 s the first
+    time, 1.6 s to 0.5 s again; HK97: 0.7 s to 0.3 s). VMD has a script procedure in the place
+    of Tcl's `lassign`, ten times slower: the code that runs for every point, at every step or
+    ten times a second no longer calls it (`lib/vec.tcl`, `lib/view.tcl`, `level::points`,
+    `shell::tween`, `pieces::lay`, the step of `lib/play.tcl`, the words of `lib/hud.tcl`);
+  - a step of play with things moving takes half the Tcl time (0.6 ms to 0.3 ms): the scene
+    asks VMDKit once for each of its molecules, not a dozen times a step (`scene::mol_of`);
+  - the second state of a shell that grows is worked out faster in the background (a chain's
+    way: 63 ms to 13 ms), each chain's move unpacked once and not at each of the 31 steps
+    (`lib/mature.tcl`).
 - **Fixed**: a letter let go with Shift held is let go; its next press acts. With Kinesin
   Run or Odyssey open too, the 3D window's keys come back to VMD whichever closes first.
 - **Docs**: which keys bring the view back; the window's line no longer says Space works

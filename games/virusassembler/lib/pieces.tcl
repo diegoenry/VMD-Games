@@ -41,7 +41,7 @@ proc ::virusassembler::pieces::lay {joins nb site spin free} {
     set at [list $site]
     set came [list [lindex $mine [expr {$spin % [llength $mine]}]]]
     foreach join [lrange $joins 1 end] {
-        lassign $join to edge ring
+        foreach {to edge ring} $join break
         set p [lindex $at $to]
         set round [lindex $nb $p]
         set q [lindex $round [expr {([lsearch -integer $round [lindex $came $to]] + $edge) % [llength $round]}]]

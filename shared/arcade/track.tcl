@@ -57,15 +57,15 @@ proc moment {t} {
 proc at {t c step} {
     set st ""
     foreach {n mark} [dict get $t marks] { if {$n <= $step} { set from $n; set st $mark } }
-    for {set i $from} {$i < $step} {incr i} { lassign [next $t $c $st $i] st }
+    for {set i $from} {$i < $step} {incr i} { set st [lindex [next $t $c $st $i] 0] }
     return $st
 }
 
 proc next {t c st step} {
     set all {}
     if {[dict exists $t keys $step]} {
-        foreach k [dict get $t keys $step] { lassign [Press $st $c $k] st ev; lappend all {*}$ev }
+        foreach k [dict get $t keys $step] { foreach {st ev} [Press $st $c $k] break; lappend all {*}$ev }
     }
-    lassign [Step $st $c] st ev
+    foreach {st ev} [Step $st $c] break
     list $st [concat $all $ev]
 }

@@ -59,7 +59,7 @@ proc ::druginvaders::stages::spot {n rows cols dx} {
 # A point of the curve through way w that ends at {x y}; u from 0 to 1.
 proc ::druginvaders::stages::curve {w u x y} {
     variable WAYS
-    lassign [lindex $WAYS $w] a b c
+    foreach {a b c} [lindex $WAYS $w] break
     set v [expr {1.0 - $u}]
     set out {}
     foreach p $a q $b r $c s [list $x $y] {

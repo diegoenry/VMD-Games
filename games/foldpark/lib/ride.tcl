@@ -105,8 +105,9 @@ proc ::foldpark::ride::seat_at {track frames progress {lookAhead ""}} {
 # {u … v … appliedMultiplier … gForce … isOnLift …}, a new one {u 0};
 # speed is the rider's multiplier; mode is "physics" (gravity, lifts, drag
 # and the bends' limits) or "constant" (the website's Cruise: the cruise
-# speed throughout). Returns {state S reachedEnd 0|1}.
-proc ::foldpark::ride::step {track state dt speed {mode physics}} {
+# speed throughout). Returns {state S reachedEnd 0|1}. sample: the track's
+# sample at the state's u (track::sample), from a caller that has it.
+proc ::foldpark::ride::step {track state dt speed {mode physics} {sample ""}} {
     if {$mode ni {physics constant}} {
         return -code error -errorcode {FOLDPARK VALUE} \
             "ride mode \"$mode\": must be physics or constant"
@@ -124,7 +125,7 @@ proc ::foldpark::ride::step {track state dt speed {mode physics}} {
     }
     dict set state appliedMultiplier $mult
     set base [expr {17.5 * $mult}]
-    set sample [::foldpark::track::sample $track [dict get $state u]]
+    if {![dict size $sample]} { set sample [::foldpark::track::sample $track [dict get $state u]] }
     set meta [dict get $sample meta]
     set tangentY [lindex [dict get $sample tangent] 1]
     if {[dict exists $state v] && [dict get $state v] != 0} {
@@ -201,16 +202,16 @@ proc ::foldpark::ride::PhysicsSpeed {track sample speed previousSpeed base mult 
 }
 
 proc ::foldpark::ride::Pose {track pos quat} {
-    lassign [q_basis $quat] right up back
+    foreach {right up back} [q_basis $quat] break
     dict create eye [::foldpark::track::to_angstrom $track $pos] right $right up $up back $back
 }
 
 # The front seat at u: the seat's frame, the eye 1.12 m above it, looking a
-# little down.
-proc ::foldpark::ride::cockpit_pose {track frames u} {
+# little down. lead: the track's sample at u, from a caller that has it.
+proc ::foldpark::ride::cockpit_pose {track frames u {lead ""}} {
     variable SEAT_OFFSET
     variable COCKPIT_PITCH
-    set lead [::foldpark::track::sample $track $u]
+    if {![dict size $lead]} { set lead [::foldpark::track::sample $track $u] }
     set seat [seat_at $track $frames $u]
     set eye [add [dict get $lead position] [q_rotate $seat $SEAT_OFFSET]]
     Pose $track $eye [q_mul $seat [q_axis_x $COCKPIT_PITCH]]
@@ -224,13 +225,14 @@ proc ::foldpark::ride::OneMinusExp {x} {
 
 # Behind and above the cart at u, aimed from the second car's heading. With
 # the pose before (prev) and the time since (dt), the camera follows with the
-# website's exponential damping; without, it is placed at once.
-proc ::foldpark::ride::chase_pose {track frames u {prev ""} {dt 0}} {
+# website's exponential damping; without, it is placed at once. lead: the
+# track's sample at u, from a caller that has it.
+proc ::foldpark::ride::chase_pose {track frames u {prev ""} {dt 0} {lead ""}} {
     variable CHASE_OFFSET
     variable CHASE_PITCH
     variable CHASE_TIME
     variable TRAIL
-    set lead [::foldpark::track::sample $track $u]
+    if {![dict size $lead]} { set lead [::foldpark::track::sample $track $u] }
     set uTrail [expr {$u - $TRAIL / max(10, [dict get $track totalLength])}]
     if {![dict get $track closeLoop]} { set uTrail [expr {max(0, $uTrail)}] }
     set seat [seat_at $track $frames $uTrail 0]
@@ -260,8 +262,9 @@ proc ::foldpark::ride::chase_pose {track frames u {prev ""} {dt 0}} {
 }
 
 # Where the cart is at u, for drawing it: {position right up forward} in Å.
-proc ::foldpark::ride::cart_frame {track u} {
-    set s [::foldpark::track::sample $track $u]
+# s: the track's sample at u, from a caller that has it.
+proc ::foldpark::ride::cart_frame {track u {s ""}} {
+    if {![dict size $s]} { set s [::foldpark::track::sample $track $u] }
     dict create position [::foldpark::track::to_angstrom $track [dict get $s position]] \
         right [dict get $s binormal] up [dict get $s normal] forward [dict get $s tangent]
 }

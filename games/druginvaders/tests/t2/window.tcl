@@ -29,7 +29,7 @@ proc say? {text} { expr {[lsearch -glob [words] *$text*] >= 0} }
 proc key {k} { ::druginvaders::gui::Key $k 1; ::druginvaders::gui::Key $k 0; settle 30 }
 # no word outside the field, none wider than its place
 proc outside {} {
-    set z [::druginvaders::art::size]
+    set z [::druginvaders::canvas::size]
     lmap i [$::c find all] { if {[$::c type $i] ne "text" || [$::c itemcget $i -text] eq ""} continue; lassign [$::c bbox $i] a b x y; if {$a >= 0 && $b >= 0 && $x <= 1280 * $z && $y <= 720 * $z} continue; $::c itemcget $i -text }
 }
 drawn
@@ -94,11 +94,11 @@ testkit same "no word stuck out of any card" $bad {}
 testkit check "little is left on the canvas ([llength [$c find all]] things)" {[llength [$c find all]] < 90}
 
 # another size
-set size [::druginvaders::art::size]
-::druginvaders::gui::Sized 0.75
+set size [::druginvaders::canvas::size]
+::druginvaders::canvas::onto $c 0.75
 drawn
 testkit same "smaller" [list [$c cget -width] [outside]] {960 {}}
-::druginvaders::gui::Sized $size
+::druginvaders::canvas::onto $c $size
 drawn
 
 # in its own time: how long from one picture to the next

@@ -89,4 +89,12 @@ testkit check chase_damped_behind {[::foldpark::vec::dist [dict get $damped eye]
 set cf [${R}::cart_frame $t 0.5]
 testkit near cart_frame_unit [::foldpark::vec::len [dict get $cf forward]] 1.0 1e-12
 testkit err ride_cruise_bad_mode {${R}::step $t {u 0} 0.016 1.0 sideways} *sideways* {FOLDPARK VALUE*}
-testkit done -min 238
+# given the track's sample at u (the player has it), each makes what it makes alone
+set u 0.31
+set s [::foldpark::track::sample $t $u]
+set state [dict create u $u v 14.0]
+testkit same ride_step_given_the_sample [${R}::step $t $state 0.02 1.0 physics $s] [${R}::step $t $state 0.02 1.0]
+testkit same ride_cockpit_given_the_sample [${R}::cockpit_pose $t $frames $u $s] [${R}::cockpit_pose $t $frames $u]
+testkit same ride_chase_given_the_sample [${R}::chase_pose $t $frames $u $prev 0.02 $s] [${R}::chase_pose $t $frames $u $prev 0.02]
+testkit same ride_cart_given_the_sample [${R}::cart_frame $t $u $s] [${R}::cart_frame $t $u]
+testkit done -min 242

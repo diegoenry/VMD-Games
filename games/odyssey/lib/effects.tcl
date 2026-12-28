@@ -16,7 +16,7 @@ proc ::odyssey::effects::Stand {at} { list $at {0 1 0} {1 0 0} {0 0 -1} }
 
 # Sparks round a ring that is as wide as r, going outwards.
 proc ::odyssey::effects::Halo {n at r hue {out 2.5}} {
-    lassign $at x y z
+    foreach {x y z} $at break
     for {set i 0} {$i < $n} {incr i} {
         set a [expr {6.2831853 * $i / $n}]
         set c [expr {cos($a)}]
@@ -29,12 +29,12 @@ proc ::odyssey::effects::Halo {n at r hue {out 2.5}} {
 proc ::odyssey::effects::heard {event st {inside 0}} {
     variable S
     set at [list [dict get $st x] [dict get $st y] [expr {-[dict get $st s]}]]
-    lassign $at x y z
+    foreach {x y z} $at break
     set v [expr {[dict get $st speed] * [dict get $st throttle]}]
-    lassign $event what kind i
+    foreach {what kind i} $event break
     switch $what {
         thrust {
-            lassign $event - dx dy
+            foreach {- dx dy} $event break
             for {set k 0} {$k < 5} {incr k} {
                 Bit [list [expr {$x - 0.3 * $dx}] [expr {$y - 0.2 * $dy}] [expr {$z + 0.2}]] \
                     [list [expr {-4.5 * $dx + 0.8 * [Any]}] [expr {-4.5 * $dy + 0.8 * [Any]}] [expr {-$v}]] 0.25 0.055 pale 1
@@ -44,12 +44,12 @@ proc ::odyssey::effects::heard {event st {inside 0}} {
         slower { foreach side {-0.5 0.5} { Burst 4 [list [expr {$x + $side}] $y [expr {$z - 0.5}]] [Stand $at] 0.9 [expr {$v + 5}] 0.3 0.06 pale 1 0 } }
         took {
             set place $at
-            if {[::odyssey::rules::thing $st $i] ne ""} { lassign [::odyssey::rules::thing $st $i] - d tx ty; set place [list $tx $ty [expr {$z - $d}]] }
+            if {[::odyssey::rules::thing $st $i] ne ""} { foreach {- d tx ty} [::odyssey::rules::thing $st $i] break; set place [list $tx $ty [expr {$z - $d}]] }
             set hue [dict get {log cyan kit cyan air air kite gold} $kind]
             if {$kind eq "air" && $inside} {
                 # the four O2 fly to Finch, and are there in 0.55 s
                 foreach p [::odyssey::cell::oxygens $st $i] {
-                    lassign $p a b c
+                    foreach {a b c} $p break
                     Bit $p [list [expr {($x - $a) / 0.55}] [expr {($y - $b) / 0.55}] [expr {($z - $c) / 0.55 - $v}]] 0.55 0.15 pale 1
                 }
             }
@@ -60,12 +60,13 @@ proc ::odyssey::effects::heard {event st {inside 0}} {
             }
         }
         passed {
-            lassign $event - - - room
-            lassign [::odyssey::rules::thing $st $i] - d tx ty r
+            foreach {- - - room} $event break
+            # (all "" when the thing is no longer there: the {} at the end is for that)
+            foreach {- d tx ty r} [list {*}[::odyssey::rules::thing $st $i] {}] break
             if {$tx ne "" && $room < 0.6} { Halo 16 [list $tx $ty [expr {$z - $d}]] $r pale 1.2 } else { Burst 3 $at [Stand $at] 1.5 [expr {$v}] 0.3 0.05 pale 1 0 }
         }
         through {
-            lassign [::odyssey::rules::thing $st $i] - d tx ty r
+            foreach {- d tx ty r} [::odyssey::rules::thing $st $i] break
             Halo 22 [list $tx $ty [expr {$z - $d}]] $r [dict get {valve gold exit cyan} $kind]
         }
         hit {

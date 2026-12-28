@@ -4,6 +4,17 @@ Newest first.
 
 ## Unreleased
 
+- **Changed** (2026-12-27): what Kinesin Run has too is in `shared/arcade`, once: the
+  command's common subcommands (part `command`), the panel's Stop, best run, sound, calm and
+  keys (`panel`), the drive's closing and choices (`clock`). Nothing plays otherwise.
+- **Changed** (2026-12-27): nothing of VMDKit is used any more (`docs/decisions/0004`). The
+  panel is Tk's own, in the look VMD's Tk has; the records are where they were.
+- **Faster** (2026-12-27), with the same shapes in the same order in every picture (300 of a
+  flight compared; a place differs by 0.000001 at most). A picture in flight takes 2.2 ms
+  of Tcl, not 3.4 (VMD 2.1): VMD has a script procedure in the place of Tcl's `lassign`,
+  ten times slower, and what runs for each picture no longer calls it (350 calls a
+  picture, most of them placing the molecules: `stage::put`); the discs of the screen are
+  kept; a colour is found in a dict; sparks of one colour say it once.
 - **Fixed**: a letter let go with Shift held is let go; its next press acts.
 - **Docs**: the controller's buttons, the lab's keys, and what Enter, D and P do where.
 

@@ -10,8 +10,9 @@ package require Tk
 
 ::vmdgames::arcade::first {C "" Z "" N 0 Fonts {}}
 # (C: the canvas; Z: the size; N: this picture's number)
-foreach a {Image Item Was When} { variable $a; array set $a {} }
-# (Image: name -> photo. Item: name -> its item; Was: what it showed; When: the last picture it was in)
+foreach a {Image Item Was When At} { variable $a; array set $a {} }
+# (Image: name -> photo. Item: name -> its item; Was: what it showed; When: the last picture it
+# was in; At: where it was put last: the canvas is told only of a move)
 
 # --- the pictures -----------------------------------------------------------------------------------
 
@@ -35,7 +36,7 @@ proc Load {z} {
     Unload
     Index
     foreach {name r} $at($z) {
-        lassign $r s x y w h
+        foreach {s x y w h} $r break
         if {![info exists strip($s)]} { set strip($s) [image create photo -file [file join $ART $z $s.png]] }
         set Image($name) [image create photo]
         $Image($name) copy $strip($s) -from $x $y [expr {$x + $w}] [expr {$y + $h}]
@@ -88,7 +89,7 @@ proc onto {canvas z} {
     Load $z
     $C configure -width [expr {round(1280 * $z)}] -height [expr {round(720 * $z)}]
     $C delete all
-    foreach a {Item Was When} { variable $a; array unset $a }
+    foreach a {Item Was When At} { variable $a; array unset $a }
     $C create image 0 0 -anchor nw -image $Image(back) -tags back
     foreach l $LAYERS { $C create line -9 -9 -9 -9 -tags m_$l }
 }
@@ -96,19 +97,25 @@ proc onto {canvas z} {
 proc forget {} {
     variable C
     if {$C ne "" && [winfo exists $C]} { $C delete all }
-    foreach a {Item Was When} { variable $a; array unset $a }
+    foreach a {Item Was When At} { variable $a; array unset $a }
     Unload
 }
+
+# What is said to the canvas, by its short name in another namespace of the game's.
+proc into {ns} { foreach c {Pic Word Stroke Panel Number} { interp alias {} ${ns}::$c {} [namespace current]::$c } }
+
+# A number as it is written on the field: its thousands apart.
+proc Number {n} { while {[regsub {^(\d+)(\d{3})} $n {\1 \2} n]} {}; return $n }
 
 proc begin {} { variable N; incr N }
 # What this picture did not say is taken away.
 proc end {} {
-    foreach name {N C Item Was When} { variable $name }
-    foreach {k n} [array get When] { if {$n != $N} { $C delete $Item($k); unset Item($k) Was($k) When($k) } }
+    foreach name {N C Item Was When At} { variable $name }
+    foreach {k n} [array get When] { if {$n != $N} { $C delete $Item($k); unset Item($k) Was($k) When($k); unset -nocomplain At($k) } }
 }
 
 proc Pic {key layer x y name {anchor center}} {
-    foreach v {C Z N Image Item Was When} { variable $v }
+    foreach v {C Z N Image Item Was When At} { variable $v }
     set key i:$key
     set x [expr {round($x * $Z)}]
     set y [expr {round($y * $Z)}]
@@ -116,8 +123,9 @@ proc Pic {key layer x y name {anchor center}} {
         set Item($key) [$C create image $x $y -image $Image($name) -anchor $anchor]
         $C lower $Item($key) m_$layer
         set Was($key) $name
+        set At($key) $x,$y
     } else {
-        $C coords $Item($key) $x $y
+        if {$At($key) ne "$x,$y"} { $C coords $Item($key) $x $y; set At($key) $x,$y }
         if {$Was($key) ne $name} { $C itemconfigure $Item($key) -image $Image($name); set Was($key) $name }
     }
     set When($key) $N
@@ -141,7 +149,7 @@ proc Panel {key layer x y w h {name dark}} {
 }
 
 proc Word {key layer x y text size colour {anchor center} {width 0}} {
-    foreach v {C Z N Item Was When} { variable $v }
+    foreach v {C Z N Item Was When At} { variable $v }
     set key w:$key
     set x [expr {round($x * $Z)}]
     set y [expr {round($y * $Z)}]
@@ -151,21 +159,23 @@ proc Word {key layer x y text size colour {anchor center} {width 0}} {
             -justify [lindex {left center} [expr {$anchor in {center n s}}]]]
         $C lower $Item($key) m_$layer
         set Was($key) ""
-    } else { $C coords $Item($key) $x $y }
+        set At($key) $x,$y
+    } elseif {$At($key) ne "$x,$y"} { $C coords $Item($key) $x $y; set At($key) $x,$y }
     if {$Was($key) ne $now} { $C itemconfigure $Item($key) -text $text -fill $colour -font [Font $size]; set Was($key) $now }
     set When($key) $N
 }
 
 # A line, rectangle or oval: shape, its corners, how it looks.
 proc Stroke {key layer shape at args} {
-    foreach v {C Z N Item Was When} { variable $v }
+    foreach v {C Z N Item Was When At} { variable $v }
     set key s:$key
     set at [lmap v $at { expr {$v * $Z} }]
     if {![info exists Item($key)]} {
         set Item($key) [$C create $shape $at]
         $C lower $Item($key) m_$layer
         set Was($key) ""
-    } else { $C coords $Item($key) $at }
+        set At($key) $at
+    } elseif {$At($key) ne $at} { $C coords $Item($key) $at; set At($key) $at }
     if {$Was($key) ne $args} { $C itemconfigure $Item($key) {*}$args; set Was($key) $args }
     set When($key) $N
 }

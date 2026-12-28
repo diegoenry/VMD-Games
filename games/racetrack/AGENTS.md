@@ -4,8 +4,8 @@ Read the repository's `AGENTS.md` first (two folders up): the rules, the tests a
 to do things are the same for every game.
 
 Race round a protein: its chain as a closed circuit, driven against the clock.
-Shared code it uses: `shared/foldpark` (with FoldPark) and `shared/hotkeys.tcl` (with
-Virus Assembler).
+Shared code it uses: `shared/foldpark` (with FoldPark: its vectors, cars, chain reader and
+`kit`, what both do alike around VMDKit) and `shared/hotkeys.tcl` (with Virus Assembler).
 
 ```
 racetrack.tcl        the package and its commands (namespace ::racetrack)
