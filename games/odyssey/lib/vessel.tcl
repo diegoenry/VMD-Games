@@ -109,7 +109,7 @@ proc ::odyssey::vessel::Disc {i} {
     foreach sign {1 -1} {
         set j 0
         foreach part $profile {
-            lassign $part r h a b
+            foreach {r h a b} $part break
             for {set k 0} {$k <= 22} {incr k} {
                 set t [expr {$k * acos(-1) / 11}]
                 set c [expr {cos($t)}]
@@ -122,7 +122,7 @@ proc ::odyssey::vessel::Disc {i} {
                 foreach tri [list [list $l,$o $j,$o $j,$k] [list $l,$o $j,$k $l,$k]] {
                     if {!$l && [lindex $tri 2] eq "$l,$k"} continue
                     if {$sign < 0} { set tri [lreverse $tri] }
-                    lassign $tri u v w
+                    foreach {u v w} $tri break
                     graphics $m trinorm $p($u) $p($v) $p($w) $n($u) $n($v) $n($w)
                 }
             }
@@ -147,7 +147,7 @@ proc ::odyssey::vessel::show {st grow {back 8.0}} {
     set s [dict get $st s]
     set t [dict get $st seconds]
     if {$on} {
-        lassign [list [dict get $st x] [dict get $st y] [expr {-$s}]] fx fy fz
+        foreach {fx fy fz} [list [dict get $st x] [dict get $st y] [expr {-$s}]] break
         set wide [expr {1 + $SWELL * [beat $t]}]
         set swell [list [list $wide 0 0 0] [list 0 $wide 0 0] {0 0 1 0} {0 0 0 1}]
         set first [expr {int(floor(($s - $back) / $PIECE))}]

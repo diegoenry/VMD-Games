@@ -2,6 +2,17 @@
 
 Newest first.
 
+## Unreleased
+
+- **Changed** (2026-12-27): what Drug Invaders has too is in `shared/arcade`, once: the
+  command's common subcommands (part `command`), the drive's screens, keys, controller and
+  choices (`loop`), the sparks, rising words, shake and banner (`fx`). Nothing plays
+  otherwise.
+- **Changed** (2026-12-27): nothing of VMDKit is used any more (`shared/arcade` has what the
+  game took from it).
+- **Faster** in VMD (2026-12-27): the rules, the view and the gauges no longer call
+  `lassign`, which VMD makes a script procedure ten times slower than Tcl's.
+
 ## 0.1.0 — not released
 
 - A new game: a platformer in which a kinesin is small alone and big with its cargo.

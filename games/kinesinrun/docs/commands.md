@@ -61,7 +61,7 @@ the next time.
 
 The best delivery of each circuit, a dict: circuit → `score`, `count`, `medal` and `life`.
 A better medal is better, then more points. `clear` forgets them. They are in
-`KinesinRun/records.json` in VMDKit's folder.
+`KinesinRun/records.json` in `~/.vmdkit` (or in the folder `VMDKIT_HOME` names).
 
 ## `kinesinrun gui`
 

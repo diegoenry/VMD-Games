@@ -14,6 +14,7 @@
 package require Tcl 8.6-
 package require vmdkit
 package require vmdkit::vmd
+package require foldpark::kit 0.1
 package require foldpark::track 0.1
 package require foldpark::ride 0.1
 package require foldpark::scene 0.1
@@ -50,6 +51,8 @@ namespace eval ::foldpark::player {
     variable Chase ""
     # the place before the last step, for the guided tour
     variable PrevU 0.0
+    # the track's sample asked for last, {u sample} (sample_at)
+    variable Sampled ""
     variable After ""
     variable Last ""
     variable Listeners [dict create]
@@ -73,6 +76,7 @@ proc ::foldpark::player::load_track {track srcMol {frames ""}} {
     variable PrevU
     overview
     set Track $track
+    variable Sampled ""
     # (frames: the seat's, when they are worked out already)
     if {$frames eq ""} { set frames [::foldpark::ride::seat_frames $track] }
     set Frames $frames
@@ -96,6 +100,7 @@ proc ::foldpark::player::unload_track {} {
     variable Listening
     overview
     set Track ""
+    variable Sampled ""
     set Frames ""
     set Src ""
     set TrackMol ""
@@ -303,23 +308,30 @@ proc ::foldpark::player::camera {mode} {
 }
 
 # One step of the ride, dt seconds: the cart's physics when riding, then
-# the camera and the cart.
+# the camera and the cart. Returns the status.
 proc ::foldpark::player::tick {dt} {
+    Tick $dt
+    status
+}
+
+# The step itself, for the timer, which has no use for the status.
+proc ::foldpark::player::Tick {dt} {
     variable State
     variable Track
     variable Phys
     variable Speed
     variable Cruise
-    if {$Track eq ""} { return [status] }
+    if {$Track eq ""} return
     if {[Gone]} {
         Clear
-        return [status]
+        return
     }
-    if {$State ne "riding"} { return [status] }
+    if {$State ne "riding"} return
     variable PrevU [dict get $Phys u]
     set dt [expr {min(0.1, max(0.0, double($dt)))}]
     if {$dt > 0} {
-        set r [::foldpark::ride::step $Track $Phys $dt $Speed [expr {$Cruise ? "constant" : "physics"}]]
+        set r [::foldpark::ride::step $Track $Phys $dt $Speed [expr {$Cruise ? "constant" : "physics"}] \
+            [sample_at $PrevU]]
         set Phys [dict get $r state]
         if {[dict get $r reachedEnd]} {
             Stop
@@ -328,7 +340,18 @@ proc ::foldpark::player::tick {dt} {
     }
     Apply $dt
     Tell tick
-    return [status]
+}
+
+# The track's sample at u (track::sample), kept for the place asked for
+# last: a tick asks for the cart's place for the physics, the camera, the
+# car, the status and the windows.
+proc ::foldpark::player::sample_at {u} {
+    variable Track
+    variable Sampled
+    if {[llength $Sampled] && [lindex $Sampled 0] eq $u} { return [lindex $Sampled 1] }
+    set s [::foldpark::track::sample $Track $u]
+    set Sampled [list $u $s]
+    return $s
 }
 
 # Whether x is a finite number (not NaN, Inf or too big for a double).
@@ -352,7 +375,7 @@ proc ::foldpark::player::status {} {
     set resIdx ""
     set label ""
     if {$Track ne ""} {
-        set meta [dict get [::foldpark::track::sample $Track $u] meta]
+        set meta [dict get [sample_at $u] meta]
         set resIdx [dict get $meta resIdx]
         if {[dict get $meta isLift]} {
             set label "Scenic return"
@@ -390,10 +413,13 @@ proc ::foldpark::player::car {{name ""}} {
 proc ::foldpark::player::Cars {u} {
     variable Track
     variable Car
+    variable State
     set f [expr {[::foldpark::track::unit $Track] / $::foldpark::track::WORLD_SCALE}]
     set gap $::foldpark::ride::TRAIL
+    # (riding, the next tick seats them again: the scene need not keep the views for its watch)
+    set seen [expr {$State ne "riding"}]
     ::foldpark::scene::cars $Car
-    ::foldpark::scene::seat_car lead [::foldpark::ride::cart_frame $Track $u] $f
+    ::foldpark::scene::seat_car lead [::foldpark::ride::cart_frame $Track $u [sample_at $u]] $f $seen
     set du [expr {$gap / max(10.0, [dict get $Track totalLength])}]
     set closed [dict get $Track closeLoop]
     if {!$closed && $u <= 0.8 * $du} {
@@ -402,7 +428,7 @@ proc ::foldpark::player::Cars {u} {
     }
     set ut [expr {$u - $du}]
     if {$closed} { set ut [expr {$ut - floor($ut)}] } else { set ut [expr {max(0.0, $ut)}] }
-    ::foldpark::scene::seat_car second [::foldpark::ride::cart_frame $Track $ut] $f
+    ::foldpark::scene::seat_car second [::foldpark::ride::cart_frame $Track $ut] $f $seen
 }
 
 # The track being ridden, "" when none.
@@ -434,7 +460,6 @@ proc ::foldpark::player::FarClip {} {
     variable Reach
     expr {max($FARCLIP, 1.1 * $SCALE * $Reach)}
 }
-
 
 # --- the camera -------------------------------------------------------------------------------
 
@@ -475,15 +500,13 @@ proc ::foldpark::player::View {pose} {
     variable SCALE
     variable Track
     set k [expr {$SCALE / [::foldpark::track::unit $Track]}]
-    lassign [dict get $pose eye] x y z
+    foreach {x y z} [dict get $pose eye] break
     set center [list [list 1 0 0 [expr {-$x}]] [list 0 1 0 [expr {-$y}]] [list 0 0 1 [expr {-$z}]] {0 0 0 1}]
     set rotate [list [concat [dict get $pose right] 0] [concat [dict get $pose up] 0] \
         [concat [dict get $pose back] 0] {0 0 0 1}]
     set scale [list [list $k 0 0 0] [list 0 $k 0 0] [list 0 0 $k 0] {0 0 0 1}]
     set global {{1 0 0 0} {0 1 0 0} {0 0 1 2} {0 0 0 1}}
-    set views [dict create]
-    foreach m [molinfo list] { dict set views $m [list $center $rotate $scale $global] }
-    ::foldpark::scene::set_views $views
+    ::foldpark::scene::set_view [list $center $rotate $scale $global]
 }
 
 # The camera and the cart where the ride is.
@@ -498,11 +521,11 @@ proc ::foldpark::player::Apply {dt} {
     set u [dict get $Phys u]
     switch -- $Camera {
         cockpit {
-            View [::foldpark::ride::cockpit_pose $Track $Frames $u]
+            View [::foldpark::ride::cockpit_pose $Track $Frames $u [sample_at $u]]
             Cars $u
         }
         chase {
-            set Chase [::foldpark::ride::chase_pose $Track $Frames $u $Chase $dt]
+            set Chase [::foldpark::ride::chase_pose $Track $Frames $u $Chase $dt [sample_at $u]]
             View $Chase
             Cars $u
         }
@@ -561,15 +584,11 @@ proc ::foldpark::player::Watch {} {
 }
 
 proc ::foldpark::player::Beat {} {
-    variable After
+    variable After ""
     variable Last
     variable PERIOD
     variable State
-    set After ""
-    set now [clock milliseconds]
-    set dt [expr {min(0.1, max(0.0, ($now - $Last) / 1000.0))}]
-    set Last $now
-    if {[catch {tick $dt} err]} {
+    if {[catch {Tick [::foldpark::kit::since Last]} err]} {
         vmdkit log error "FoldPark: the ride stopped: $err"
         Stop
         catch {overview}
@@ -583,30 +602,14 @@ proc ::foldpark::player::Beat {} {
 # --- listeners --------------------------------------------------------------------------------
 
 # Call cmd with an event (tick, seek, state, camera, load, stop) and the status; returns a token.
-proc ::foldpark::player::on {cmd} {
-    variable Listeners
-    variable NextListener
-    set token fpl[incr NextListener]
-    dict set Listeners $token $cmd
-    return $token
-}
-
-proc ::foldpark::player::off {token} {
-    variable Listeners
-    set was [dict exists $Listeners $token]
-    dict unset Listeners $token
-    return $was
-}
+# (on, off and Told: the listeners, as FoldPark and RaceTrack keep them)
+::foldpark::kit::listeners ::foldpark::player fpl {FoldPark: a ride listener}
 
 proc ::foldpark::player::Tell {event} {
     variable Listeners
     if {[dict size $Listeners] == 0} return
     set st [status]
-    dict for {token cmd} $Listeners {
-        if {[catch {{*}$cmd $event $st} err]} {
-            vmdkit log error "FoldPark: a ride listener failed: $err"
-        }
-    }
+    Told $event $st
 }
 
 proc ::foldpark::player::SetState {state} {

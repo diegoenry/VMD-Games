@@ -11,6 +11,7 @@ package require Tcl 8.6-
 package require vmdkit
 package require vmdkit::vmd
 package require vmdkit::job
+package require foldpark::kit 0.1
 package require foldpark::vec 0.1
 package require racetrack::circuit 0.2
 package require racetrack::features 0.2
@@ -50,6 +51,7 @@ namespace eval ::racetrack::drive {
     variable Held {}
     variable Clock 0.0           ;# s driven, for the sway
     variable Now {}              ;# the sway this tick: metre → m (the soft road near the car)
+    variable Swayed ""           ;# what the soft road was last drawn for: {runs phase}
     variable Places {}           ;# each segment's name: helix 1, strand 2, loop …
     variable Residue 0           ;# the last residue driven over
     # the rivals: their races worked out in jobs of this host; this circuit's
@@ -121,9 +123,11 @@ proc ::racetrack::drive::NewCar {} {
     variable Trace
     variable Result
     variable GhostSpot
+    variable Swayed
     set Car [::racetrack::car::new [dict get $Built laps]]
     set Chase ""
     set Now {}
+    set Swayed ""
     set Residue 0
     set Trace {}
     set Result {}
@@ -440,6 +444,7 @@ proc ::racetrack::drive::step {dt} {
     variable Clock
     variable Wait
     variable Trace
+    variable Swayed
     if {$Built eq "" || $State ni {lights racing finished}} { return "" }
     set c [dict get $Built circuit]
     set go $dt
@@ -476,10 +481,17 @@ proc ::racetrack::drive::step {dt} {
     }
     set Clock [expr {$Clock + min($dt, 0.05)}]
     if {[dict size [dict get $Built samples]]} {
-        # (the soft road near the car only, once a tick)
+        # (the soft road near the car only, once a tick; and not when it would be
+        # drawn as it is: none of it near, or a trajectory still on the same frame)
         set s [dict get $Car s]
-        set Now [Sway [::racetrack::road::near $s]]
-        ::racetrack::road::sway_road $Now $s
+        set ks [::racetrack::road::near $s]
+        set for [list $ks ""]
+        if {[llength $ks]} { lset for 1 [::racetrack::features::sway_phase $Clock [dict get $Built disp]] }
+        if {$for ne $Swayed} {
+            set Now [Sway $ks]
+            ::racetrack::road::sway_road $Now $s
+            set Swayed $for
+        }
     }
     Apply $dt
     Tell tick
@@ -541,21 +553,24 @@ proc ::racetrack::drive::SavedDisplay {} {
 }
 
 # Every loaded molecule seen from a pose {eye right up back} (Å, unit
-# vectors). (FoldPark's player View.)
-proc ::racetrack::drive::View {pose} {
+# vectors), but the HUD's and those in but (the cars, seated after it). Returns
+# the view {center rotate scale global}. (FoldPark's player View.)
+proc ::racetrack::drive::View {pose {but {}}} {
     variable SCALE
-    lassign [dict get $pose eye] x y z
+    foreach {x y z} [dict get $pose eye] break
     set center [list [list 1 0 0 [expr {-$x}]] [list 0 1 0 [expr {-$y}]] [list 0 0 1 [expr {-$z}]] {0 0 0 1}]
     set rotate [list [concat [dict get $pose right] 0] [concat [dict get $pose up] 0] \
         [concat [dict get $pose back] 0] {0 0 0 1}]
     set scale [list [list $SCALE 0 0 0] [list 0 $SCALE 0 0] [list 0 0 $SCALE 0] {0 0 0 1}]
     set global {{1 0 0 0} {0 1 0 0} {0 0 1 2} {0 0 0 1}}
-    set views [dict create]
-    set hud [::racetrack::hud::mols]
+    set view [list $center $rotate $scale $global]
+    set but [concat $but [::racetrack::hud::mols]]
+    # (VMD's own command, as vmdkit vmd set_views calls it: these molecules are
+    # there, and its check of each takes longer than the setting)
     foreach m [molinfo list] {
-        if {$m ni $hud} { dict set views $m [list $center $rotate $scale $global] }
+        if {$m ni $but} { molinfo $m set {center_matrix rotate_matrix scale_matrix global_matrix} $view }
     }
-    vmdkit vmd set_views $views
+    return $view
 }
 
 # A place on the circuit {s phi d z} in VMD's space: {position right up
@@ -566,7 +581,7 @@ proc ::racetrack::drive::Framed {spot} {
     set c [dict get $Built circuit]
     set pl [dict get $Built placement]
     set s [dict get $spot s]
-    lassign [::racetrack::circuit::frame_at $c $s [dict get $spot phi]] pos fw up left
+    foreach {pos fw up left} [::racetrack::circuit::frame_at $c $s [dict get $spot phi]] break
     set z [dict get $spot z]
     set i [expr {int($s) % [dict get $c n]}]
     if {[dict exists $Now $i]} { set z [expr {$z + [dict get $Now $i]}] }
@@ -600,14 +615,14 @@ proc ::racetrack::drive::pose {mode c car {was ""} {dt 0}} {
     set s [dict get $spot s]; set phi [dict get $spot phi]
     set d [dict get $spot d]; set z [dict get $spot z]
     if {[dict get $car down] > 0} { set z 0.0 }
-    lassign [::racetrack::circuit::frame_at $c $s $phi] pos fw up left
+    foreach {pos fw up left} [::racetrack::circuit::frame_at $c $s $phi] break
     if {$mode eq "cockpit"} {
         set eye [::foldpark::vec::addscaled [::foldpark::vec::addscaled $pos $left $d] $up [expr {$z + $EYE_UP}]]
         return [dict create eye $eye target [::foldpark::vec::addscaled $eye $fw $EYE_AHEAD] up $up]
     }
     foreach {what m h} [list eye [expr {-$CHASE_BACK}] $CHASE_UP target $CHASE_AHEAD 0.0] {
-        lassign [::racetrack::circuit::ahead $c $s $phi $m] ws wphi
-        lassign [::racetrack::circuit::frame_at $c $ws $wphi] p - u l
+        foreach {ws wphi} [::racetrack::circuit::ahead $c $s $phi $m] break
+        foreach {p - u l} [::racetrack::circuit::frame_at $c $ws $wphi] break
         set $what [::foldpark::vec::addscaled [::foldpark::vec::addscaled $p $l $d] $u [expr {$h + $z}]]
     }
     if {$was ne "" && $dt > 0 && [::foldpark::vec::dist $eye [dict get $was eye]] < $CHASE_JUMP} {
@@ -636,17 +651,30 @@ proc ::racetrack::drive::Apply {dt} {
     set r [lindex [dict get $c res] [expr {int([dict get $spot s]) % [dict get $c n]}]]
     if {$r >= 0} { set Residue $r }
     ::racetrack::road::marker [dict get $Built mol] [dict get [lindex [dict get $Built residues] $Residue] index]
+    # the road's view: the one set here, or the user's (overview), read once. The
+    # cars are seen through it from their own places: seat_at sets their views,
+    # View leaves them (with no road they are not seated, and View sets them)
+    set road [::racetrack::road::mol_of road]
+    set view ""
     if {$Camera ne "overview"} {
         set Chase [pose $Camera $c $Car $Chase $dt]
         set pl [dict get $Built placement]
-        View [Look [::racetrack::circuit::to_world $pl [dict get $Chase eye]] [::racetrack::circuit::to_world $pl [dict get $Chase target]] \
-            [::racetrack::circuit::direction $pl [dict get $Chase up]]]
+        set seated {}
+        if {$road ne ""} {
+            set seated [list [::racetrack::road::mol_of car]]
+            if {[llength $Ghost]} { lappend seated [::racetrack::road::mol_of ghost] }
+        }
+        set view [View [Look [::racetrack::circuit::to_world $pl [dict get $Chase eye]] [::racetrack::circuit::to_world $pl [dict get $Chase target]] \
+            [::racetrack::circuit::direction $pl [dict get $Chase up]]] $seated]
+        if {$road eq ""} { set view "" }
+    } elseif {$road ne ""} {
+        set view [::racetrack::road::road_view]
     }
     set size [expr {1.0 / $::racetrack::circuit::SCALE}]
-    ::racetrack::road::seat_at car [Framed $spot] $size
+    ::racetrack::road::seat_at car [Framed $spot] $size $view
     if {[llength $Ghost]} {
         set GhostSpot [::racetrack::race::at $Ghost [expr {[dict get $Car clock] / 60.0}]]
-        ::racetrack::road::seat_at ghost [Framed $GhostSpot] $size
+        ::racetrack::road::seat_at ghost [Framed $GhostSpot] $size $view
     }
     if {$Camera ne "overview"} { ::racetrack::hud::refresh [status] $GhostSpot $Clock }
     display update
@@ -741,7 +769,7 @@ proc ::racetrack::drive::status {} {
     }
     set since 0.0
     if {[llength $marks]} { set since [lindex $marks end] }
-    lassign [Where [dict get $spot s]] residue element
+    foreach {residue element} [Where [dict get $spot s]] break
     foreach k {best medal} { if {[dict exists $Record $k]} { dict set out $k [dict get $Record $k] } }
     # (the one raced now, else the one to be raced next)
     if {$Saved ne "" && $State ne "finished"} {
@@ -800,14 +828,11 @@ proc ::racetrack::drive::End {} {
 }
 
 proc ::racetrack::drive::Beat {} {
-    variable After
+    variable After ""
     variable Last
     variable PERIOD
     variable State
-    set After ""
-    set now [clock milliseconds]
-    set dt [expr {min(0.1, max(0.0, ($now - $Last) / 1000.0))}]
-    set Last $now
+    set dt [::foldpark::kit::since Last]
     # (the source deleted, and VMD's news of it still to come)
     Heard tick
     if {[catch {step $dt} err]} {
@@ -825,30 +850,14 @@ proc ::racetrack::drive::Beat {} {
 
 # Call cmd with an event (tick, state, camera, car, rival, rivals, finish,
 # reset) and the status; returns a token.
-proc ::racetrack::drive::on {cmd} {
-    variable Listeners
-    variable NextListener
-    set token rtl[incr NextListener]
-    dict set Listeners $token $cmd
-    return $token
-}
-
-proc ::racetrack::drive::off {token} {
-    variable Listeners
-    set was [dict exists $Listeners $token]
-    dict unset Listeners $token
-    return $was
-}
+# (on, off and Told: the listeners, as FoldPark and RaceTrack keep them)
+::foldpark::kit::listeners ::racetrack::drive rtl {RaceTrack: a listener}
 
 proc ::racetrack::drive::Tell {event} {
     variable Listeners
     if {[dict size $Listeners] == 0} return
     set st [status]
-    dict for {token cmd} $Listeners {
-        if {[catch {{*}$cmd $event $st} err]} {
-            vmdkit log error "RaceTrack: a listener failed: $err"
-        }
-    }
+    Told $event $st
 }
 
 proc ::racetrack::drive::SetState {state} {

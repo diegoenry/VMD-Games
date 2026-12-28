@@ -47,7 +47,7 @@ proc ::vmdgames::hotkeys::put_back {kept} {
     if {![dict size $kept]} { return "" }
     set now [Now]
     dict for {key pair} $kept {
-        lassign $pair was ours
+        foreach {was ours} $pair break
         set list {}
         if {[dict exists $Holders $key]} { set list [dict get $Holders $key] }
         set i [lsearch -exact -index 0 $list $ours]
@@ -66,6 +66,54 @@ proc ::vmdgames::hotkeys::put_back {kept} {
         if {[dict exists $now $key] && [dict get $now $key] eq $ours} { user add key $key $was }
     }
     return ""
+}
+
+# A window and all that is in it.
+proc ::vmdgames::hotkeys::below {top} {
+    set out [list $top]
+    foreach child [winfo children $top] { lappend out {*}[below $child] }
+    return $out
+}
+
+# Every part of a window hears a bind tag ahead of its own, so that a key of the game is no
+# key of a button; but leaves the parts named alone (an entry: typing there is not playing).
+proc ::vmdgames::hotkeys::tagged {top tag {but {}}} {
+    foreach part [below $top] {
+        if {$part in $but} continue
+        bindtags $part [linsert [bindtags $part] 0 $tag]
+    }
+}
+
+# A game's own keeper of its keys, in a namespace of the game's that has KEYS: able, take
+# command and put_back there take those keys once and give them back once. (Its Able: 1 or
+# 0, said by tests, or "" to look for a window. Its Kept: what the keys did, "" while they
+# are the user's.)
+proc ::vmdgames::hotkeys::keeper {ns} {
+    namespace eval $ns {
+        variable Able ""
+        variable Kept ""
+        proc able {} {
+            variable Able
+            if {$Able ne ""} { return $Able }
+            ::vmdgames::hotkeys::able
+        }
+        # Each key of the game runs command with the key's keysym.
+        proc take {command} {
+            variable KEYS
+            variable Kept
+            if {$Kept ne ""} return
+            set Kept [::vmdgames::hotkeys::take $KEYS $command]
+            return ""
+        }
+        proc put_back {} {
+            variable Kept
+            if {$Kept eq ""} return
+            set was $Kept
+            set Kept ""
+            ::vmdgames::hotkeys::put_back $was
+        }
+    }
+    return
 }
 
 # key → command, as VMD has them.

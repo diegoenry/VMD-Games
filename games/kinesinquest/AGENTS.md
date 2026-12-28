@@ -1,8 +1,9 @@
 # Working on Kinesin Quest
 
 Read the repository's `AGENTS.md` first (two folders up): the rules, the tests and how
-to do things are the same for every game. Shared code it uses: the parts `canvas`, `loop`,
-`pad`, `records`, `sound` and `window` of `shared/arcade`.
+to do things are the same for every game. Shared code it uses: the parts `command`, `canvas`,
+`fx`, `loop`, `pad`, `records`, `sound` and `window` of `shared/arcade` (with Drug Invaders).
+It uses nothing of VMDKit.
 
 ```
 kinesinquest.tcl     the package and its commands (namespace ::kinesinquest)

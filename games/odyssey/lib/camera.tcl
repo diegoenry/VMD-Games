@@ -73,7 +73,7 @@ proc ::odyssey::camera::round {st t} {
     if {$t >= 1} { return $end }
     set w [expr {$t * $t * (3 - 2 * $t)}]
     set mid [list [dict get $st x] [expr {[dict get $st y] - 0.3}] [expr {0.4 - [dict get $st s]}]]
-    lassign $mid x y z
+    foreach {x y z} $mid break
     set a [expr {2.5 * (1 - $w)}]
     set eye [Inside [list [expr {$x + 4.4 * sin($a)}] [expr {$y + 1.3}] [expr {$z + 4.8 * cos($a)}]]]
     set near [expr {max(0.0, ($t - 0.35) / 0.65)}]
@@ -83,7 +83,7 @@ proc ::odyssey::camera::round {st t} {
 
 # An eye kept off the walls.
 proc ::odyssey::camera::Inside {eye} {
-    lassign $eye x y z
+    foreach {x y z} $eye break
     set r [expr {hypot($x, $y)}]
     if {$r <= 4.4} { return $eye }
     list [expr {4.4 * $x / $r}] [expr {4.4 * $y / $r}] $z

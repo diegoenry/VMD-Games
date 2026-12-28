@@ -4,8 +4,8 @@
 # VMD has no overlay, but each molecule has a view of its own. The HUD is two
 # molecules close in front of the eye whose view nothing else touches: hud (the
 # panels and the maps, drawn once, and again when the window changes shape) and
-# hudlive (the dots, drawn each tick, and the words, ten times a second at most
-# and when they change). They are fixed (mol fix), so that the mouse does not
+# hudlive (the dots, drawn when they move, and the words, ten times a second at
+# most and when they change). They are fixed (mol fix), so that the mouse does not
 # turn them, and the race's camera leaves them out.
 #
 # Its units are VMD's at the HUD's depth: the middle of the screen is 0 0, its
@@ -27,7 +27,8 @@ namespace eval ::racetrack::hud {
     variable LETTER 0.030      ;# of hh, a letter at size 1
     variable WORDS 0.1         ;# s between two changes of the words
     variable Maps 1
-    # what is drawn: {c residues layout map fold marks}, "" when there is no HUD
+    # what is drawn: {c residues layout map fold marks dots}, "" when there is no
+    # HUD (dots: the dots and the tank as they are on the screen)
     variable Drawn ""
     variable Window ""         ;# the window's size, for tests without one
     variable Said ""           ;# the words on the screen, and when they were put there
@@ -58,7 +59,7 @@ proc ::racetrack::hud::Fit {points box} {
 }
 
 proc ::racetrack::hud::Onto {fit x y} {
-    lassign $fit k cx cy mx my
+    foreach {k cx cy mx my} $fit break
     list [expr {$mx + $k * ($x - $cx)}] [expr {$my + $k * ($y - $cy)}]
 }
 
@@ -104,7 +105,7 @@ proc ::racetrack::hud::Layout {} {
     variable Window
     set size $Window
     if {$size eq ""} { set size [display get size] }
-    lassign $size w h
+    set w [lindex $size 0]; set h [lindex $size 1]
     if {$w < 1 || $h < 1} { set w 600; set h 500 }
     layout $w $h [display get height] [display get distance]
 }
@@ -121,7 +122,7 @@ proc ::racetrack::hud::show {c residues} {
     }
     set Said ""
     set Message ""
-    set Drawn [dict create c $c residues $residues]
+    set Drawn [dict create c $c residues $residues dots ""]
     Panels [Layout]
 }
 
@@ -247,7 +248,7 @@ proc ::racetrack::hud::Panels {L} {
     if {$Maps} {
         lappend items {color black} {*}[Box $x0 $y0 $x1 $y1 0] {*}[Box $x0 $v0 $x1 $v1 0]
         lappend items {color gray} {*}[Frame $x0 $y0 $x1 $y1 1] {*}[Frame $x0 $v0 $x1 $v1 1]
-        set opts [dict create color ss residues $residues f {}]
+        set opts [dict create color ss residues $residues f {} shades [::racetrack::road::shades]]
         # the circuit, coloured by structure
         set last ""
         set points [dict get $map points]
@@ -334,14 +335,14 @@ proc ::racetrack::hud::refresh {st ghost now} {
     if {$Drawn eq ""} return
     set Now $now
     # (one of its molecules deleted by hand: the race goes on without a HUD)
-    if {[llength [mols]] < 2} { hide; return }
+    set m [::racetrack::road::mol_of hudlive]
+    if {$m eq "" || [::racetrack::road::mol_of hud] eq ""} { hide; return }
     # (the window's shape, as often as the words may change)
     set due [expr {$now - $SaidAt >= $WORDS || $now < $SaidAt}]
     if {$due} {
         set L [Layout]
         if {$L ne [dict get $Drawn layout]} { Panels $L; set Said "" }
     }
-    set m [::racetrack::road::mol_of hudlive]
     set c [dict get $Drawn c]
     set k [dict get $Drawn k]
     set hw [dict get $Drawn layout hw]; set hh [dict get $Drawn layout hh]
@@ -363,16 +364,22 @@ proc ::racetrack::hud::refresh {st ghost now} {
         }
     }
     if {[dict get $st charge] > 0} {
-        lassign [Tank] a b top bottom
+        foreach {a b top bottom} [Tank] break
         lappend dots {color orange} {*}[Box $a $bottom [expr {$a + ($b - $a) * [dict get $st charge]}] $top 2]
     }
-    vmdkit vmd overlay $m dots $dots -host $HOST
+    # (drawn when they are not what is there: the car is some ticks on a metre.
+    # And after the words were: the dots are kept after them in the molecule, as
+    # when both were drawn each tick, since VMD lights what comes after a line)
+    if {$dots ne [dict get $Drawn dots]} {
+        vmdkit vmd overlay $m dots $dots -host $HOST
+        dict set Drawn dots $dots
+    }
 
     # the words
     set state [dict get $st state]
     if {!$due && $state eq [lindex $Said 0]} return
     set text {}
-    lassign [dict get [Places] times] x0 - - y1
+    foreach {x0 - - y1} [dict get [Places] times] break
     set x [expr {$x0 + 0.02 * $k}]
     set lap [expr {max(1, [dict get $st lap])}]
     set time [expr {max(0.0, [dict get $st time])}]
@@ -387,7 +394,7 @@ proc ::racetrack::hud::refresh {st ghost now} {
     }
     lappend text white [Words "[expr {round(3.6 * [dict get $st v])}] km/h" $x [expr {-$hh + 0.05 * $k}] 1.0]
     if {$Maps} {
-        lassign [dict get $Drawn label] lx ly
+        foreach {lx ly} [dict get $Drawn label] break
         lappend text white [Words [string trim "[dict get $st residue]  [dict get $st element]"] $lx $ly 0.5 middle]
     }
     set light ""
@@ -429,6 +436,7 @@ proc ::racetrack::hud::refresh {st ghost now} {
     }
     foreach {shade words} $text { lappend items [list color $shade] $words }
     vmdkit vmd overlay $m words $items -host $HOST
+    dict set Drawn dots ""
 }
 
 package provide racetrack::hud 0.2.0

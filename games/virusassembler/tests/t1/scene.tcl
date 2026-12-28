@@ -139,6 +139,18 @@ testkit same "scene_hide: the shell, the piece and the frame" [lmap w {shell wea
 ${S}::hide_shell 0
 testkit same "scene_hide: and back" [lmap w {shell weak piece frame} {molinfo [${S}::mol_of $w] get drawn}] {1 1 1 1}
 
+# its molecules are asked for a dozen times a step: the kit is asked once for each
+set ::asked 0
+proc asked {args} { incr ::asked }
+set first [lmap w {shell weak piece frame loose} {${S}::mol_of $w}]
+trace add execution ::vmdkit::vmd::owned enter asked
+for {set i 0} {$i < 20} {incr i} { ${S}::mols; ${S}::follow -out 1.0 -shake 0.001 }
+testkit same "scene_mol_of: the kit is not asked again while they are there" [list $::asked [lmap w {shell weak piece frame loose} {${S}::mol_of $w}]] [list 0 $first]
+# (one deleted by hand is not given: the game ends by that)
+mol delete [${S}::mol_of loose]
+testkit same "scene_mol_of: not one that was deleted" [list [${S}::mol_of loose] [llength [${S}::mols]] [expr {$::asked > 0}]] {{} 4 1}
+trace remove execution ::vmdkit::vmd::owned enter asked
+
 # theirs
 testkit same "scene_theirs_hidden: not drawn while the game is" [lmap x [list $mine $hidden] {molinfo $x get drawn}] {0 0}
 set late [mol new atoms 3]; animate dup $late
@@ -148,6 +160,6 @@ testkit same "scene_theirs_hidden: nor one loaded meanwhile" [molinfo $late get 
 ${S}::shut
 testkit same "scene_theirs_hidden: shown or not again as they were" [lmap x [list $mine $hidden $late] {molinfo $x get drawn}] {1 0 1}
 testkit same "scene_shut: one loaded meanwhile seen as the user's others" [dict get [vmdkit vmd views $late] $late] [dict get [vmdkit vmd views $mine] $mine]
-testkit same "scene_shut: no molecule of the game's left" [vmdkit vmd owned_all -host VirusAssembler] {}
+testkit same "scene_shut: no molecule of the game's left" [list [vmdkit vmd owned_all -host VirusAssembler] [${S}::mols] [${S}::mol_of shell]] {{} {} {}}
 foreach x [list $mine $hidden $late] { mol delete $x }
-testkit done -min 46
+testkit done -min 48

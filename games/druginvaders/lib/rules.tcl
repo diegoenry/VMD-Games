@@ -166,7 +166,7 @@ proc ::druginvaders::rules::Home {stVar e} {
     upvar 1 $stVar st
     set slot [dict get $e slot]
     if {[dict get $e side]} {
-        lassign [lindex $::druginvaders::stages::SIDES $slot] x y
+        foreach {x y} [lindex $::druginvaders::stages::SIDES $slot] break
         return [list [expr {$x + 24 * sin([dict get $st t] * 1.3 + $slot)}] [expr {$y + 10 * cos([dict get $st t] * 1.7 + $slot)}]]
     }
     set s [dict get $st plan]
@@ -340,7 +340,7 @@ proc ::druginvaders::rules::Arrivals {stVar evVar} {
     upvar 1 $stVar st $evVar ev
     set later {}
     foreach c [dict get $st coming] {
-        lassign $c at kind slot way
+        foreach {at kind slot way} $c break
         if {[dict get $st t] >= $at} { AddEnemy st $kind $slot $way 0 enter; lappend ev [list enter $kind] } else { lappend later $c }
     }
     dict set st coming $later
@@ -357,14 +357,14 @@ proc ::druginvaders::rules::Enemies {stVar evVar} {
     set pace [lindex $PACE [dict get $st level]]
     foreach {id e} [dict get $st enemies] {
         set t [expr {[dict get $e t] + $DT}]
-        lassign [Home st $e] hx hy
+        foreach {hx hy} [Home st $e] break
         set x [dict get $e x]
         set y [dict get $e y]
         switch [dict get $e mode] {
             enter {
                 set u [expr {$t / 2.1}]
                 if {$u >= 1} { dict set e mode hold; set t 0.0; set x $hx; set y $hy } else {
-                    lassign [::druginvaders::stages::curve [dict get $e way] [expr {$u * (1.35 - 0.35 * $u)}] $hx $hy] x y
+                    foreach {x y} [::druginvaders::stages::curve [dict get $e way] [expr {$u * (1.35 - 0.35 * $u)}] $hx $hy] break
                 }
             }
             hold {
@@ -702,12 +702,12 @@ proc ::druginvaders::rules::Pattern {stVar evVar name from to x y} {
     upvar 1 $stVar st $evVar ev
     set v [lindex $PACE [dict get $st level]]
     switch $name {
-        volley { lassign {0.0 0.38 3} first every times }
-        fan { lassign {0.0 0.55 3} first every times }
-        ring { lassign {0.0 0.75 2} first every times }
-        virions { lassign {0.0 0.22 6} first every times }
-        sweep { lassign {0.0 0.085 22} first every times }
-        spiral { lassign {0.0 0.06 36} first every times }
+        volley { foreach {first every times} {0.0 0.38 3} break }
+        fan { foreach {first every times} {0.0 0.55 3} break }
+        ring { foreach {first every times} {0.0 0.75 2} break }
+        virions { foreach {first every times} {0.0 0.22 6} break }
+        sweep { foreach {first every times} {0.0 0.085 22} break }
+        spiral { foreach {first every times} {0.0 0.06 36} break }
     }
     for {set i 0} {$i < $times} {incr i} {
         set at [expr {$first + $i * $every}]

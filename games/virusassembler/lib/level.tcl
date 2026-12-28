@@ -132,12 +132,12 @@ proc ::virusassembler::level::Points {text what {by 10}} {
 proc ::virusassembler::level::Placed {texts capsomers shapes what} {
     set out [lrepeat $capsomers {}]
     foreach t $texts {
-        set m [lassign $t c s]
+        set c [lindex $t 0]; set s [lindex $t 1]; set m [lrange $t 2 end]
         if {![string is integer -strict $c] || $c < 0 || $c >= $capsomers} { Fail "a chain of its $what is in no capsomer" }
         if {![string is integer -strict $s] || $s < 0 || $s >= $shapes} { Fail "a chain of its $what has a shape that is not there" }
         if {[llength $m] != 12} { Fail "a chain of its $what has no place" }
         foreach x $m { if {![regexp {^-?\d{1,6}\.\d{1,8}$} $x]} { Fail "a number of its $what is not one" } }
-        lassign $m a b d - e f g - h i j -
+        foreach {a b d - e f g - h i j -} $m break
         foreach {u v w x y z one} [list $a $b $d $a $b $d 1 $e $f $g $e $f $g 1 $h $i $j $h $i $j 1 $a $b $d $e $f $g 0 $a $b $d $h $i $j 0 $e $f $g $h $i $j 0] {
             # (old entries' matrices are right to a thousandth)
             if {abs($u * $x + $v * $y + $w * $z - $one) > 5e-3} { Fail "a chain of its $what is not just turned and moved" }
@@ -258,12 +258,19 @@ proc ::virusassembler::level::Closed {nb outline n} {
 # --- its protein ----------------------------------------------------------------------------------
 
 # A capsomer's α carbons, Å.
+# (vec::moved written out, and no lassign, which VMD makes slow: the cone has 271 656
+# of them, and all are made when it is opened.)
 proc ::virusassembler::level::points {level capsomer} {
     set shapes [dict get $level shapes]
-    concat {*}[lmap c [lindex [dict get $level chains] $capsomer] {
-        lassign $c s m
-        lmap p [lindex $shapes $s] { ::virusassembler::vec::moved $m $p }
-    }]
+    set out {}
+    foreach chain [lindex [dict get $level chains] $capsomer] {
+        foreach {a b c s d e f t g h i u} [lindex $chain 1] break
+        foreach p [lindex $shapes [lindex $chain 0]] {
+            foreach {x y z} $p break
+            lappend out [list [expr {$a * $x + $b * $y + $c * $z + $s}] [expr {$d * $x + $e * $y + $f * $z + $t}] [expr {$g * $x + $h * $y + $i * $z + $u}]]
+        }
+    }
+    return $out
 }
 
 # The two states of a level that has them: for each chain, capsomer after

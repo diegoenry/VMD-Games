@@ -12,8 +12,6 @@
 # out of it, or not into it; {sound} when there is sound, or none any more.
 
 package require Tcl 8.6-
-package require vmdkit
-vmdkit need Odyssey 1.9
 package require vmdgames::hotkeys 0.1
 package require vmdgames::arcade 0.1
 foreach p {rescue track stage camera world lab effects hud story sound records pad} { package require odyssey::$p 0.1 }
@@ -28,14 +26,18 @@ namespace eval ::odyssey::drive {
     # the 3D window's keys taken while the game is open, and the command they run
     variable KEYS {Left Right Up Down d D f F b B g G p P i I n N c C 1 2 3 Escape}
     variable KeyCommand ::odyssey::from_display
-    variable Kept ""
     variable Last 1            ;# the difficulty flown last
     variable Told 0            ;# facts told so far
     variable Pads off          ;# the controller's state, as it was said last
     variable S
     array set S {state closed}
 }
-::vmdgames::arcade::use clock ::odyssey::drive {TITLE Odyssey}
+# (the controller may have been asked for with no game open)
+::vmdgames::arcade::use clock ::odyssey::drive {
+    TITLE Odyssey
+    BACK {::odyssey::pad::stop ::odyssey::sound::stop ::odyssey::world::clear ::odyssey::stage::putback}
+    OFF {::odyssey::pad::stop}
+}
 
 # Events of the rescue: seen, written, heard, told. They only listen: none stops the game.
 # shown 0: they are the replay's, whose music is Kite's to the end.
@@ -49,7 +51,7 @@ proc ::odyssey::drive::Happens {events {shown 1}} {
         if {!$shown} { dict set music towing 1 }
         foreach cmd [list [list ::odyssey::effects::heard $e $st $inside] [list ::odyssey::hud::heard $e $st] [list ::odyssey::sound::heard $e $music]] {
             if {!$shown && [string match ::odyssey::hud* $cmd]} continue
-            if {[catch $cmd err]} { vmdkit log warning "Odyssey: [lindex $cmd 0] failed: $err" }
+            if {[catch $cmd err]} { ::vmdgames::arcade::say warning "Odyssey: [lindex $cmd 0] failed: $err" }
         }
         switch [lindex $e 0] {
             took { ::odyssey::world::took $st [lindex $e 2] }
@@ -71,13 +73,6 @@ proc ::odyssey::drive::Happens {events {shown 1}} {
 }
 
 # --- the states -----------------------------------------------------------------------------------
-
-proc ::odyssey::drive::To {state} {
-    variable S
-    set S(state) $state
-    set S(since) 0.0
-    Tell state $state
-}
 
 # The game opened at its title, at a difficulty (0 1 2); the seed says how the legs are laid.
 proc ::odyssey::drive::start {{level ""} {seed ""}} {
@@ -198,29 +193,6 @@ proc ::odyssey::drive::Result {} {
     To result
 }
 
-# The game closed, VMD as it was found. (Also after the user deleted its molecules.)
-proc ::odyssey::drive::stop {} {
-    variable S
-    ::odyssey::pad::stop
-    if {$S(state) eq "closed"} return
-    GiveBack
-    Tell state closed
-    return ""
-}
-# All that was taken given back, whatever of it was: also after a start that failed.
-proc ::odyssey::drive::GiveBack {} {
-    variable S
-    variable After
-    variable Kept
-    set S(state) closed
-    if {$After ne ""} { after cancel $After; set After "" }
-    set keys $Kept
-    set Kept ""
-    foreach cmd [list [list ::vmdgames::hotkeys::put_back $keys] ::odyssey::pad::stop ::odyssey::sound::stop ::odyssey::world::clear ::odyssey::stage::putback] {
-        if {[catch $cmd err]} { vmdkit log error "Odyssey: $cmd: $err" }
-    }
-}
-
 # --- keys -----------------------------------------------------------------------------------------
 
 # A key by what it does: left right up down act faster slower focus, go, pause, 1 2 3,
@@ -328,22 +300,6 @@ proc ::odyssey::drive::Pad {state} {
     Tell pad $state
 }
 
-# Sound, calm: on (1) or off (0), kept for the next time; without a value, which it is.
-proc ::odyssey::drive::sound {{on ""}} {
-    variable S
-    if {$on ne ""} { ::odyssey::sound::mute [expr {!$on}]; Tell state $S(state) }
-    expr {![::odyssey::sound::muted]}
-}
-proc ::odyssey::drive::calm {{on ""}} {
-    variable S
-    if {$on ne ""} {
-        ::odyssey::records::choose calm [expr {!!$on}]
-        set S(calm) [expr {!!$on}]
-        Calm
-        Tell state $S(state)
-    }
-    ::odyssey::records::choice calm 0
-}
 proc ::odyssey::drive::Calm {} { variable S; ::odyssey::effects::calm $S(calm); ::odyssey::world::calm $S(calm) }
 
 # --- the time -------------------------------------------------------------------------------------
@@ -383,11 +339,11 @@ proc ::odyssey::drive::Tick {dt} {
         set S(was) [dict get $S(run) st]
         switch $S(state) {
             title {
-                lassign [::odyssey::rescue::step $S(run) $STEP] S(run) said
+                foreach {S(run) said} [::odyssey::rescue::step $S(run) $STEP] break
                 set S(run) [Practice $S(run)]
             }
             flight {
-                lassign [::odyssey::rescue::step $S(run) $STEP] S(run) said
+                foreach {S(run) said} [::odyssey::rescue::step $S(run) $STEP] break
                 Tracked step $said
                 Passage
                 if {[llength $said]} { Happens $said }
@@ -395,7 +351,7 @@ proc ::odyssey::drive::Tick {dt} {
             }
             replay {
                 if {$S(at) >= $S(to)} { Result; break }
-                lassign [::odyssey::track::next $S(track) {} $S(run) $S(at)] S(run) said
+                foreach {S(run) said} [::odyssey::track::next $S(track) {} $S(run) $S(at)] break
                 incr S(at)
                 # (its end, the card and the way home were told already)
                 Happens [lmap e $said { if {[lindex $e 0] in {leg home done begins again beat airlow}} continue; set e }] 0
@@ -441,7 +397,7 @@ proc ::odyssey::drive::Watch {dt} {
     if {[llength $S(slow)] < 50} return
     if {[lindex [lsort -real $S(slow)] 25] > $SLOW} {
         set ::odyssey::cell::Thin 1
-        vmdkit log info "Odyssey: the pictures take long here, so the crowd is shown thinner"
+        ::vmdgames::arcade::say info "Odyssey: the pictures take long here, so the crowd is shown thinner"
     }
     set S(slow) {}
 }
@@ -499,7 +455,7 @@ proc ::odyssey::drive::status {} {
     if {$S(state) eq "closed"} { return {state closed} }
     set sound off
     if {[::odyssey::sound::state] in {off failed}} { set sound none } elseif {![::odyssey::sound::muted]} { set sound on }
-    lassign [::odyssey::story::fact $S(fact)] fact source
+    foreach {fact source} [::odyssey::story::fact $S(fact)] break
     set run $S(run)
     dict merge [dict get $run st] [dict remove $run st] [dict create state $S(state) inside [expr {[::odyssey::world::part [dict get $run st]] >= 0.5}] \
         scene $S(since) best [::odyssey::records::best [dict get $run level]] medal $S(medal) new_best $S(new_best) \

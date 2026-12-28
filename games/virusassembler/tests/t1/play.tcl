@@ -296,6 +296,33 @@ foreach how {stop clear level tick start shell weak piece frame loose hud hudliv
 }
 testkit same "play_put_back: no background error" $::bgerrors {}
 
+# --- a step while things move: nothing in it that is slow in VMD
+# (VMD's lassign is a script procedure; the kit looks a molecule up in 20 µs)
+virusassembler play 2 -mode clock
+put; steps 1 0.01
+set ::slow {}
+proc slow {what call op} {
+    # (the kit's own lassign is not the game's)
+    if {$what eq "lassign" && ![string match ::virusassembler* [uplevel 1 {namespace current}]]} { return }
+    lappend ::slow [list $what [lindex [info level -1] 0]]
+}
+trace add execution ::lassign enter {slow lassign}
+trace add execution ::vmdkit::vmd::owned enter {slow owned}
+set before [list [st state] [llength [set ${A}::Moves]]]
+# (twenty hundredths: the piece slides all the while, and the clock's words change twice)
+steps 20 0.01
+trace remove execution ::lassign enter {slow lassign}
+trace remove execution ::vmdkit::vmd::owned enter {slow owned}
+testkit same "play_step: a piece sliding, the clock running" [list $before [expr {[llength [set ${A}::Moves]] > 0}]] {{playing 1} 1}
+testkit same "play_step: no lassign of the game's, no molecule asked of the kit" [lsort -unique $::slow] {}
+# (and the trace does see them)
+set ::slow {}
+trace add execution ::lassign enter {slow lassign}
+namespace eval ::virusassembler::play { lassign {1 2} ::seen_a ::seen_b }
+trace remove execution ::lassign enter {slow lassign}
+testkit same "play_step: one would be seen" [llength $::slow] 1
+virusassembler stop
+
 # events
 set ::heard {}
 set token [${A}::on [list apply {{event} { lappend ::heard $event }}]]
@@ -305,4 +332,4 @@ testkit same "play_on: heard" [lsort -unique $::heard] {game state}
 virusassembler clear
 mol delete $mine
 vmdkit logto ""
-testkit done -min 89
+testkit done -min 92

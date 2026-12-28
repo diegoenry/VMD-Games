@@ -5,50 +5,23 @@
 # order), ported from three.js 0.187 (math/Vector3.js, Quaternion.js,
 # Matrix4.makeBasis, MathUtils.js) operation for operation, so that the
 # track comes out as the website's to the last bits that matter.
+# (A vector is taken apart with foreach {x y z} $v break, not lassign: VMD
+# makes lassign a script procedure, some ten times slower, and these run for
+# every sample of a track and every tick of a ride. A vector is never empty.)
 
 package require Tcl 8.6-
+package require vmdgames::vec 0.1
 
-namespace eval ::foldpark::vec { namespace export {[a-z]*} }
-
-proc ::foldpark::vec::add {a b} {
-    lassign $a ax ay az; lassign $b bx by bz
-    list [expr {$ax + $bx}] [expr {$ay + $by}] [expr {$az + $bz}]
-}
-
-proc ::foldpark::vec::sub {a b} {
-    lassign $a ax ay az; lassign $b bx by bz
-    list [expr {$ax - $bx}] [expr {$ay - $by}] [expr {$az - $bz}]
-}
-
-proc ::foldpark::vec::mul {a s} {
-    lassign $a ax ay az
-    list [expr {$ax * $s}] [expr {$ay * $s}] [expr {$az * $s}]
-}
-
-# a + b·s (three's addScaledVector).
-proc ::foldpark::vec::addscaled {a b s} {
-    lassign $a ax ay az; lassign $b bx by bz
-    list [expr {$ax + $bx * $s}] [expr {$ay + $by * $s}] [expr {$az + $bz * $s}]
-}
-
-proc ::foldpark::vec::dot {a b} {
-    lassign $a ax ay az; lassign $b bx by bz
-    expr {$ax * $bx + $ay * $by + $az * $bz}
-}
-
-proc ::foldpark::vec::cross {a b} {
-    lassign $a ax ay az; lassign $b bx by bz
-    list [expr {$ay * $bz - $az * $by}] [expr {$az * $bx - $ax * $bz}] [expr {$ax * $by - $ay * $bx}]
-}
-
-proc ::foldpark::vec::len {a} {
-    lassign $a x y z
-    expr {sqrt($x * $x + $y * $y + $z * $z)}
+# (add sub mul addscaled dot cross len dist2 dist are everybody's, in shared/vec.tcl: the same
+# arithmetic, and here under the same names)
+namespace eval ::foldpark::vec {
+    namespace import ::vmdgames::vec::*
+    namespace export {[a-z]*}
 }
 
 # three's normalize: multiplied by 1/length; a zero vector stays zero.
 proc ::foldpark::vec::norm {a} {
-    lassign $a x y z
+    foreach {x y z} $a break
     set l [expr {sqrt($x * $x + $y * $y + $z * $z)}]
     if {$l == 0} { set l 1.0 }
     set s [expr {1.0 / $l}]
@@ -57,17 +30,9 @@ proc ::foldpark::vec::norm {a} {
 
 # a + (b − a)·t (three's lerpVectors).
 proc ::foldpark::vec::lerp {a b t} {
-    lassign $a ax ay az; lassign $b bx by bz
+    foreach {ax ay az} $a break; foreach {bx by bz} $b break
     list [expr {$ax + ($bx - $ax) * $t}] [expr {$ay + ($by - $ay) * $t}] [expr {$az + ($bz - $az) * $t}]
 }
-
-proc ::foldpark::vec::dist2 {a b} {
-    lassign $a ax ay az; lassign $b bx by bz
-    set dx [expr {$ax - $bx}]; set dy [expr {$ay - $by}]; set dz [expr {$az - $bz}]
-    expr {$dx * $dx + $dy * $dy + $dz * $dz}
-}
-
-proc ::foldpark::vec::dist {a b} { expr {sqrt([dist2 $a $b])} }
 
 # three's clampLength: the vector scaled so that its length is within [lo, hi].
 proc ::foldpark::vec::clamplen {a lo hi} {
@@ -108,7 +73,7 @@ proc ::foldpark::vec::jsround {x} { expr {floor($x + 0.5)} }
 # --- quaternions ---------------------------------------------------------------------
 
 proc ::foldpark::vec::q_axis {axis angle} {
-    lassign $axis ax ay az
+    foreach {ax ay az} $axis break
     set h [expr {$angle / 2.0}]
     set s [expr {sin($h)}]
     list [expr {$ax * $s}] [expr {$ay * $s}] [expr {$az * $s}] [expr {cos($h)}]
@@ -118,9 +83,9 @@ proc ::foldpark::vec::q_axis_x {angle} { q_axis {1 0 0} $angle }
 
 # three's makeBasis(x, y, z) then setFromRotationMatrix.
 proc ::foldpark::vec::q_from_basis {x y z} {
-    lassign $x m11 m21 m31
-    lassign $y m12 m22 m32
-    lassign $z m13 m23 m33
+    foreach {m11 m21 m31} $x break
+    foreach {m12 m22 m32} $y break
+    foreach {m13 m23 m33} $z break
     set trace [expr {$m11 + $m22 + $m33}]
     if {$trace > 0} {
         set s [expr {0.5 / sqrt($trace + 1.0)}]
@@ -137,7 +102,7 @@ proc ::foldpark::vec::q_from_basis {x y z} {
 }
 
 proc ::foldpark::vec::q_mul {a b} {
-    lassign $a ax ay az aw; lassign $b bx by bz bw
+    foreach {ax ay az aw} $a break; foreach {bx by bz bw} $b break
     list [expr {$ax * $bw + $aw * $bx + $ay * $bz - $az * $by}] \
          [expr {$ay * $bw + $aw * $by + $az * $bx - $ax * $bz}] \
          [expr {$az * $bw + $aw * $bz + $ax * $by - $ay * $bx}] \
@@ -146,7 +111,7 @@ proc ::foldpark::vec::q_mul {a b} {
 
 # three's applyQuaternion.
 proc ::foldpark::vec::q_rotate {q v} {
-    lassign $v vx vy vz; lassign $q qx qy qz qw
+    foreach {vx vy vz} $v break; foreach {qx qy qz qw} $q break
     set tx [expr {2 * ($qy * $vz - $qz * $vy)}]
     set ty [expr {2 * ($qz * $vx - $qx * $vz)}]
     set tz [expr {2 * ($qx * $vy - $qy * $vx)}]
@@ -156,12 +121,12 @@ proc ::foldpark::vec::q_rotate {q v} {
 }
 
 proc ::foldpark::vec::q_dot {a b} {
-    lassign $a ax ay az aw; lassign $b bx by bz bw
+    foreach {ax ay az aw} $a break; foreach {bx by bz bw} $b break
     expr {$ax * $bx + $ay * $by + $az * $bz + $aw * $bw}
 }
 
 proc ::foldpark::vec::q_norm {q} {
-    lassign $q x y z w
+    foreach {x y z w} $q break
     set l [expr {sqrt($x * $x + $y * $y + $z * $z + $w * $w)}]
     if {$l == 0} { return {0.0 0.0 0.0 1.0} }
     set l [expr {1.0 / $l}]
@@ -170,7 +135,7 @@ proc ::foldpark::vec::q_norm {q} {
 
 # three's Quaternion.slerp (0.187: nlerp above a dot of 0.9995).
 proc ::foldpark::vec::q_slerp {a b t} {
-    lassign $a ax ay az aw; lassign $b x y z w
+    foreach {ax ay az aw} $a break; foreach {x y z w} $b break
     set dot [expr {$ax * $x + $ay * $y + $az * $z + $aw * $w}]
     if {$dot < 0} {
         set x [expr {-$x}]; set y [expr {-$y}]; set z [expr {-$z}]; set w [expr {-$w}]

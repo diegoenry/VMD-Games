@@ -12,11 +12,22 @@ game's own `AGENTS.md`. `README.md` says what is where.
   for each key of the 3D window, the games holding it, in order, so that games open
   together give the keys back in any order.) (The parts of `shared/arcade` are placed
   in a game's own namespace, where their state is: `docs/decisions/0002`.)
-- What any VMD plugin needs belongs in VMDKit.
+- What any VMD plugin needs belongs in VMDKit. RaceTrack, FoldPark and Virus Assembler
+  are built on it. Drug Invaders, Kinesin Run, Odyssey, Kinesin Quest and `shared/arcade`
+  use nothing of it (`tests/t0/rules.tcl`): Tcl, Tk, VMD's own commands. Their suites run
+  in the kit's test harness, as all do.
+- `shared/vec.tcl` is the arithmetic of points and directions, for every game: a game's
+  own `vec` or `view` has only what is its own (quaternions, rigid moves, poses).
 - `shared/foldpark` keeps FoldPark's names (`foldpark::vec`, `curve`, `carts`,
-  `chain`). RaceTrack uses them too: run both games' tests after a change there.
-- `shared/arcade` is Kinesin Run's and Odyssey's; Drug Invaders uses its `records`, `sound`
-  and `pad`, and Kinesin Quest these and `canvas`, `loop` and `window`: the same holds for it.
+  `chain`, and `kit`: what FoldPark and RaceTrack do alike around VMDKit). RaceTrack
+  uses them too: run both games' tests after a change there.
+- `shared/arcade` is the four arcade games'. Kinesin Run and Odyssey, played in VMD's
+  window, have its `clock`, `stage`, `screen`, `bits`, `track`, `view`, `keyboard` and
+  `panel`; Drug Invaders and Kinesin Quest, in a window of their own, its `loop`,
+  `canvas`, `window` and `fx`; all four its `command`, `records` and `sound`, and all but
+  Kinesin Run its `pad`. After a change to a part, run the tests of the games that have it.
+- Before a procedure is written a second time, it goes to `shared/`: a game's file that
+  begins to look like another game's is the sign.
 
 ## Rules that are never broken
 
@@ -54,6 +65,19 @@ game's own `AGENTS.md`. `README.md` says what is where.
 - **Use a package of the kit that is not in the copy:** its name in
   `tools/kit_needs.txt`, with who uses it; then the release copied again and trimmed, as
   above, with the tag the copy has.
+
+## Code that runs for each picture
+
+- **No `lassign`** there, nor in a loop of a build or a load: VMD puts a script procedure
+  in its place (`vmdinit.tcl`), 1 to 5 µs a call, ten times slower than Tcl's. Instead
+  `foreach {x y z} $v break` where the list is never empty (an empty one leaves the
+  variables as they were, where `lassign` made them ""); where it may be,
+  `foreach {a b} [list {*}$l {}] break`, or `lindex`. Elsewhere `lassign` is fine.
+- **VMD reads a number of 17 digits three times as slowly** as one of 7: shapes that are
+  kept and said again for each picture are kept with the decimals that can be seen
+  (`shared/arcade/screen.tcl`, `Disc`).
+- Ask VMD, or the kit, once for what does not change during a picture: a game keeps its
+  molecules' ids. The games' t1 suites count such calls in a step.
 
 ## Definition of done
 

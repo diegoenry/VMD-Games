@@ -61,5 +61,21 @@ set kb [::vmdgames::hotkeys::take {a} ::B]
 testkit same "a rebound key, taken again: the second game keeps it" [dict get $keys a] {::B a}
 ::vmdgames::hotkeys::put_back $kb
 testkit same "a rebound key, taken again: the user's comes back" [dict get $keys a] {puts mine}
+# A game's keeper of its keys: taken once, given back once
+namespace eval ::mine { variable KEYS {a b} }
+::vmdgames::hotkeys::keeper ::mine
+set keys {a {mol list} b {display resetview} c {rock off}}
+set was $keys
+set ::mine::Able 1
+testkit same "able, as it is said" [list [::mine::able] [set ::mine::Able 0; ::mine::able]] {1 0}
+::mine::take ::game
+::mine::take ::other
+testkit same "taken once: the second time changes nothing" $keys {a {::game a} b {::game b} c {rock off}}
+::mine::put_back
+::mine::put_back
+testkit same "given back, and again nothing" [list $keys $::mine::Kept] [list $was ""]
+set ::mine::Able ""
+testkit same "able, not said: is there a window?" [::mine::able] [expr {[info commands ::winfo] ne ""}]
+
 rename user {}
-testkit done -min 21
+testkit done -min 25

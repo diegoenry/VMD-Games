@@ -12,6 +12,7 @@
 # scene's pair line, and hears the player's ticks (player::on).
 
 package require Tcl 8.6-
+package require foldpark::kit 0.1
 package require vmdkit
 package require foldpark::track 0.1
 package require foldpark::tour 0.1
@@ -213,28 +214,14 @@ proc ::foldpark::guide::Heard {event status} {
 }
 
 # Call cmd with the tour's state whenever it changes; returns a token.
-proc ::foldpark::guide::on {cmd} {
-    variable Listeners
-    variable NextListener
-    set token fpg[incr NextListener]
-    dict set Listeners $token $cmd
-    return $token
-}
-
-proc ::foldpark::guide::off {token} {
-    variable Listeners
-    set was [dict exists $Listeners $token]
-    dict unset Listeners $token
-    return $was
-}
+# (on, off and Told: the listeners, as FoldPark and RaceTrack keep them)
+::foldpark::kit::listeners ::foldpark::guide fpg {FoldPark: a tour listener}
 
 proc ::foldpark::guide::Tell {} {
     variable Listeners
     if {[dict size $Listeners] == 0} return
     set st [state]
-    dict for {token cmd} $Listeners {
-        if {[catch {{*}$cmd $st} err]} { vmdkit log error "FoldPark: a tour listener failed: $err" }
-    }
+    Told $st
 }
 
 package provide foldpark::guide 0.1.0

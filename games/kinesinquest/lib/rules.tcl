@@ -62,7 +62,7 @@ proc ::kinesinquest::rules::fresh {n} {
     set st [dict create level $n t 0.0 mode play lives $LIVES atp 0 score 0 secrets {} taken {} \
         lost 0 delivered 0 carried 0.0 row 0 goal 1e9 boss {}]
     foreach thing [::kinesinquest::level::things] {
-        lassign $thing k c r
+        foreach {k c r} $thing break
         if {$k eq "P"} { dict set st at [Feet $c $r] }
         if {$k eq "G"} { dict set st goal [expr {$c * 48 + 24.0}] }
     }
@@ -75,7 +75,7 @@ proc ::kinesinquest::rules::Feet {c r} { list [expr {$c * 48 + 24.0}] [expr {($r
 # The player at the last checkpoint, and all that moves where it began.
 proc ::kinesinquest::rules::Place {var} {
     upvar 1 $var st
-    lassign [dict get $st at] x y
+    foreach {x y} [dict get $st at] break
     foreach {k v} [list x $x y $y vx 0.0 vy 0.0 face 1 big 0 legs 0 down 0 burn 0.0 fast 0 dried 0 loop {} ground 1 on "" coyote 0.0 early 0.0 rising 0 air 0 \
         safe 1.0 wait 0.0 since 0.0 cargo {} shots {} ids 0 frags {} gone {} chase {} ran {}] { dict set st $k $v }
     set foes {}
@@ -86,8 +86,8 @@ proc ::kinesinquest::rules::Place {var} {
     set chases {}
     set id 0
     foreach thing [::kinesinquest::level::things] {
-        lassign $thing k c r from to
-        lassign [Feet $c $r] fx fy
+        foreach {k c r from to} $thing break
+        foreach {fx fy} [Feet $c $r] break
         incr id
         switch $k {
             d { dict set foes $id [dict create x $fx y $fy v -70.0 vy 0.0 awake 0] }
@@ -108,7 +108,7 @@ proc ::kinesinquest::rules::Place {var} {
     dict set st snares $snares
     dict set st chases $chases
     # (tau that fell with a track is there again)
-    foreach {a b} $chases { foreach key [dict keys [dict get $st taken]] { lassign [split $key ,] c r; if {$c >= $a && $c < $b && [at $c $r] in {T t x}} { dict unset st taken $key } } }
+    foreach {a b} $chases { foreach key [dict keys [dict get $st taken]] { foreach {c r} [split $key ,] break; if {$c >= $a && $c < $b && [at $c $r] in {T t x}} { dict unset st taken $key } } }
 }
 
 # --- what is where ------------------------------------------------------------------------------
@@ -132,7 +132,7 @@ proc ::kinesinquest::rules::Room {st x y high} {
 # Where a drop of a lysosome's is, "" when none is out; and how near the next is (0 to 1).
 proc ::kinesinquest::rules::drop_at {st l} {
     variable ACID
-    lassign $l x y phase
+    foreach {x y phase} $l break
     set u [expr {fmod([dict get $st t] + $phase * $ACID, $ACID)}]
     if {$u > 1.2} { return "" }
     list $x [expr {$y - 900 * $u + 750 * $u * $u}]
@@ -146,14 +146,14 @@ proc ::kinesinquest::rules::glow {st l} {
 # How far a SNARE has closed: 0 open, 0 to 1 trembling, 1 shut (it hurts).
 proc ::kinesinquest::rules::shut_at {st s} {
     variable SNARE
-    lassign $SNARE all near shut
+    foreach {all near shut} $SNARE break
     set u [expr {fmod([dict get $st t] + [lindex $s 2] * $all, $all)}]
     expr {max(0.0, min(1.0, ($u - $near) / ($shut - $near)))}
 }
 # What the proteasome is doing: shut, glow or open.
 proc ::kinesinquest::rules::boss_does {st} {
     variable CYCLE
-    lassign $CYCLE all spit glow open shut
+    foreach {all spit glow open shut} $CYCLE break
     set t [dict get $st boss t]
     if {$t >= $open && $t < $shut} { return open }
     if {$t >= $glow && $t < $open} { return glow }
@@ -223,7 +223,7 @@ proc ::kinesinquest::rules::High {st args} {
 proc ::kinesinquest::rules::Round {var evar} {
     upvar 1 $var st $evar ev
     foreach name {DT RADIUS PULL} { variable $name }
-    lassign [dict get $st loop] cx by a v
+    foreach {cx by a v} [dict get $st loop] break
     set v [expr {$v - $PULL * sin($a) * $DT}]
     set a [expr {$a + $v / $RADIUS * $DT}]
     if {$a >= 2 * acos(-1)} {
@@ -263,7 +263,7 @@ proc ::kinesinquest::rules::Player {var in evar} {
         if {$coyote <= 0} { set air 0 }
         set vy [expr {-[lindex $JUMP [dict get $st legs]]}]
         set rising 1
-        lassign {0.0 0.0 0} coyote early ground
+        foreach {coyote early ground} {0.0 0.0 0} break
         lappend ev [list jump $x $y]
     }
     # (what a spring throws is not cut short: rising 2)
@@ -299,7 +299,7 @@ proc ::kinesinquest::rules::Player {var in evar} {
         if {$ground && $thrown} {
             variable BOING
             set vy [expr {-[lindex $BOING [dict get $in jump]]}]
-            lassign {0 2 0.0 0.0} ground rising coyote early
+            foreach {ground rising coyote early} {0 2 0.0 0.0} break
             lappend ev [list boing $x $ny]
         }
     } else {
@@ -327,7 +327,7 @@ proc ::kinesinquest::rules::Player {var in evar} {
     if {$y > 800} { Die st ev; return }
     if {$ground && !$down && $vx >= $LOOP} {
         foreach l [dict get $st loops] {
-            lassign $l cx by
+            foreach {cx by} $l break
             if {$before < $cx && $x >= $cx && $y == $by} { dict set st loop [list $cx $by 0.0 $vx]; dict set st x $cx; lappend ev [list loop $cx $by]; return }
         }
     }
@@ -538,13 +538,13 @@ proc ::kinesinquest::rules::Touch {var evar} {
     set x [dict get $st x]
     set y [dict get $st y]
     set high [High $st]
-    lassign [list [expr {$x - $HALF}] [expr {$x + $HALF}] [expr {$y - $high}] [expr {$y - 1}]] left right top low
+    foreach {left right top low} [list [expr {$x - $HALF}] [expr {$x + $HALF}] [expr {$y - $high}] [expr {$y - 1}]] break
     if {[dict get $st loop] ne ""} {
         # (it leans: a square round its middle)
         set a [lindex [dict get $st loop] 2]
         set cx [expr {$x - sin($a) * $high / 2}]
         set cy [expr {$y - cos($a) * $high / 2}]
-        lassign [list [expr {$cx - 34}] [expr {$cx + 34}] [expr {$cy - 34}] [expr {$cy + 34}]] left right top low
+        foreach {left right top low} [list [expr {$cx - 34}] [expr {$cx + 34}] [expr {$cy - 34}] [expr {$cy + 34}]] break
     }
     for {set c [expr {int(floor($left / 48))}]} {$c <= int(floor($right / 48))} {incr c} {
         for {set r [expr {int(floor($top / 48))}]} {$r <= int(floor($low / 48))} {incr r} {
@@ -575,7 +575,7 @@ proc ::kinesinquest::rules::Touch {var evar} {
     }
     # (a checkpoint counts at any height: it can be jumped over)
     foreach thing [::kinesinquest::level::things] {
-        lassign $thing k c r
+        foreach {k c r} $thing break
         if {$k ne "K" || $x < $c * 48 || [dict exists $st taken $c,$r]} continue
         dict set st taken $c,$r 1
         dict set st at [Feet $c $r]
@@ -600,7 +600,7 @@ proc ::kinesinquest::rules::Acid {var evar} {
         if {$u < $DT && abs([lindex $l 0] - [dict get $st x]) < 760} { lappend ev [list acid {*}[lrange $l 0 1]] }
         set d [drop_at $st $l]
         if {$d eq ""} continue
-        lassign $d x y
+        foreach {x y} $d break
         if {abs($x - [dict get $st x]) < $HALF + 11 && $y > [dict get $st y] - [High $st] - 8 && $y < [dict get $st y] + 8} { Hurt st ev; if {[dict get $st mode] ne "play"} return }
     }
 }
@@ -643,7 +643,7 @@ proc ::kinesinquest::rules::Snares {var evar} {
     upvar 1 $var st $evar ev
     foreach name {DT SNARE HALF} { variable $name }
     foreach s [dict get $st snares] {
-        lassign $s x y phase
+        foreach {x y phase} $s break
         set far [expr {abs([dict get $st x] - $x)}]
         if {$far > 700} continue
         if {[shut_at $st $s] < 1} continue
@@ -665,7 +665,7 @@ proc ::kinesinquest::rules::Boss {var evar} {
     if {![dict get $b awake]} { if {$gap > 1000} return; dict set st boss awake 1 }
     # (half beaten, it is in a hurry)
     set angry [expr {[dict get $b hp] * 2 <= $BOSS}]
-    lassign $CYCLE all spit
+    foreach {all spit} $CYCLE break
     set was [dict get $b t]
     set t [expr {$was + $DT * (1 + 0.3 * $angry)}]
     if {$t >= $all} {
@@ -675,7 +675,7 @@ proc ::kinesinquest::rules::Boss {var evar} {
         # there is always something to shoot with
         if {[dict get $st atp] < 4} {
             set c0 [expr {int([dict get $b x] / 48)}]
-            foreach key [dict keys [dict get $st taken]] { lassign [split $key ,] c r; if {$c < $c0 && $c > $c0 - 24 && [at $c $r] eq "o"} { dict unset st taken $key } }
+            foreach key [dict keys [dict get $st taken]] { foreach {c r} [split $key ,] break; if {$c < $c0 && $c > $c0 - 24 && [at $c $r] eq "o"} { dict unset st taken $key } }
         }
     }
     dict set st boss t $t

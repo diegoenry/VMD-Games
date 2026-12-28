@@ -20,11 +20,19 @@
 # effects, for a slow computer. PROPS: the display's properties the game sets, in the order
 # they are put back (the picture before the mode that shows it).
 
-# A colour of the game's by its name.
+# A colour of the game's by its name. It is asked many times for each picture: the names
+# are kept in a dict, made at the first call after the part is placed (the palette is a
+# setting: it is another only then).
+variable Hues {}
 proc hue {name} {
-    variable PALETTE
-    foreach {id n -} $PALETTE { if {$n eq $name} { return $id } }
-    dict get {black 16 white 8 silver 6} $name
+    variable Hues
+    if {$Hues eq ""} {
+        variable PALETTE
+        set Hues {black 16 white 8 silver 6}
+        # (of a name twice in the palette, the first counts)
+        for {set i [expr {[llength $PALETTE] - 3}]} {$i >= 0} {incr i -3} { dict set Hues [lindex $PALETTE $i+1] [lindex $PALETTE $i] }
+    }
+    dict get $Hues $name
 }
 
 proc can {what} { variable Can; dict get $Can $what }

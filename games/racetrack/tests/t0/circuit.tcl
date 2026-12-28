@@ -299,8 +299,57 @@ foreach {id chain} $STRUCTURES {
     }
     testkit check "placement_under_$id: inside the circuit, [format %.0f $free] m from the road (a grid finds [format %.0f $most])" {$inside && $free > $most - 3}
 }
+# The placement found by asking Clear of every spot, as it was before the search
+# asked less: the same spot, to the last digit.
+proc placement_by_clear {c residues} {
+    set C ::racetrack::circuit
+    set P [${C}::drawn $c]
+    set every [expr {max(4, [llength $P] / 600)}]
+    set pts {}
+    for {set i 0} {$i < [llength $P]} {incr i $every} { lappend pts {*}[lindex $P $i] }
+    set xs [lsort -real [lmap {x y} $pts {set x}]]; set ys [lsort -real [lmap {x y} $pts {set y}]]
+    set x0 [lindex $xs 0]; set y0 [lindex $ys 0]
+    set w [expr {[lindex $xs end] - $x0}]; set h [expr {[lindex $ys end] - $y0}]
+    set spots {}
+    for {set i 0} {$i < 24} {incr i} {
+        for {set j 0} {$j < 24} {incr j} {
+            set x [expr {$x0 + $w * ($i + 0.5) / 24}]; set y [expr {$y0 + $h * ($j + 0.5) / 24}]
+            lassign [${C}::Clear $pts $x $y] inside free
+            if {$inside} { lappend spots [list $free $x $y] }
+        }
+    }
+    set found [list -1 [expr {$x0 + $w / 2}] [expr {$y0 + $h / 2}]]
+    foreach best [lrange [lsort -real -decreasing -index 0 $spots] 0 5] {
+        set step [expr {max($w, $h) / 24}]
+        for {set round 0} {$round < 5} {incr round} {
+            lassign $best - bx by
+            foreach dx {-1 -0.5 0 0.5 1} {
+                foreach dy {-1 -0.5 0 0.5 1} {
+                    set x [expr {$bx + $dx * $step}]; set y [expr {$by + $dy * $step}]
+                    lassign [${C}::Clear $pts $x $y] inside free
+                    if {$inside && $free > [lindex $best 0]} { set best [list $free $x $y] }
+                }
+            }
+            set step [expr {$step / 2}]
+        }
+        if {[lindex $best 0] > [lindex $found 0]} { set found $best }
+    }
+    lassign $found - x y
+    lassign [dict get $c axes] centre ex ey ez
+    set low 1e300
+    foreach r $residues {
+        set low [expr {min($low, [::foldpark::vec::dot [::foldpark::vec::sub [dict get $r xyz] $centre] $ez])}]
+    }
+    set origin [::foldpark::vec::addscaled $centre $ez [expr {$low - $::racetrack::circuit::BELOW}]]
+    set origin [::foldpark::vec::addscaled $origin $ex [expr {-$x / $::racetrack::circuit::SCALE}]]
+    set origin [::foldpark::vec::addscaled $origin $ey [expr {-$y / $::racetrack::circuit::SCALE}]]
+    list $origin $ex $ey $ez
+}
+foreach {id chain} $STRUCTURES {
+    testkit same "placement_same_$id: the spot that asking every spot finds" [${C}::placement $road($id) $res($id)] [placement_by_clear $road($id) $res($id)]
+}
 set pl [${C}::placement $road(1UBQ) $res(1UBQ)]
 testkit near "to_world: 1.65 m an Å" [::foldpark::vec::dist [${C}::to_world $pl {0 0 0}] [${C}::to_world $pl {3.0 4.0 12.0}]] [expr {13.0 / 1.65}] 1e-9
 testkit near "to_world: right-handed" [::foldpark::vec::dot [::foldpark::vec::cross [${C}::direction $pl {1 0 0}] [${C}::direction $pl {0 1 0}]] [${C}::direction $pl {0 0 1}]] 1 1e-9
 
-testkit done -min 145
+testkit done -min 151

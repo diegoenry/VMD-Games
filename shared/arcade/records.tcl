@@ -1,19 +1,18 @@
 # arcade part records — the best run of each kind (a number: a circuit, a difficulty), and the
-# player's choices (sound, calm), in <the kit's folder>/<FOLDER>/records.json. A file that
-# cannot be read is set aside, never deleted; when nothing can be written the game goes on
-# without.
+# player's choices (sound, calm), in <vmdgames::arcade::home>/<FOLDER>/records.json. A file
+# that cannot be read is set aside, never deleted; when nothing can be written the game goes
+# on without. The file is JSON: objects of objects of words and whole numbers, read and
+# written here.
 #
-# Settings: TITLE; FOLDER, also the name the files are written by; FIELDS {name kind …}, a
+# Settings: TITLE; FOLDER; FIELDS {name kind …}, a
 # kind being int or the list of words allowed. Of the words of medal, a later one is better.
 
-package require vmdkit::files
-package require vmdkit::json
 namespace export best add clear choice choose path forget_cache
 # (Unsaved 1 when the last write failed: what is known here is then in no file. Kept: {best
 # {n record …} choices {name value …}}, "" when not read yet)
 ::vmdgames::arcade::first {Unsaved 0 Kept ""}
 
-proc path {} { variable FOLDER; file join [vmdkit files home] $FOLDER records.json }
+proc path {} { variable FOLDER; file join [::vmdgames::arcade::home] $FOLDER records.json }
 
 # (for tests: read it anew)
 proc forget_cache {} { variable Kept; variable Unsaved; set Kept ""; set Unsaved 0 }
@@ -25,12 +24,12 @@ proc All {} {
     set Kept {best {} choices {}}
     set f [path]
     if {![file isfile $f]} { return $Kept }
-    if {[catch { Checked [vmdkit json parse [vmdkit files read_text $f]] } got]} {
+    if {[catch { Checked [Read [::vmdgames::arcade::read_text $f]] } got]} {
         set aside $f.bad-[clock seconds]
         set n 0
         while {[file exists $aside]} { set aside $f.bad-[clock seconds]-[incr n] }
         if {[catch { file rename $f $aside }]} { set aside $f }
-        vmdkit log warning "$TITLE: the records could not be read, and are set aside: $aside"
+        ::vmdgames::arcade::say warning "$TITLE: the records could not be read, and are set aside: $aside"
     } else { set Kept $got }
     return $Kept
 }
@@ -88,16 +87,79 @@ proc Write {} {
     set best {}
     foreach {n r} [dict get $Kept best] {
         set one {}
-        foreach {k v} $r { lappend one $k [vmdkit json [expr {[dict get $FIELDS $k] eq "int" ? "num" : "str"}] $v] }
-        lappend best $n [vmdkit json obj $one]
+        # (a whole number as it is, a word quoted)
+        foreach {k v} $r { if {[dict get $FIELDS $k] eq "int"} { lappend one $k $v } else { lappend one $k [Quoted $v] } }
+        lappend best $n [Object $one]
     }
     set choices {}
-    foreach {k v} [dict get $Kept choices] { lappend choices $k [vmdkit json str $v] }
-    set text [vmdkit json obj [list best [vmdkit json obj $best] choices [vmdkit json obj $choices]]]
+    foreach {k v} [dict get $Kept choices] { lappend choices $k [Quoted $v] }
+    set text [Object [list best [Object $best] choices [Object $choices]]]
     if {[catch {
         file mkdir [file dirname [path]]
-        vmdkit files write_text [path] $text\n -by $FOLDER -replace 1
-    } err]} { set Unsaved 1; vmdkit log warning "$TITLE: the records could not be written: $err" }
+        ::vmdgames::arcade::write_text [path] $text\n
+    } err]} { set Unsaved 1; ::vmdgames::arcade::say warning "$TITLE: the records could not be written: $err" }
+}
+
+# --- JSON, as much of it as the file has -------------------------------------------------------
+
+# A word as JSON's string.
+proc Quoted {word} {
+    set out [string map [list \\ \\\\ \" \\\" \n \\n \r \\r \t \\t] $word]
+    # (what is left of the control characters)
+    regsub -all {[\u0000-\u001f]} $out {} out
+    return "\"$out\""
+}
+
+# {name value …}, the values JSON already, as JSON's object.
+proc Object {pairs} {
+    set parts {}
+    foreach {k v} $pairs { lappend parts "[Quoted $k]:$v" }
+    return "{[join $parts ,]}"
+}
+
+# A JSON text as Tcl has it: an object a dict, a string or a number its value. Anything
+# else (a list, true, null) is none of ours, and an error.
+proc Read {text} {
+    set at 0
+    set value [Value $text at]
+    if {[string trim [string range $text $at end]] ne ""} { error "more after the end" }
+    return $value
+}
+
+proc Value {text atVar} {
+    upvar 1 $atVar at
+    regexp -start $at -indices {\A\s*} $text gap
+    set at [expr {[lindex $gap 1] + 1}]
+    switch -glob -- [string index $text $at] {
+        \{ {
+            incr at
+            set d [dict create]
+            if {[regexp -start $at -indices {\A\s*\}} $text end]} { set at [expr {[lindex $end 1] + 1}]; return $d }
+            while 1 {
+                set k [Value $text at]
+                if {![regexp -start $at -indices {\A\s*:} $text colon]} { error "no : after $k" }
+                set at [expr {[lindex $colon 1] + 1}]
+                dict set d $k [Value $text at]
+                if {![regexp -start $at -indices {\A\s*([,\}])} $text end mark]} { error "no , or \} after $k" }
+                set at [expr {[lindex $end 1] + 1}]
+                if {[string index $text [lindex $mark 0]] eq "\}"} { return $d }
+            }
+        }
+        \" {
+            if {![regexp -start $at -indices {\A"((?:[^"\\]|\\.)*)"} $text all inner]} { error "a string without its end" }
+            set at [expr {[lindex $all 1] + 1}]
+            set word [string range $text {*}$inner]
+            # (\u and the like are none of ours)
+            regsub -all {\\["\\/nrt]} $word {} rest
+            if {[string first \\ $rest] >= 0} { error "a string with a \\ that is none of \\\" \\\\ \\/ \\n \\r \\t" }
+            return [string map [list \\\" \" \\\\ \\ \\/ / \\n \n \\r \r \\t \t] $word]
+        }
+        default {
+            if {![regexp -start $at -indices {\A-?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?} $text all]} { error "neither an object, a string nor a number at $at" }
+            set at [expr {[lindex $all 1] + 1}]
+            return [string range $text {*}$all]
+        }
+    }
 }
 
 # The best run of kind n: its FIELDS, "" when there is none.

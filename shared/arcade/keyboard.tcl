@@ -8,12 +8,6 @@
 ::vmdgames::arcade::first {Down {} Up {} REPEAT 30}
 # (Down: keysym → the ms it counts as down until; Up, let go: keysym → ms)
 
-proc Below {top} {
-    set out [list $top]
-    foreach child [winfo children $top] { lappend out {*}[Below $child] }
-    return $out
-}
-
 # A key pressed. While a game is open its keys go no further (-code break), so that Enter
 # or the space bar does not press the button in focus as well. Held, an arrow goes on in a
 # run (the keyboard repeats it); all else acts once.

@@ -353,27 +353,27 @@ proc ::foldpark::scenery::Graphics {track items ids} {
         }
         switch -- $kind {
             triangle {
-                lassign $it - - a b c
+                foreach {- - a b c} $it break
                 lappend out [list triangle [A $track $a] [A $track $b] [A $track $c]]
             }
             cylinder {
-                lassign $it - - a b r
+                foreach {- - a b r} $it break
                 lappend out [list cylinder [A $track $a] [A $track $b] radius [F [expr {$r / $W}]] \
                     resolution 8 filled yes]
             }
             sphere {
-                lassign $it - - p r
+                foreach {- - p r} $it break
                 lappend out [list sphere [A $track $p] radius [F [expr {$r / $W}]] resolution 20]
             }
             point {
                 lappend out [list point [A $track [lindex $it 2]]]
             }
             line {
-                lassign $it - - a b
+                foreach {- - a b} $it break
                 lappend out [list line [A $track $a] [A $track $b] width 1]
             }
             disc {
-                lassign $it - - centre r segments - normal
+                foreach {- - centre r segments - normal} $it break
                 foreach tri [Disc $centre $r $segments $normal] {
                     lappend out [list triangle {*}[lmap p $tri { A $track $p }]]
                 }
@@ -422,8 +422,7 @@ proc ::foldpark::scenery::Heard {args} {
         }
         return
     }
-    lassign $args event status
-    switch -- $event {
+    switch -- [lindex $args 0] {
         load { Draw }
         stop { if {[::foldpark::player::track] eq ""} { putback } }
         camera - state { Fog }

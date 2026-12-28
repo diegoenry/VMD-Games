@@ -8,7 +8,7 @@ package require kinesinrun::rules
 package require kinesinrun::sound
 namespace eval ::s { namespace import ::kinesinrun::sound::* }
 set log {}
-vmdkit logto [list apply {{level text} { lappend ::log $text }}]
+::vmdgames::arcade::say_to [list apply {{level text} { lappend ::log $text }}]
 proc rest {ms} { set ::w 0; after $ms {set ::w 1}; vwait ::w }
 proc until {cond {ms 3000}} { set n 0; while {![uplevel #0 [list expr $cond]] && $n < $ms} { rest 20; incr n 20 } }
 file mkdir $::plugintest::out

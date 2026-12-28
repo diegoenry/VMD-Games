@@ -13,6 +13,7 @@ package require vmdkit
 vmdkit need FoldPark 1.9
 package require vmdkit::vmd
 package require vmdkit::spec
+package require foldpark::kit 0.1
 package require foldpark::chain 0.1
 package require foldpark::track 0.1
 package require foldpark::chromosome 0.1
@@ -52,32 +53,12 @@ namespace eval ::foldpark {
 proc ::foldpark::cmd_version {} { variable version; return $version }
 
 # A kit error from a check, raised as FoldPark's: {FOLDPARK KIND}, the same words.
-proc ::foldpark::Rethrow {script} {
-    try {
-        uplevel 1 $script
-    } trap {VMDKIT} {msg opts} {
-        set kind [lindex [dict get $opts -errorcode] 2]
-        if {$kind ni {USAGE VALUE STATE}} { set kind VALUE }
-        return -code error -errorcode [list FOLDPARK $kind] $msg
-    }
-}
+proc ::foldpark::Rethrow {script} { uplevel 1 [list ::foldpark::kit::as FOLDPARK $script] }
 
+# The molecule a spec names (top, a number, a name with spaces), when it is a structure to
+# ride.
 proc ::foldpark::Molid {spec call} {
-    # a name as VMD gives it, spaces and all (VMDKit's lookup compares the
-    # name braced); else VMDKit's lookup, its errors named by FoldPark's call
-    set m ""
-    if {[string trim $spec] ni {"" top} && ![string is integer -strict [string trim $spec]]} {
-        foreach x [molinfo list] {
-            if {[lindex [molinfo $x get name] 0] eq $spec} { set m $x; break }
-        }
-    }
-    if {$m eq ""} {
-        try {
-            Rethrow { set m [vmdkit vmd molid $spec] }
-        } trap {FOLDPARK} {msg opts} {
-            return -options $opts [string map [list "vmdkit vmd molid:" "$call:"] $msg]
-        }
-    }
+    set m [::foldpark::kit::molid FOLDPARK $spec $call]
     # (FoldPark's rails are stand-in residues that look like protein)
     if {$m in [dict values [vmdkit vmd owned_all -host FoldPark]]} {
         return -code error -errorcode {FOLDPARK VALUE} \

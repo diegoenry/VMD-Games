@@ -62,7 +62,7 @@ proc Fail {why} {
     variable TITLE
     Close
     set State failed
-    vmdkit log warning "$TITLE: no sound ($why)"
+    ::vmdgames::arcade::say warning "$TITLE: no sound ($why)"
     Tell
 }
 

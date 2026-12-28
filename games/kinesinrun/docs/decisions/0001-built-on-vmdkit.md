@@ -1,7 +1,7 @@
 # 0001 · Built on VMDKit 1.9.0
 
 - **Date:** 2026-12-21
-- **Status:** accepted
+- **Status:** superseded by 0003 (2026-12-27)
 
 Kinesin Run is built on VMDKit, release 1.9.0, the repository's one copy in
 `vendor/vmdkit`, and says when it loads which releases it takes: `vmdkit need KinesinRun

@@ -34,11 +34,11 @@ proc ::foldpark::curve::bezier {p0 p1 p2 p3 {divisions 200}} {
 proc ::foldpark::curve::Lengths {c {progress ""}} {
     set n [dict get $c divisions]
     set last [point $c 0.0]
-    lassign $last lx ly lz
+    foreach {lx ly lz} $last break
     set sum 0.0
     set cache [list 0]
     for {set p 1} {$p <= $n} {incr p} {
-        lassign [point $c [expr {double($p) / $n}]] x y z
+        foreach {x y z} [point $c [expr {double($p) / $n}]] break
         set dx [expr {$x - $lx}]; set dy [expr {$y - $ly}]; set dz [expr {$z - $lz}]
         set sum [expr {$sum + sqrt($dx * $dx + $dy * $dy + $dz * $dz)}]
         lappend cache $sum
@@ -54,7 +54,7 @@ proc ::foldpark::curve::length {c} { lindex [dict get $c lengths] end }
 proc ::foldpark::curve::point {c t} {
     set P [dict get $c points]
     if {[dict get $c kind] eq "bezier"} {
-        lassign $P p0 p1 p2 p3
+        foreach {p0 p1 p2 p3} $P break
         set k [expr {1 - $t}]
         set out {}
         foreach a $p0 b $p1 d $p2 e $p3 {
@@ -79,8 +79,8 @@ proc ::foldpark::curve::point {c t} {
     if {$closed || $intPoint > 0} {
         set p0 [lindex $P [expr {($intPoint - 1) % $l}]]
     } else {
-        lassign [lindex $P 0] ax ay az
-        lassign [lindex $P 1] bx by bz
+        foreach {ax ay az} [lindex $P 0] break
+        foreach {bx by bz} [lindex $P 1] break
         set p0 [list [expr {$ax - $bx + $ax}] [expr {$ay - $by + $ay}] [expr {$az - $bz + $az}]]
     }
     set p1 [lindex $P [expr {$intPoint % $l}]]
@@ -88,8 +88,8 @@ proc ::foldpark::curve::point {c t} {
     if {$closed || $intPoint + 2 < $l} {
         set p3 [lindex $P [expr {($intPoint + 2) % $l}]]
     } else {
-        lassign [lindex $P end] ax ay az
-        lassign [lindex $P end-1] bx by bz
+        foreach {ax ay az} [lindex $P end] break
+        foreach {bx by bz} [lindex $P end-1] break
         set p3 [list [expr {$ax - $bx + $ax}] [expr {$ay - $by + $ay}] [expr {$az - $bz + $az}]]
     }
     set dt0 [expr {pow([::foldpark::vec::dist2 $p0 $p1], 0.25)}]

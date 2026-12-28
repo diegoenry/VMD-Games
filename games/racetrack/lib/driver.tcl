@@ -113,9 +113,9 @@ proc ::racetrack::driver::input {who brief car c} {
         set steer [expr {($u > 3) - ($u < -3)}]
     }
     dict lappend car queue [list $gas $brake $steer]
-    lassign {1 0 0} gas brake steer
+    set gas 1; set brake 0; set steer 0
     if {[llength [dict get $car queue]] > $REACTION} {
-        lassign [lindex [dict get $car queue] 0] gas brake steer
+        foreach {gas brake steer} [lindex [dict get $car queue] 0] break
         dict set car queue [lrange [dict get $car queue] 1 end]
     }
     list [dict create throttle $gas brake $brake steer $steer boost $boost] $car
@@ -138,7 +138,7 @@ proc ::racetrack::driver::race {c who laps {progress ""}} {
         set clock [dict get $car clock]
         if {$clock % 6 == 0} { lappend trace [dict values [::racetrack::car::spot $car $c]] }
         if {$clock % 60 == 0} { vmdkit tick $progress [expr {int(max(0, min($total, [dict get $car s])))}] $total }
-        lassign [input $who $brief $car $c] in car
+        foreach {in car} [input $who $brief $car $c] break
         set car [::racetrack::car::tick $car $in $c]
         foreach e [dict get $car events] {
             switch -- [lindex $e 0] {

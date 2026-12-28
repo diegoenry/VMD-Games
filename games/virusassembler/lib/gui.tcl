@@ -9,6 +9,7 @@
 
 package require Tcl 8.6-
 package require Tk
+package require vmdgames::hotkeys 0.1
 package require vmdkit
 foreach ::virusassembler::_p {theme fonts tip window} { package require vmdkit::$::virusassembler::_p 1.0 }
 unset ::virusassembler::_p
@@ -121,7 +122,7 @@ proc ::virusassembler::gui::Make {} {
     set others Control
     if {[tk windowingsystem] eq "aqua"} { lappend others Command Option } else { lappend others Alt }
     foreach m $others { bind VirusAssemblerKeys <$m-KeyPress> {# not the game's} }
-    foreach x [Descendants $w] { bindtags $x [linsert [bindtags $x] 0 VirusAssemblerKeys] }
+    ::vmdgames::hotkeys::tagged $w VirusAssemblerKeys
     # (a key let go elsewhere is not heard: nothing is held when the keyboard goes)
     bind $w <FocusOut> {if {"%W" eq $::virusassembler::gui::w && "%d" ne "NotifyInferior"} { set ::virusassembler::gui::Down [dict create] }}
     set Token [::virusassembler::play::on ::virusassembler::gui::Heard]
@@ -129,12 +130,6 @@ proc ::virusassembler::gui::Make {} {
     Page
     Board
     Heard state
-}
-
-proc ::virusassembler::gui::Descendants {top} {
-    set out [list $top]
-    foreach child [winfo children $top] { lappend out {*}[Descendants $child] }
-    return $out
 }
 
 # Closed: the game over, VMD as it was, what was chosen kept.

@@ -23,15 +23,16 @@ package require foldpark::carts 0.1
 namespace eval ::foldpark::scene {
     namespace import ::foldpark::vec::*
     variable HOST FoldPark
+    # a view's four matrices, as molinfo names them
+    variable VIEW {center_matrix rotate_matrix scale_matrix global_matrix}
     # the track drawn last, its colour mode and its central rail, for recolor
     variable Track ""
     # the car drawn in each car molecule
     variable Car {foldpark/cart "" foldpark/cart2 ""}
     # the rails' view the cars were last seated in (scene::moved)
     variable Seen ""
-    # VMD's materials for the website's finishes (Opaque where a VMD lacks one)
-    variable FINISH_MATERIAL {paint Glossy accent Glossy metal Steel graphite HardPlastic rubber Diffuse
-        headlamp Opaque taillamp Opaque}
+    # the molecules found last under FoldPark's keys (Owned)
+    variable Mine [dict create]
     variable Mode ss
     variable Spine 1
     # one rail segment every max(1, M / SEGMENTS) samples
@@ -82,11 +83,18 @@ proc ::foldpark::scene::set_views {views} {
     return ""
 }
 
+# Every loaded molecule given one view (its four matrices): the rider's, at every tick.
+proc ::foldpark::scene::set_view {view} {
+    variable VIEW
+    foreach m [molinfo list] { molinfo $m set $VIEW $view }
+    return ""
+}
+
 # The molecule FoldPark owns under key, made empty when there is none (the
 # user's top molecule and every view put back), named name.
 proc ::foldpark::scene::Molecule {key name} {
     variable HOST
-    set t [vmdkit vmd owned $key -host $HOST]
+    set t [Owned $key]
     if {$t eq ""} {
         set top [molinfo top]
         set kept [views]
@@ -94,10 +102,28 @@ proc ::foldpark::scene::Molecule {key name} {
         if {$top >= 0} { mol top $top }
         set_views $kept
         vmdkit vmd own $key $t -host $HOST
+        variable Mine
+        dict set Mine $key $t
     }
     # (molinfo gives the name as a list element)
     if {[lindex [molinfo $t get name] 0] ne $name} { mol rename $t $name }
     return $t
+}
+
+# The molecule FoldPark owns under key, "" when none: the one found last
+# while it is loaded, without asking the kit again (a tick asks many times).
+# For the keys whose molecule is owned when it is made and until it is
+# deleted (Molecule): VMD gives a molecule's number once.
+proc ::foldpark::scene::Owned {key} {
+    variable HOST
+    variable Mine
+    if {[dict exists $Mine $key]} {
+        set m [dict get $Mine $key]
+        if {$m in [molinfo list]} { return $m }
+    }
+    set m [vmdkit vmd owned $key -host $HOST]
+    if {$m eq ""} { dict unset Mine $key } else { dict set Mine $key $m }
+    return $m
 }
 
 # Molecule t seen as molecule src is, so that Ångström coordinates line up.
@@ -145,7 +171,7 @@ proc ::foldpark::scene::RailItems {track mode {spine 1}} {
     # the ties (and struts) of the segments between nodes, one each two
     set items [list {material Glossy} {color white}]
     for {set k 0} {$k < [llength $nodes] - 1} {incr k 2} {
-        lassign [lindex $nodes $k] aL aR aS
+        foreach {aL aR aS} [lindex $nodes $k] break
         lappend items [list cylinder $aL $aR radius [expr {0.06 * $unit}] resolution 8]
         if {$spine} {
             lappend items [list cylinder $aS $aL radius $strut resolution 6]
@@ -223,7 +249,7 @@ proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
     set structure {}
     foreach rail $rails {
         foreach stand $stands {
-            lassign $stand i as along
+            foreach {i as along} $stand break
             set c [::foldpark::track::to_angstrom $track [lindex $points $i]]
             set nrm [lindex $normals $i]
             switch -- $rail {
@@ -244,7 +270,7 @@ proc ::foldpark::scene::Rails {track mode spine {fresh 1}} {
             set st C
             if {[llength $ss]} { set st [dict get {HELIX H SHEET E LOOP C DNA C LIFT C} [lindex $ss $as]] }
             foreach o $offsets {
-                lassign $o d h
+                foreach {d h} $o break
                 lappend xyz [addscaled [addscaled $p $tg [expr {($d + $along) * $unit}]] $nrm [expr {$h * $unit}]]
                 lappend beta $b
                 lappend user $code
@@ -588,10 +614,10 @@ proc ::foldpark::scene::cars {name} {
     ::foldpark::carts::title $name
     set out {}
     foreach {key title lead} {foldpark/cart "FoldPark cart" 1 foldpark/cart2 "FoldPark car 2" 0} {
-        set made [expr {[vmdkit vmd owned $key -host $HOST] eq ""}]
+        set made [expr {[Owned $key] eq ""}]
         set c [Molecule $key $title]
         if {$made || [dict get $Car $key] ne $name} {
-            vmdkit vmd overlay $c car [CarItems $name $lead] -host $HOST
+            vmdkit vmd overlay $c car [::foldpark::carts::items $name $lead [material list]] -host $HOST
             dict set Car $key $name
             mol off $c
         }
@@ -600,46 +626,11 @@ proc ::foldpark::scene::cars {name} {
     return $out
 }
 
-# A car's parts as graphics items: by finish, its colour and material.
-proc ::foldpark::scene::CarItems {name lead} {
-    variable FINISH_MATERIAL
-    set colors [::foldpark::carts::colors $name]
-    set have [material list]
-    set items {}
-    set by [dict create]
-    foreach p [::foldpark::carts::parts $name $lead] { dict lappend by [lindex $p 0] $p }
-    dict for {finish parts} $by {
-        set mat [dict get $FINISH_MATERIAL $finish]
-        if {$mat ni $have} { set mat Opaque }
-        lappend items [list color [dict get $colors $finish]] [list material $mat]
-        foreach p $parts {
-            switch -- [lindex $p 1] {
-                tri {
-                    lassign $p - - vs ns
-                    lappend items [list trinorm {*}[lmap v $vs { F4 $v }] {*}[lmap n $ns { F4 $n }]]
-                }
-                cyl {
-                    lassign $p - - a b r
-                    lappend items [list cylinder [F4 $a] [F4 $b] radius $r resolution 20 filled yes]
-                }
-                sph {
-                    lassign $p - - c r
-                    lappend items [list sphere [F4 $c] radius $r resolution 10]
-                }
-            }
-        }
-    }
-    return $items
-}
-
-proc ::foldpark::scene::F4 {v} { lmap x $v { format %.4f $x } }
-
 # The molecule whose view the cars ride in: the rails' (the cars stay on
 # them when the user fixes the source), else the source's; "" when neither.
 proc ::foldpark::scene::CarView {} {
-    variable HOST
     variable Track
-    set src [vmdkit vmd owned foldpark/track -host $HOST]
+    set src [Owned foldpark/track]
     if {$src eq ""} { set src [Source $Track] }
     if {$src ne "" && $src in [molinfo list]} { return $src }
     return ""
@@ -662,10 +653,9 @@ proc ::foldpark::scene::moved {} {
 
 # The rails' view and the cars' views, as seat_car leaves them.
 proc ::foldpark::scene::SeenNow {src} {
-    variable HOST
     set ids [list $src]
     foreach key {foldpark/cart foldpark/cart2} {
-        set c [vmdkit vmd owned $key -host $HOST]
+        set c [Owned $key]
         if {$c ne ""} { lappend ids $c }
     }
     vmdkit vmd views $ids
@@ -676,20 +666,22 @@ proc ::foldpark::scene::SeenNow {src} {
 # matrices composed with the frame (VMD keeps only a center
 # matrix's translation, so the turn goes into the rotate matrix: rotate
 # R·Rc, scale S·size, center the frame's point brought into the car's
-# frame). Shows the car.
-proc ::foldpark::scene::seat_car {which frame size} {
-    variable HOST
+# frame). Shows the car. seen 0: the views are not kept for moved (a ride
+# going on, which seats the cars again at its next tick).
+proc ::foldpark::scene::seat_car {which frame size {seen 1}} {
+    variable VIEW
     variable Track
     if {$which eq "lead"} { set key foldpark/cart } else { set key foldpark/cart2 }
     variable Seen
-    set c [vmdkit vmd owned $key -host $HOST]
+    set c [Owned $key]
     if {$c eq ""} return
     set src [CarView]
     if {$src eq ""} {
         hide $which
         return
     }
-    lassign [dict get [vmdkit vmd views [list $src]] $src] C R S G
+    # (both molecules are there: VMD is asked, not the kit, at every tick)
+    foreach {C R S G} [molinfo $src get $VIEW] break
     set right [dict get $frame right]
     set up [dict get $frame up]
     set back [mul [dict get $frame forward] -1]
@@ -705,18 +697,17 @@ proc ::foldpark::scene::seat_car {which frame size} {
     lappend rotate {0 0 0 1}
     set k [expr {[lindex $S 0 0] * $size}]
     set scale [list [list $k 0 0 0] [list 0 $k 0 0] [list 0 0 $k 0] {0 0 0 1}]
-    set_views [dict create $c [list $center $rotate $scale $G]]
-    set Seen [SeenNow $src]
+    molinfo $c set $VIEW [list $center $rotate $scale $G]
+    if {$seen} { set Seen [SeenNow $src] }
     # (only when hidden: mol on rebuilds the molecule's drawing)
     if {![molinfo $c get drawn]} { mol on $c }
 }
 
 # The cars hidden (their graphics kept): both, or lead or second.
 proc ::foldpark::scene::hide {{which ""}} {
-    variable HOST
     set keys [dict get {"" {foldpark/cart foldpark/cart2} lead foldpark/cart second foldpark/cart2} $which]
     foreach key $keys {
-        set c [vmdkit vmd owned $key -host $HOST]
+        set c [Owned $key]
         if {$c ne "" && [molinfo $c get drawn]} { mol off $c }
     }
 }
@@ -754,13 +745,13 @@ proc ::foldpark::scene::pillar_sites {track} {
     set out {}
     for {set i 0} {$i < $M} {incr i $step} {
         set anchor [addscaled [lindex $points $i] [lindex $normals $i] -$WEB_SPINE_DEPTH]
-        lassign $anchor ax ay az
+        foreach {ax ay az} $anchor break
         if {$ay < 1.2 || $ay > 95} continue
         set blocked 0
         for {set j 0} {$j < $M} {incr j 4} {
             if {abs($j - $i) < 18} continue
-            lassign [lindex $points $j] x y z
-            if {$y < $ay - 1.2 && ($x - $ax) ** 2 + ($z - $az) ** 2 < 4.8} {
+            set p [lindex $points $j]
+            if {[lindex $p 1] < $ay - 1.2 && ([lindex $p 0] - $ax) ** 2 + ([lindex $p 2] - $az) ** 2 < 4.8} {
                 set blocked 1
                 break
             }
@@ -801,7 +792,7 @@ proc ::foldpark::scene::DrawPillars {t track} {
     set columns [list {material Opaque} {color gray}]
     set feet [list {color black}]
     foreach anchor [pillar_sites $track] {
-        lassign $anchor x - z
+        set x [lindex $anchor 0]; set z [lindex $anchor 2]
         set ground [F3 [::foldpark::track::to_angstrom $track [list $x 0 $z]]]
         lappend columns [list cylinder $ground [F3 [::foldpark::track::to_angstrom $track $anchor]] \
             radius [expr {$COLUMN_RADIUS / $W}] resolution 10]
@@ -817,6 +808,7 @@ proc ::foldpark::scene::clear {} {
     variable Track
     vmdkit vmd erase -host $HOST
     vmdkit vmd remove_owned -key foldpark -host $HOST
+    variable Mine [dict create]
     set Track ""
     return ""
 }

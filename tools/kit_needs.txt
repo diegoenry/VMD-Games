@@ -3,18 +3,19 @@
 # vendor/vmdkit, with the packages they require, the kit's base and index, its licences
 # and VENDOR.json. The rest of the release is not carried (docs/decisions/0003).
 
-# the games
+# the games built on the kit (Drug Invaders, Kinesin Quest, Kinesin Run, Odyssey and
+# shared/arcade use nothing of it)
 vmdkit::vmd      FoldPark, RaceTrack, Virus Assembler and shared/foldpark: molecules and the 3D window
-vmdkit::files    every game and shared/arcade: files read and written
-vmdkit::json     RaceTrack, Virus Assembler and shared/arcade: what they save
-vmdkit::job      FoldPark, RaceTrack and Virus Assembler: work in steps, with its progress
-vmdkit::spec     FoldPark and RaceTrack: their commands' options
+vmdkit::files    FoldPark, RaceTrack and Virus Assembler: files read and written
+vmdkit::json     RaceTrack and Virus Assembler: what they save
+vmdkit::job      FoldPark, RaceTrack, Virus Assembler and shared/foldpark: work in steps, with its progress
+vmdkit::spec     FoldPark, RaceTrack and shared/foldpark: their commands' options
 vmdkit::linalg   Virus Assembler: the shell's symmetry
-vmdkit::window   every game with a window
-vmdkit::theme    every game with a window
-vmdkit::fonts    every game with a window
-vmdkit::tip      every game with a window
-vmdkit::toolbar  FoldPark and RaceTrack
+vmdkit::window   FoldPark, RaceTrack and Virus Assembler: their windows
+vmdkit::theme    FoldPark, RaceTrack and Virus Assembler: their windows
+vmdkit::fonts    FoldPark, RaceTrack and Virus Assembler: their windows
+vmdkit::tip      FoldPark, RaceTrack and Virus Assembler: their windows
+vmdkit::toolbar  FoldPark, RaceTrack and shared/foldpark
 vmdkit::molpick  FoldPark and RaceTrack: the molecule to play on
 
 # what the packages above read

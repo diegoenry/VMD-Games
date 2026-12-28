@@ -86,6 +86,11 @@ set r0 {}; set r1 {}
 foreach pair [${L}::states $hk] { lassign $pair a b; foreach p [lrange $a 0 0] q [lrange $b 0 0] { lappend r0 [::virusassembler::vec::len $p]; lappend r1 [::virusassembler::vec::len $q] } }
 testkit same "level_shipped: HK97's two states, a pair a chain" [llength $r0] 420
 testkit check "level_shipped: and it swells" {[tcl::mathop::+ {*}$r1] > 1.15 * [tcl::mathop::+ {*}$r0]}
+# (points writes vec::moved out, for speed: the same numbers, to the last digit)
+set by_moved {}
+foreach c {0 7 71} { lappend by_moved [concat {*}[lmap x [lindex [dict get $hk chains] $c] { lmap p [lindex [dict get $hk shapes] [lindex $x 0]] { ::virusassembler::vec::moved [lindex $x 1] $p } }]] }
+testkit same "level_points: each chain's shape moved to its place, exactly" [expr {[lmap c {0 7 71} {${L}::points $hk $c}] eq $by_moved}] 1
+testkit same "level_points: all of a capsomer's chains, one after the other" [lmap c {0 7 71} {llength [${L}::points $hk $c]}] [lmap c {0 7 71} {tcl::mathop::+ {*}[lmap x [lindex [dict get $hk chains] $c] {llength [lindex [dict get $hk shapes] [lindex $x 0]]}]}]
 # the cone: its open ends; five rings of five at the narrow one, five more at the wide one
 set cone [lindex $five 4]
 testkit same "level_shipped: ten of the cone's twelve pentamers are to be placed" [llength [lmap c [dict get $cone open] { if {[lindex [dict get $cone ring] $c] != 5} continue; set c }]] 10
@@ -102,4 +107,4 @@ foreach {k v} {par 0 pace fast} {
     testkit err "level_tool: -$k $v" [list ::make_level::one 3DKT [file join $root tests data 3DKT_ca.pdb.gz] $again "" [list $k $v]] "*$k*"
 }
 testkit same "level_tool: and the level there is as it was, alone" [list [expr {[vmdkit files read_bytes $again] eq $was}] [llength [glob -directory $out again*]]] {1 1}
-testkit done -min 50
+testkit done -min 52

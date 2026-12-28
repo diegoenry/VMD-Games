@@ -60,7 +60,7 @@ proc ::kinesinrun::course::circuit {n} {
     if {![string is integer -strict $n] || $n < 0 || $n >= [llength $NAMES]} {
         return -code error -errorcode {KINESINRUN VALUE} "there is no circuit $n: 0 to [expr {[llength $NAMES] - 1}]"
     }
-    lassign [lindex $CARGO [expr {$n % 3}]] motor payload destination source
+    foreach {motor payload destination source} [lindex $CARGO [expr {$n % 3}]] break
     set speed [lindex $SPEED $n]
     set span [lindex $SPAN $n]
     set events [Events $n $speed $span]
@@ -140,7 +140,7 @@ proc ::kinesinrun::course::Turned {n span d} {
 
 # Right, up and forward of the tube at metre d: unit vectors, lane 0 is up.
 proc ::kinesinrun::course::Axes {n span d} {
-    lassign [Turned $n $span $d] climb turn
+    foreach {climb turn} [Turned $n $span $d] break
     set a [expr {$climb * acos(-1) / 180}]
     set b [expr {$turn * acos(-1) / 180}]
     set ca [expr {cos($a)}]; set sa [expr {sin($a)}]; set cb [expr {cos($b)}]; set sb [expr {sin($b)}]
@@ -156,7 +156,7 @@ proc ::kinesinrun::course::path {c} {
     set x 0.0; set y 0.0; set z 0.0
     set at [list [list $x $y $z]]
     for {set i 0} {$i < ([dict get $c length] + 60) * 2} {incr i} {
-        lassign [lindex [Axes $n $span [expr {0.5 * $i + 0.25}]] 2] fx fy fz
+        foreach {fx fy fz} [lindex [Axes $n $span [expr {0.5 * $i + 0.25}]] 2] break
         set x [expr {$x + 0.5 * $fx}]; set y [expr {$y + 0.5 * $fy}]; set z [expr {$z + 0.5 * $fz}]
         lappend at [list $x $y $z]
     }
@@ -165,7 +165,7 @@ proc ::kinesinrun::course::path {c} {
 
 # {position right up forward} of the tube's middle at metre d; before the start, straight back.
 proc ::kinesinrun::course::at {p d} {
-    lassign [Axes [dict get $p n] [dict get $p span] [expr {max(0.0, $d)}]] r u f
+    foreach {r u f} [Axes [dict get $p n] [dict get $p span] [expr {max(0.0, $d)}]] break
     if {$d < 0} { return [list [lmap v $f { expr {$d * $v} }] $r $u $f] }
     set at [dict get $p at]
     set i [expr {min(int(2 * $d), [llength $at] - 2)}]
@@ -180,7 +180,7 @@ proc ::kinesinrun::course::point {p lane height d} { on [at $p $d] $lane $height
 proc ::kinesinrun::course::on {frame lane height} {
     variable RADIUS
     variable LANES
-    lassign $frame at r u
+    foreach {at r u} $frame break
     set a [expr {2 * acos(-1) * $lane / $LANES}]
     set x [expr {($RADIUS + $height) * sin($a)}]
     set y [expr {($RADIUS + $height) * cos($a)}]

@@ -4,6 +4,33 @@ Newest first.
 
 ## Unreleased
 
+- **Changed** (2026-12-27): what FoldPark has too is in `shared/foldpark`, once: the kit's
+  errors as RaceTrack's, the molecule found by its name, the build as a job, the listeners,
+  the timer's step (`foldpark::kit`), a car as graphics items (`foldpark::carts::items`). The keeper of
+  the 3D window's keys and the keys' bind tag are `shared/hotkeys.tcl`'s. Nothing races
+  otherwise.
+- **Faster** (2026-12-27): a tick of a race and a build take less of VMD's time; what is drawn is
+  the same, object for object. Measured in VMD 2.1 with `shared/foldpark` as it is now (its
+  vectors lost their `lassign` the same day): a tick near soft road 2.6 → 1.5 ms on 1UBQ,
+  3.8 → 2.3 ms on 1EMA, 4.2 → 2.6 ms on 884 residues; away from soft road, or with none,
+  1.1 → 0.36 ms; 1EMA built in 1.37 → 0.85 s, 884 residues in 4.8 → 3.5 s.
+  - VMD's `lassign` is a script procedure, 1 to 5 µs a call: it is out of what runs each tick
+    and out of the loops of a build (490 calls a tick before, 3 now, the kit's own).
+    `foreach {a b} $list break` where the list is never empty; `lindex` for a ghost's trace.
+  - The soft road is drawn only when it would not be drawn as it is: not at all away from
+    every soft stretch (it was deleted and drawn empty each tick), and once for each frame of a
+    trajectory (8 a second), not for each tick.
+  - The HUD's dots and tank are drawn when they move, not each tick.
+  - RaceTrack's molecules are found in the kit's register once, not 12 times a tick
+    (`racetrack::road::mol_of`); one deleted by hand is still found gone.
+  - The views are set with VMD's own `molinfo`, once for each molecule: the cars' no longer
+    twice, and the road's is not read back to seat them (it is the one just set; in overview,
+    the user's, read once). The cars' places differ from before by less than 0.002 of a metre:
+    before, they came from the road's view as VMD prints it, to six digits.
+  - A build asks VMD for its Structure colours 3 times, not once a metre; a strip of road
+    works its four corners out itself; the infield's widest circle is found by asking less of
+    each spot (the same spot, to the last digit: `tests/t0/circuit.tcl`).
+  - `tests/t1/ticks.tcl` counts what a tick asks of VMD and of the kit.
 - **Fixed**: a key pressed again in the 3D window is held until the later time.
 - **Docs**: Esc gives the view back and the road stays; Space and the Mutations box are the
   keys' exceptions; P with no race on starts one.

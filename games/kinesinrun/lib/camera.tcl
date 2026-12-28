@@ -36,7 +36,7 @@ proc ::kinesinrun::camera::pull {on} { variable S; set S(pull) $on }
 
 # At metre d and lane x: {feet out side fwd}, out away from the tube, side to the right.
 proc ::kinesinrun::camera::Stand {p d x} {
-    lassign [::kinesinrun::course::at $p $d] mid r u f
+    foreach {mid r u f} [::kinesinrun::course::at $p $d] break
     set a [expr {2 * acos(-1) * $x / $::kinesinrun::course::LANES}]
     set sa [expr {sin($a)}]
     set ca [expr {cos($a)}]
@@ -59,9 +59,9 @@ proc ::kinesinrun::camera::chase {p st dt} {
     set S(pulled) [expr {$S(pulled) + ((!$Calm && $S(pull)) - $S(pulled)) * (1 - exp(-6.0 * $dt))}]
     set S(kickage) [expr {$S(kickage) + $dt}]
     set S(dipage) [expr {$S(dipage) + $dt}]
-    lassign [Stand $p [dict get $st s] $S(x)] feet out side fwd
-    lassign [Stand $p [expr {[dict get $st s] + $AHEAD}] $S(x)] there tout - tfwd
-    set falls [expr {max(0.0, min(0.7, -[Dot $tfwd $out]))}]
+    foreach {feet out side fwd} [Stand $p [dict get $st s] $S(x)] break
+    foreach {there tout - tfwd} [Stand $p [expr {[dict get $st s] + $AHEAD}] $S(x)] break
+    set falls [expr {max(0.0, min(0.7, -[dot $tfwd $out]))}]
     set up [expr {$HEIGHT + 0.55 * $S(y) + 0.3 * $S(pulled) + $BEND * $falls}]
     set behind [expr {$BEHIND + 0.35 * $S(y) + 2.4 * $S(pulled)}]
     set sway 0.0
@@ -95,10 +95,10 @@ proc ::kinesinrun::camera::flight {p t T} {
     set u [expr {max(0.0, min(1.0, double($t) / $T))}]
     if {$u >= 1} { return $end }
     set w [expr {$u * $u * (3 - 2 * $u)}]
-    lassign [Stand $p 0 0] feet out side fwd
+    foreach {feet out side fwd} [Stand $p 0 0] break
     set dir [lmap e [dict get $end eye] f $feet { expr {$e - $f} }]
-    set e0 [expr {[Dot $dir $out]}]
-    set b0 [expr {-[Dot $dir $fwd]}]
+    set e0 [expr {[dot $dir $out]}]
+    set b0 [expr {-[dot $dir $fwd]}]
     set far [expr {21 + $w * ($b0 - 21)}]
     set high [expr {8 + $w * ($e0 - 8)}]
     set a [expr {acos(-1) * (0.24 + 0.76 * $w)}]
@@ -109,7 +109,7 @@ proc ::kinesinrun::camera::flight {p t T} {
 
 # The replay: from the side and a little ahead, drifting back over its t from 0 to 1.
 proc ::kinesinrun::camera::side {p st t} {
-    lassign [Stand $p [dict get $st s] [dict get $st x]] feet out side fwd
+    foreach {feet out side fwd} [Stand $p [dict get $st s] [dict get $st x]] break
     set y [dict get $st y]
     Look [Move $feet $side 7.6 $out [expr {2.7 + 0.3 * $y}] $fwd [expr {3.6 - 4.4 * $t}]] [Move $feet $out [expr {1.5 + 0.7 * $y}]] $out
 }
@@ -117,7 +117,7 @@ proc ::kinesinrun::camera::side {p st t} {
 # The flyover, t of T seconds: the whole course, then along it from one side without
 # turning with it, then the whole again. box is what bounds gives.
 proc ::kinesinrun::camera::tour {p length box t T} {
-    lassign $box mid wide
+    foreach {mid wide} $box break
     set on [expr {max(0.0, min(1.0, ($t - 1.6) / ($T - 3.0)))}]
     set near [expr {max(0.0, min(1.0, ($t - 0.5) / 1.6, ($T - $t) / 1.6))}]
     set near [expr {$near * $near * (3 - 2 * $near)}]

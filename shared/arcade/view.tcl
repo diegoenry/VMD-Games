@@ -1,31 +1,24 @@
 # arcade part view — directions and views (pure Tcl), placed in a game's camera. A pose is a
 # dict: eye a place, right, up and back three unit vectors at right angles.
+# (No lassign here: VMD's is a procedure, ten times slower than Tcl's own.)
+
+package require vmdgames::vec 0.1
+# (cross and dot are everybody's)
+namespace import -force ::vmdgames::vec::cross ::vmdgames::vec::dot
 
 proc Unit {v} {
-    lassign $v x y z
+    foreach {x y z} $v break
     set n [expr {sqrt($x * $x + $y * $y + $z * $z)}]
     list [expr {$x / $n}] [expr {$y / $n}] [expr {$z / $n}]
 }
 
-proc Cross {a b} {
-    lassign $a x y z
-    lassign $b u v w
-    list [expr {$y * $w - $z * $v}] [expr {$z * $u - $x * $w}] [expr {$x * $v - $y * $u}]
-}
-
 proc Mix {a b t} { lmap i $a j $b { expr {$i + $t * ($j - $i)} } }
-
-proc Dot {a b} {
-    lassign $a x y z
-    lassign $b u v w
-    expr {$x * $u + $y * $v + $z * $w}
-}
 
 # The eye at a place, looking at another, with a third direction up.
 proc Look {eye target up} {
     set back [Unit [lmap e $eye t $target { expr {$e - $t} }]]
-    set right [Unit [Cross $up $back]]
-    dict create eye $eye right $right up [Cross $back $right] back $back
+    set right [Unit [cross $up $back]]
+    dict create eye $eye right $right up [cross $back $right] back $back
 }
 
 proc Move {at args} {

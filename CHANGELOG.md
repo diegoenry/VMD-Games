@@ -4,6 +4,36 @@ What concerns all the games, newest first. Each game has its own changelog.
 
 ## 2026-12-27
 
+- What two games wrote alike is in `shared/` once (a game plays as before):
+  - `shared/vec.tcl` (`vmdgames::vec`): add, sub, mul, addscaled, dot, cross, len, dist2,
+    dist. They were in `shared/foldpark/vec.tcl`, in Virus Assembler's `lib/vec.tcl`
+    (`along` there is `addscaled` now), in the arcade part `view` and in the chain reader.
+  - `shared/arcade`: a part `command` (a game's command: version, stop, press, release,
+    pause, sound, calm, gamepad, records, gui, and what is said when it is asked wrongly), `fx` (sparks, rising
+    words, the shake and the banner of a game on a canvas), `panel` (now also Stop, the best
+    run, sound, calm, the keys' bind tag); `clock` and `loop` have the closing, the state
+    and the choices of a drive; `canvas` tells Tk of a move only; `vmdgames::arcade::launch`
+    starts a window game from a script. Drug Invaders had its own clock, canvas and window:
+    it uses `loop`, `canvas` and `window`, as Kinesin Quest does.
+  - `shared/foldpark/kit.tcl` (`foldpark::kit`): VMDKit's errors said as the game's, a
+    molecule found by its name, the build run as a job, the listeners, a timer's step:
+    FoldPark and RaceTrack each had them. A car as graphics items is `foldpark::carts::items`.
+  - `shared/hotkeys.tcl`: `keeper` (a game's able, take, put_back: RaceTrack and Virus
+    Assembler each had them), `below` and `tagged` (every part of a window hears the game's
+    keys first: five panels each had the walk).
+- Drug Invaders, Kinesin Run, Odyssey and Kinesin Quest use nothing of VMDKit any more, nor
+  does `shared/arcade`: Tcl, Tk and VMD's own commands. `shared/arcade` has what they took
+  from the kit: a line in VMD's console (`vmdgames::arcade::say`), files read and written,
+  the records' JSON (part `records`), and a part `panel` for a panel of buttons. The records
+  are where they were (`~/.vmdkit/<game>/records.json`). The tests still run in the kit's
+  harness.
+- Faster pictures in every game, the same ones: each game's changelog has the times. VMD
+  has a script procedure in the place of Tcl's `lassign`, ten times slower (1 to 5 µs a
+  call): code that runs for each picture, or in a loop of a build, no longer calls it
+  (`AGENTS.md`, "Code that runs for each picture").
+- `shared/arcade`: a colour is found in a dict (`stage`); a disc's triangles and a text's
+  width are kept from one picture to the next (`screen`); sparks of one colour say it once
+  (`bits`); no `lassign` in `view`, `bits`, `screen`, `track`.
 - Of VMDKit 1.9.0 the repository carries what the games, their tests and their tools use:
   105 of the release's 160 files, 0.6 MB of 2.7, each as released. `tools/kit_needs.txt`
   names that part, `tools/kit.tcl trim` takes out the rest after a copy, and the rules

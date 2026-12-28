@@ -109,7 +109,7 @@ proc ::odyssey::cell::Ring {i from} {
     variable Copies
     if {!$Copies && $i > 2} return
     set m [::odyssey::stage::id crowd/$i]
-    lassign [lindex $LAYERS [expr {$i / 3}]] far count loose
+    foreach {far count loose} [lindex $LAYERS [expr {$i / 3}]] break
     for {set j $from} {$j < $from + 2} {incr j} {
         for {set k 0} {$k < $count} {incr k} {
             set a [expr {2 * acos(-1) * ($k + 0.5 * ($j % 2) + 0.25 * [Any $i $j $k 1]) / $count}]
@@ -134,9 +134,9 @@ proc ::odyssey::cell::Lump {m turn at} {
     variable Coarse
     set was ""
     foreach b $Coarse {
-        lassign $b p hue
+        foreach {p hue} $b break
         if {$hue ne $was} { graphics $m color [::odyssey::stage::hue $hue]; set was $hue }
-        lassign $p x y z
+        foreach {x y z} $p break
         graphics $m sphere [lmap row $turn a $at { expr {$a + $SCALE * ([lindex $row 0] * $x + [lindex $row 1] * $y + [lindex $row 2] * $z)} }] radius 0.46 resolution 6
     }
 }
@@ -174,12 +174,12 @@ proc ::odyssey::cell::Slot {st i of} {
 # Where thing i is drawn: the rules' place, but a molecule with oxygen gives way when Finch
 # is nearly there.
 proc ::odyssey::cell::where {st i} {
-    lassign [::odyssey::rules::thing $st $i] kind d x y - err
+    foreach {kind d x y - err} [::odyssey::rules::thing $st $i] break
     set z [expr {-[dict get $st s] - $d}]
     if {$kind ne "air" || $d >= 3} { return [list $x $y $z] }
     set part [expr {min(1.0, (3 - $d) / 3.0)}]
     set part [expr {$part * $part * (3 - 2 * $part)}]
-    lassign [Away $st $x $y] u v
+    foreach {u v} [Away $st $x $y] break
     set by [expr {$part * max(0.0, 3.0 - $err)}]
     list [expr {$x + $by * $u}] [expr {$y + $by * $v}] $z
 }
@@ -211,8 +211,8 @@ proc ::odyssey::cell::turned_part {t} { variable SCREW; expr {[lindex $SCREW 2] 
 # That movement, part of the way (0 to 1), as a matrix on 2DN1's own coordinates.
 proc ::odyssey::cell::screw {part} {
     variable SCREW
-    lassign $SCREW axis point degrees along
-    lassign $axis x y z
+    foreach {axis point degrees along} $SCREW break
+    foreach {x y z} $axis break
     set a [expr {$part * $degrees * acos(-1) / 180.0}]
     set c [expr {cos($a)}]
     set s [expr {sin($a)}]
@@ -283,7 +283,7 @@ proc ::odyssey::cell::oxygens {st i} {
     set at [where $st $i]
     set turn [Tumble $i [dict get $st seconds]]
     lmap p $O2 {
-        lassign [lmap v $p m $Middle(oxy) { expr {$SCALE * ($v - $m)} }] x y z
+        foreach {x y z} [lmap v $p m $Middle(oxy) { expr {$SCALE * ($v - $m)} }] break
         lmap row $turn a $at { expr {$a + [lindex $row 0] * $x + [lindex $row 1] * $y + [lindex $row 2] * $z} }
     }
 }
@@ -291,8 +291,8 @@ proc ::odyssey::cell::oxygens {st i} {
 # The oxygen of thing i is taken: the molecule turns, darkens and swings into the crowd.
 proc ::odyssey::cell::taken {st i} {
     variable Gone
-    lassign [where $st $i] x y z
-    lassign [Away $st $x $y] u v
+    foreach {x y z} [where $st $i] break
+    foreach {u v} [Away $st $x $y] break
     lappend Gone [list [Slot $st $i 2] [list $x $y $z] [list $u $v] 0.0 0 [Tumble $i [dict get $st seconds]]]
 }
 # dt seconds on for those; the molecules that show them.
@@ -302,14 +302,14 @@ proc ::odyssey::cell::pass {dt} {
     set used {}
     set left {}
     foreach g $Gone {
-        lassign $g slot place way secs dark turn
+        foreach {slot place way secs dark turn} $g break
         set secs [expr {$secs + $dt}]
         if {$secs >= $LEAVES} { Hue $slot scarlet; continue }
         if {!$dark && $secs > 0.22} { set dark 1; Hue $slot crowdA }
         # (out of the way within half a second)
         set part [expr {min(1.0, $secs / 0.5)}]
         set by [expr {6.0 * $part * $part * (3 - 2 * $part)}]
-        lassign $place x y z
+        foreach {x y z} $place break
         Halves $slot [list [expr {$x + $by * [lindex $way 0]}] [expr {$y + $by * [lindex $way 1]}] $z] $turn [turned $secs]
         lappend used oxy/${slot}a oxy/${slot}b
         lappend left [list $slot $place $way $secs $dark $turn]

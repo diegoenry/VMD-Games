@@ -27,7 +27,7 @@ namespace eval ::odyssey::hud {
 # --- where everything is --------------------------------------------------------------------------
 
 proc ::odyssey::hud::boxes {st w h} {
-    lassign [Scale $w $h] k a
+    foreach {k a} [Scale $w $h] break
     set l [expr {-$a + 0.04 * $k}]
     set r [expr {$a - 0.04 * $k}]
     set top [expr {1 - 0.04 * $k}]
@@ -65,7 +65,7 @@ proc ::odyssey::hud::Next {st} { ::odyssey::story::next_up $st [dict get $st ins
 
 # All that is written for a status: {place x y size hue text} each.
 proc ::odyssey::hud::words {st w h} {
-    lassign [Scale $w $h] k a
+    foreach {k a} [Scale $w $h] break
     set b [boxes $st $w $h]
     set state [dict get $st state]
     set out {}
@@ -75,7 +75,7 @@ proc ::odyssey::hud::words {st w h} {
             card { lappend out {*}[[string totitle $state] $box $k $st] }
             caption {
                 if {$state eq "scene"} {
-                    lassign [::odyssey::story::found [dict get $st scene]] who what
+                    foreach {who what} [::odyssey::story::found [dict get $st scene]] break
                     lappend out [Put $box caption $k 0 0.115 2.0 [lindex {cyan gold} [expr {$who eq "KITE"}]] "$who: $what" middle]
                     lappend out [Put $box caption $k 0 0.035 0.95 silver "any key goes on" middle]
                 } else {
@@ -150,7 +150,7 @@ proc ::odyssey::hud::Title {box k st} {
 }
 
 proc ::odyssey::hud::Lab {box k st} {
-    lassign [dict get $st lab] title one two
+    foreach {title one two} [list {*}[dict get $st lab] {}] break
     list [Put $box card $k 0 0.315 1.8 gold $title middle] [Put $box card $k 0 0.225 1.15 pale $one middle] [Put $box card $k 0 0.155 1.1 cyan $two middle] \
         [Put $box card $k 0 0.06 1.0 silver "Arrows turn it     F nearer     B farther     1 2 3 another     I or Enter: back" middle]
 }
@@ -229,7 +229,7 @@ proc ::odyssey::hud::begin {} {
 # An event, for what is said large.
 proc ::odyssey::hud::heard {event st} {
     variable S
-    lassign $event what kind
+    foreach {what kind} $event break
     switch $what {
         begins { banner "LEG [expr {$kind + 1}]: [string toupper [dict get [::odyssey::legs::leg [dict get $st course]] title]]" 1.8 }
         shrink { banner "1500 x SMALLER" 2.6 }
@@ -255,8 +255,8 @@ proc ::odyssey::hud::paint {st dt {flash 0} {hue hazard}} {
     if {$S(t) < $S(until)} { dict set st banner $S(banner) }
     if {$S(t) < $S(saidtill)} { dict set st said $S(said) }
     Stand
-    lassign [display get size] w h
-    lassign [Scale $w $h] k a
+    foreach {w h} [display get size] break
+    foreach {k a} [Scale $w $h] break
     set boxes [boxes $st $w $h]
     set key [list $w $h $boxes]
     if {$key ne $S(key)} { set S(key) $key; Back $boxes }
@@ -270,7 +270,7 @@ proc ::odyssey::hud::paint {st dt {flash 0} {hue hazard}} {
     if {$flight && !$calm && ($low || [dict get $st lives] == 1)} { Edges $m $a [expr {0.012 + 0.008 * sin(3.6 * $S(t))}] hazard }
     if {$flash > 0} { Edges $m $a [expr {0.045 * $flash}] $hue }
     foreach {name box} $boxes {
-        lassign $box x0 y0 x1 y1
+        foreach {x0 y0 x1 y1} $box break
         switch $name {
             air {
                 # the gauge, and the shields
@@ -326,7 +326,7 @@ proc ::odyssey::hud::paint {st dt {flash 0} {hue hazard}} {
         }
     }
     foreach t [words $st $w $h] {
-        lassign $t - x y size thue text
+        foreach {- x y size thue text} $t break
         Hue $m $thue
         graphics $m text [At $x $y 5] $text size [format %.3f $size] thickness [format %.1f [expr {max(1.0, $size * $h / 560.0)}]]
     }
@@ -337,7 +337,7 @@ proc ::odyssey::hud::Arrow {m box k next} {
     if {$next eq "" || [dict get $next dx] eq ""} return
     set dx [dict get $next dx]
     set dy [dict get $next dy]
-    lassign $box x0 y0 x1 y1
+    foreach {x0 y0 x1 y1} $box break
     set y [expr {($y0 + $y1) / 2}]
     Hue $m [dict get $next hue]
     set n [expr {hypot($dx, $dy)}]
@@ -361,7 +361,7 @@ proc ::odyssey::hud::Back {boxes} {
     Hue $m hull
     foreach {name box} $boxes {
         if {$name in {name banner}} continue
-        lassign $box x0 y0 x1 y1
+        foreach {x0 y0 x1 y1} $box break
         foreach {a b c d} [list $x0 $y0 $x1 $y0 $x1 $y0 $x1 $y1 $x1 $y1 $x0 $y1 $x0 $y1 $x0 $y0] { graphics $m line [At $a $b 1] [At $c $d 1] width 1 }
     }
 }

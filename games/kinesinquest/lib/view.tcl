@@ -8,13 +8,10 @@ package require kinesinquest::rules 0.1
 package require kinesinquest::story 0.1
 
 namespace eval ::kinesinquest::view {
-    foreach c {Pic Word Stroke Panel} { interp alias {} [namespace current]::$c {} ::kinesinquest::canvas::$c }
+    ::kinesinquest::canvas::into [namespace current]
     variable Cam 0.0
     variable T 0.0
-    variable Fx {}             ;# {what from for x y …}
-    variable Shake 0.0
     variable Hit 0.0           ;# the proteasome shows a hit until then
-    variable Banner {}         ;# words, words below, until when
     variable Up {}             ;# springs just used: "x" -> until when
     variable Track {}          ;# {name x y width} each, the floors and the actin in few pieces
     variable Tiles {}          ;# {letter column row} each, the rest
@@ -24,6 +21,7 @@ namespace eval ::kinesinquest::view {
     variable Note {}           ;# what is announced now, since when
     variable NOTE 5.5          ;# seconds for each
 }
+::vmdgames::arcade::use fx ::kinesinquest::view {FX {burst 0.36 rise 0.8 lift 40 fade 40 banner 210 below 20}}
 
 # The level's pieces: a floor is cut into the longest there are, 8, 4, 2 and 1 tiles.
 proc ::kinesinquest::view::scene {n} {
@@ -35,7 +33,7 @@ proc ::kinesinquest::view::scene {n} {
     ::kinesinquest::level::use $n
     set wide [::kinesinquest::level::wide]
     # (a track that is to fall apart is in single tiles)
-    set falls [lmap t [::kinesinquest::level::things] { lassign $t k c; if {$k ni {X Y}} continue; set c }]
+    set falls [lmap t [::kinesinquest::level::things] { foreach {k c} $t break; if {$k ni {X Y}} continue; set c }]
     for {set r 0} {$r < 15} {incr r} {
         for {set c 0} {$c < $wide} {incr c} {
             set k [::kinesinquest::level::at $c $r]
@@ -50,14 +48,12 @@ proc ::kinesinquest::view::scene {n} {
             incr c [expr {$size - 1}]
         }
     }
-    foreach thing [::kinesinquest::level::things] { lassign $thing k c r; if {$k in {K G O}} { lappend Tiles [list $k $c $r] } }
+    foreach thing [::kinesinquest::level::things] { foreach {k c r} $thing break; if {$k in {K G O}} { lappend Tiles [list $k $c $r] } }
 }
 
 # At the start of a run, or back at a checkpoint: nothing flies, the camera is there.
 proc ::kinesinquest::view::reset {{st ""}} {
-    variable Fx {}
-    variable Shake 0.0
-    variable Banner {}
+    Still
     variable Up {}
     variable Cam 0.0
     variable Met
@@ -70,16 +66,14 @@ proc ::kinesinquest::view::Wanted {st} {
 
 # --- what happened ------------------------------------------------------------------------------------
 
-proc ::kinesinquest::view::Burst {x y colour {for 0.36}} { variable Fx; variable T; lappend Fx [list burst $T $for $x $y $colour] }
+# (an effect of this game's: dust at the feet)
+proc ::kinesinquest::view::Other {what key x y u f} { Pic $key fx $x [expr {$y + 4}] dust[expr {int($u * 4)}] s }
 proc ::kinesinquest::view::Dust {x y} { variable Fx; variable T; lappend Fx [list dust $T 0.28 $x $y] }
-proc ::kinesinquest::view::Rise {x y text colour {size 18}} { variable Fx; variable T; lappend Fx [list rise $T 0.8 $x $y $text $colour $size] }
-proc ::kinesinquest::view::Kick {n} { variable Shake; if {![::kinesinquest::drive::calm]} { set Shake [expr {max($Shake, $n)}] } }
-proc ::kinesinquest::view::banner {text below for} { variable Banner; variable T; set Banner [list $text $below [expr {$T + $for}]] }
 
 proc ::kinesinquest::view::felt {e st} {
     variable T
     variable Up
-    lassign $e what x y n
+    foreach {what x y n} $e break
     switch $what {
         jump - land { Dust $x $y }
         spring { dict set Up $x [expr {$T + 0.25}] }
@@ -134,7 +128,8 @@ proc ::kinesinquest::view::Meet {what} {
 # What is announced now, "" for nothing. (Cut short by what hurts, it comes again later.)
 proc ::kinesinquest::view::note {} {
     foreach name {T Waiting Note NOTE} { variable $name }
-    lassign $Note what since
+    # (both "" when nothing is announced: the {} at the end is for that)
+    foreach {what since} [list {*}$Note {}] break
     set next [lindex $Waiting 0]
     if {$what ne "" && $T - $since < $NOTE} {
         if {$next eq "" || ![Hurts $next] || [Hurts $what] || $T - $since < 1.2} { return $what }
@@ -148,16 +143,16 @@ proc ::kinesinquest::view::note {} {
 # --- the level ------------------------------------------------------------------------------------------
 
 proc ::kinesinquest::view::level {st dt} {
-    foreach name {Cam T Shake Track Tiles Up Hit} { variable $name }
+    foreach name {Cam T Track Tiles Up Hit} { variable $name }
     set want [Wanted $st]
     if {[dict get $st mode] eq "play"} { set Cam [expr {$want + ($Cam - $want) * exp(-7.0 * $dt)}] }
-    set Shake [expr {max(0.0, $Shake - 40 * $dt)}]
+    Calmer $dt
     if {[dict get $st chase] ne "" && [dict get $st chase hold] <= 0 && [dict get $st mode] eq "play"} { Meet catastrophe; Kick 2 }
-    set ox [expr {$Cam + $Shake * sin($T * 71)}]
-    set oy [expr {$Shake * cos($T * 53)}]
+    foreach {ox oy} [Shift] break
+    set ox [expr {$Cam + $ox}]
     Behind $Cam
     foreach piece $Track {
-        lassign $piece name x y w
+        foreach {name x y w} $piece break
         if {$x + $w < $Cam - 20 || $x > $Cam + 1300} continue
         if {$x < $Cam + 1100 && [string match actin* $name]} { Meet actin }
         if {[string match sac* $name]} {
@@ -177,7 +172,7 @@ proc ::kinesinquest::view::level {st dt} {
     set big [dict get $st big]
     set kinds {o atp C cargo T tau t tau N linker G synapse x taxol}
     foreach tile $Tiles {
-        lassign $tile k c r
+        foreach {k c r} $tile break
         set x [expr {$c * 48 + 24 - $ox}]
         if {$x < -60 || $x > 1340} { if {$k ni {G O} || $x < -200 || $x > 1700} continue }
         set y [expr {$r * 48 + 24 - $oy}]
@@ -206,7 +201,7 @@ proc ::kinesinquest::view::level {st dt} {
         if {$x > -260 && $x < 1540} { Word g$c sign $x [expr {$r * 48 - $oy}] [::kinesinquest::story::worded $text $::kinesinquest::drive::Used] 20 #bcd2ff }
     }
     foreach l [dict get $st acid] {
-        lassign $l x y
+        foreach {x y} $l break
         if {abs($x - $Cam - 640) > 760} continue
         if {abs($x - $Cam - 550) < 550} { Meet lysosome }
         Pic l$x thing [expr {$x - $ox}] [expr {$y + 34 - $oy}] [lindex {lyso lyso_on} [expr {[::kinesinquest::rules::glow $st $l] > 0}]]
@@ -214,7 +209,7 @@ proc ::kinesinquest::view::level {st dt} {
         if {$d ne ""} { Pic q$x shot [expr {[lindex $d 0] - $ox}] [expr {[lindex $d 1] - $oy}] acid }
     }
     foreach s [dict get $st snares] {
-        lassign $s x y
+        foreach {x y} $s break
         set x [expr {$x - $ox}]
         if {$x < -70 || $x > 1350} continue
         if {$x < 1100} { Meet snare }
@@ -251,7 +246,7 @@ proc ::kinesinquest::view::level {st dt} {
     set g [dict get $st cargo]
     if {$g ne "" && ([dict get $g left] > 2 || int($T * 10) % 2)} { Pic cargo shot [expr {[dict get $g x] - $ox}] [expr {[dict get $g y] - 20 - $oy}] cargo }
     Hero $st $ox $oy
-    Effects $ox $oy
+    Effects [expr {-$ox}] [expr {-$oy}]
 }
 
 # Each level has a colour of its own behind it.
@@ -300,38 +295,6 @@ proc ::kinesinquest::view::Hero {st ox oy} {
     Pic hero hero $x [expr {$y + 6}] ${kind}_${pose}_$way s
 }
 
-proc ::kinesinquest::view::Effects {ox oy} {
-    variable Fx
-    variable T
-    set left {}
-    foreach f $Fx {
-        lassign $f what from for x y
-        set u [expr {($T - $from) / $for}]
-        if {$u >= 1} continue
-        lappend left $f
-        # (its name: when and where it began)
-        set key f$what$from,$x,$y
-        set x [expr {$x - $ox}]
-        set y [expr {$y - $oy}]
-        switch $what {
-            burst { Pic $key fx $x $y [lindex $f 5][expr {int($u * 6)}] }
-            dust { Pic $key fx $x [expr {$y + 4}] dust[expr {int($u * 4)}] s }
-            rise { Word $key fx $x [expr {$y - 40 * $u}] [lindex $f 5] [lindex $f 7] [lindex $f 6] }
-        }
-    }
-    set Fx $left
-}
-
 # The words in the middle, while they last.
-proc ::kinesinquest::view::banners {} {
-    variable Banner
-    variable T
-    if {![llength $Banner]} return
-    lassign $Banner text below until
-    if {$T > $until} { set Banner {}; return }
-    Word banner0 fx 643 213 $text 46 #0a0e28
-    Word banner1 fx 640 210 $text 46 #ffffff
-    Word banner2 fx 640 252 $below 20 #cfe3ff
-}
 
 package provide kinesinquest::view 0.1.0

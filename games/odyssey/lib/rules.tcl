@@ -35,8 +35,9 @@ proc ::odyssey::rules::new {course level seed shields reserve} {
 # Thing i where it is now: {kind d x y radius err}, d how far ahead, err how far Finch is
 # from its middle; "" when there is none.
 proc ::odyssey::rules::thing {st i} {
-    lassign [lindex [dict get $st events] $i] kind at x y
-    if {$kind eq ""} { return "" }
+    set event [lindex [dict get $st events] $i]
+    if {[lindex $event 0] eq ""} { return "" }
+    foreach {kind at x y} $event break
     set d [expr {$at - [dict get $st s]}]
     set t [expr {[dict get $st seconds] + $i * 1.71}]
     set level [dict get $st level]
@@ -84,7 +85,8 @@ proc ::odyssey::rules::Throttle {st by event} {
 }
 proc ::odyssey::rules::Act {st} {
     set i [dict get $st next]
-    lassign [thing $st $i] kind d x y r err
+    # (all "" when there is no thing: the {} at the end is for that)
+    foreach {kind d x y r err} [list {*}[thing $st $i] {}] break
     if {$kind eq "valve"} { return [Throttle $st 0.7 slower] }
     set no ""
     if {$kind ni {log kit air drone kite}} { set no steer } \
@@ -159,7 +161,7 @@ proc ::odyssey::rules::step {st dt} {
             lappend said {*}[Hit wall -1]
         }
     }
-    lassign [thing $st [dict get $st next]] kind d - - r err
+    foreach {kind d - - r err} [list {*}[thing $st [dict get $st next]] {}] break
     if {$kind ne "" && $d <= 0 && [dict get $st over] eq ""} {
         set i [dict get $st next]
         set room [expr {$err - $r}]

@@ -6,3 +6,4 @@ shadow  games/kinesinrun/tests/t1/stage.tcl  the test replaces VMD's axes, mater
 shadow  games/odyssey/tests/t1/stage.tcl  the test replaces VMD's axes for a while, to imitate one that fails, and puts it back
 shadow  games/odyssey/tests/t1/worlds.tcl  the test replaces VMD's mol for a while, to imitate a VMD without instances, and puts it back
 shadow  tests/t0/hotkeys.tcl  the test imitates VMD's user command in tclsh and in VMD, and takes the stand-in away at its end
+shadow  tests/t0/arcade.tcl  the test puts a stand-in for VMD's graphics in the namespaces of its own two parts only, to see what they would draw; VMD's command is not touched

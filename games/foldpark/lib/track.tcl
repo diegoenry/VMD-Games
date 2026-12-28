@@ -37,7 +37,7 @@ proc ::foldpark::track::world {structure chainId helixLoopScale} {
     foreach c $chains {
         if {[dict get $c id] eq $chainId} { set chain $c; break }
     }
-    lassign [dict get $structure center] cx cy cz
+    foreach {cx cy cz} [dict get $structure center] break
     set scale 1.0
     if {[dict exists $structure scale]} { set scale [dict get $structure scale] }
     set metres [expr {$WORLD_SCALE * $scale}]
@@ -77,7 +77,7 @@ proc ::foldpark::track::smooth {points smoothing} {
             if {$idx < 0} { set idx [expr {min($n - 1, -$idx)}] }
             if {$idx >= $n} { set idx [expr {max(0, 2 * ($n - 1) - $idx)}] }
             set w [lindex $weights [expr {$k + $radius}]]
-            lassign [lindex $points $idx] x y z
+            foreach {x y z} [lindex $points $idx] break
             set sx [expr {$sx + $x * $w}]
             set sy [expr {$sy + $y * $w}]
             set sz [expr {$sz + $z * $w}]
@@ -680,7 +680,7 @@ proc ::foldpark::track::build {structure chainId args} {
     set tangents {}
     for {set i 0} {$i < $M} {incr i} {
         if {$i % 512 == 0} { vmdkit tick $progress 7 10 }
-        lassign [Neighbours $i $M $closeLoop] prev next
+        foreach {prev next} [Neighbours $i $M $closeLoop] break
         set tg [norm [sub [lindex $points $next] [lindex $points $prev]]]
         if {[dot $tg $tg] < 0.5} { set tg {0 0 1} }
         lappend tangents $tg
@@ -688,7 +688,7 @@ proc ::foldpark::track::build {structure chainId args} {
     set curvatures {}
     for {set i 0} {$i < $M} {incr i} {
         if {$i % 512 == 0} { vmdkit tick $progress 7 10 }
-        lassign [Neighbours $i $M $closeLoop] prev next
+        foreach {prev next} [Neighbours $i $M $closeLoop] break
         if {$next != $prev} {
             if {$closeLoop || ($i > 0 && $i < $M - 1)} { set span [expr {2 * $ds}] } else { set span $ds }
         } else {
@@ -909,8 +909,8 @@ proc ::foldpark::track::sample {track u} {
 proc ::foldpark::track::to_angstrom {track p} {
     variable WORLD_SCALE
     set metres [expr {$WORLD_SCALE * [dict get $track scale]}]
-    lassign [dict get $track center] cx cy cz
-    lassign $p x y z
+    foreach {cx cy cz} [dict get $track center] break
+    foreach {x y z} $p break
     list [expr {$x / $metres + $cx}] [expr {($y - [dict get $track yShift]) / $metres + $cy}] \
         [expr {$z / $metres + $cz}]
 }
