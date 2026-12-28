@@ -1,0 +1,35 @@
+# What this repository uses of VMDKit: a package of the kit, or a file or a folder
+# (ending in /) of its copy, and who uses it, a line each. tools/kit.tcl keeps these in
+# vendor/vmdkit, with the packages they require, the kit's base and index, its licences
+# and VENDOR.json. The rest of the release is not carried (docs/decisions/0003).
+
+# the games built on the kit (Drug Invaders, Kinesin Quest, Kinesin Run, Odyssey and
+# shared/arcade use nothing of it)
+vmdkit::vmd      FoldPark, RaceTrack, Virus Assembler and shared/foldpark: molecules and the 3D window
+vmdkit::files    FoldPark, RaceTrack and Virus Assembler: files read and written
+vmdkit::json     RaceTrack and Virus Assembler: what they save
+vmdkit::job      FoldPark, RaceTrack, Virus Assembler and shared/foldpark: work in steps, with its progress
+vmdkit::spec     FoldPark, RaceTrack and shared/foldpark: their commands' options
+vmdkit::linalg   Virus Assembler: the shell's symmetry
+vmdkit::window   FoldPark, RaceTrack and Virus Assembler: their windows
+vmdkit::theme    FoldPark, RaceTrack and Virus Assembler: their windows
+vmdkit::fonts    FoldPark, RaceTrack and Virus Assembler: their windows
+vmdkit::tip      FoldPark, RaceTrack and Virus Assembler: their windows
+vmdkit::toolbar  FoldPark, RaceTrack and shared/foldpark
+vmdkit::molpick  FoldPark and RaceTrack: the molecule to play on
+
+# what the packages above read
+lib/vmd/vmd_commands.txt  vmdkit::vmd: VMD's commands
+lib/ui/tk_commands.txt    vmdkit::ui: Tk's commands
+lib/ui/icons/             vmdkit::icons: the toolbar's pictures
+vendor/tcllib/            sha256 (vmdkit::files): its licence and where it came from
+
+# the tests and the tools
+vmdkit::testkit  tests/setup.tcl: every suite
+vmdkit::sandbox  the games' suites in VMD: VMD left as it was found
+vmdkit::stubs    the games' suites in tclsh: VMD's commands imitated
+vmdkit::lint     the rules suites, and tools/lint.tcl
+vmdkit::vendor   tests/t0/rules.tcl and tools/kit.tcl: the copy is of the release, unchanged
+tools/lint.tcl   the lint, by hand (AGENTS.md)
+tools/ci.sh      the tests in a clean Linux (AGENTS.md)
+tools/ci_job.sh  tools/ci.sh: what runs inside

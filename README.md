@@ -49,7 +49,8 @@ shared/           the code more than one game uses
   arcade/         the command, clock, screen, window, sound, records and more of the
                   arcade games, which use nothing of VMDKit (Kinesin Run, Odyssey,
                   Drug Invaders, Kinesin Quest)
-vendor/vmdkit/    the one copy of VMDKit 1.9.0, never edited
+vendor/vmdkit/    what the games use of VMDKit 1.9.0, each file as released
+tools/            what keeps that part (kit.tcl, kit_needs.txt)
 tests/            the runner, what every suite starts with, the shared structures
 ```
 

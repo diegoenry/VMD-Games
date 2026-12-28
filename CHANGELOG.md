@@ -34,6 +34,10 @@ What concerns all the games, newest first. Each game has its own changelog.
 - `shared/arcade`: a colour is found in a dict (`stage`); a disc's triangles and a text's
   width are kept from one picture to the next (`screen`); sparks of one colour say it once
   (`bits`); no `lassign` in `view`, `bits`, `screen`, `track`.
+- Of VMDKit 1.9.0 the repository carries what the games, their tests and their tools use:
+  105 of the release's 160 files, 0.6 MB of 2.7, each as released. `tools/kit_needs.txt`
+  names that part, `tools/kit.tcl trim` takes out the rest after a copy, and the rules
+  suite fails when a file is there that nothing uses (`docs/decisions/0003`).
 
 ## 2026-12-26
 
@@ -47,7 +51,6 @@ What concerns all the games, newest first. Each game has its own changelog.
   Run, Odyssey) give them back in any order: a game closed never keeps a key
   (`shared/hotkeys.tcl` keeps, for each key, the games holding it).
 - A letter let go with Shift held is let go (`shared/arcade/keyboard.tcl`): its next press acts.
-
 
 ## 2026-12-23
 
